@@ -184,11 +184,11 @@
     - [x] `skinAssetPipeline.test.js` 改用不写仓库 `.pyc` 的语法校验（消除 `tools/__pycache__` 工作区污染）；`protectedAssetsBuild.test.js` 在 `t.after()` 清理临时目录。
   - **验证命令**：`npm test`（确认运行后 `tools/__pycache__` 不再生成）
 
-- [ ] **Task 5.2：CI 工作流凭据隔离与 `push.sh` / `push.ps1` 分支保护（`[skip-cp]`）**
+- [x] **Task 5.2：CI 工作流凭据隔离与 `push.sh` / `push.ps1` 分支保护（`[skip-cp]`）**
   - **涉及文件**：[.github/workflows/build-installer.yml](../../.github/workflows/build-installer.yml)、[.github/workflows/release-preflight.yml](../../.github/workflows/release-preflight.yml)、[push.sh](../../push.sh)、[push.ps1](../../push.ps1)、[test/buildInstallerWorkflow.test.js](../../test/buildInstallerWorkflow.test.js)、[test/pushScript.test.js](../../test/pushScript.test.js)、[docs/git-workflow.md](../git-workflow.md)
   - **实现要点**：
-    - [ ] `build-installer.yml` 顶层权限改为 `contents: read`、按 Job 最小化授权，构建作业 checkout 设置 `persist-credentials: false`，移除无效的自动源码包删除死步骤、补齐 `gh release upload` 的 `--repo`，并去掉与 `npm test` 重复的 `npm run test:integration` 调用（同步 `release-preflight.yml`）。
-    - [ ] `push.sh` 与 `push.ps1` 入口处校验当前分支必须为 `main`；锚定 `CHANGELOG.md` 修改状态检查；`push.ps1` 使用 `$commitMessage | git commit -F -` 传递提交信息。
+    - [x] `build-installer.yml` 顶层权限改为 `contents: read`、按 Job 最小化授权，构建作业 checkout 设置 `persist-credentials: false`，移除无效的自动源码包删除死步骤、补齐 `gh release upload` 的 `--repo`，并去掉与 `npm test` 重复的 `npm run test:integration` 调用（同步 `release-preflight.yml`）。
+    - [x] `push.sh` 与 `push.ps1` 入口处校验当前分支必须为 `main`；锚定 `CHANGELOG.md` 修改状态检查；`push.ps1` 使用 `$commitMessage | git commit -F -` 传递提交信息。
   - **验证命令**：`node --test test/buildInstallerWorkflow.test.js test/releasePreflightWorkflow.test.js test/pushScript.test.js`
   - [ ] **【Windows / CI 待验证 — W8】**：见文末验证清单 W8。
 

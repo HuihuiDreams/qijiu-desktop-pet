@@ -162,9 +162,6 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Run integration tests
-        run: npm run test:integration
-
       - name: Run core Electron E2E tests
         run: npm run test:e2e:ci
 
@@ -207,9 +204,6 @@ jobs:
 
       - name: Run unit tests
         run: npm test
-
-      - name: Run integration tests
-        run: npm run test:integration
 
       - name: Run core Electron E2E tests
         run: npm run test:e2e:ci

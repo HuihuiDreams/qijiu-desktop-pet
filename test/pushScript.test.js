@@ -123,4 +123,29 @@ test('push.ps1 stages tracked changes only and blocks on untracked files', () =>
   const source = fs.readFileSync(path.join(ROOT, 'push.ps1'), 'utf8');
   assert.doesNotMatch(source, /^git add \.$/m);
   assert.match(source, /\$untrackedFiles = git ls-files --others --exclude-standard\s*\n\s*if \(\$untrackedFiles\) \{[\s\S]*?exit 1\s*\n\s*\}\s*\ngit add -u/);
+  assert.match(source, /\$currentBranch -ne "main"/);
+  assert.match(source, /\(\?m\)\^\.\. CHANGELOG\\\.md\$/);
+  assert.match(source, /\$commitMessage \| git commit -F -/);
+});
+
+test('push.sh rejects non-main branches and anchored-rejects partial CHANGELOG filenames', { skip: process.platform === 'win32' }, () => {
+  const repoNonMain = createScratchRepo();
+  const repoPartialChangelog = createScratchRepo();
+  try {
+    git(repoNonMain, ['checkout', '-q', '-b', 'feature/test']);
+    const nonMainRes = runPushScript(repoNonMain);
+    assert.equal(nonMainRes.status, 1);
+    assert.match(nonMainRes.stdout, /只能在 main 分支运行/);
+
+    git(repoPartialChangelog, ['checkout', '-q', '--', 'CHANGELOG.md']);
+    fs.mkdirSync(path.join(repoPartialChangelog, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(repoPartialChangelog, 'docs', 'CHANGELOG.md.bak'), 'fake\n');
+    git(repoPartialChangelog, ['add', 'docs/CHANGELOG.md.bak']);
+    const partialRes = runPushScript(repoPartialChangelog);
+    assert.equal(partialRes.status, 1);
+    assert.match(partialRes.stdout, /CHANGELOG\.md 尚未更新/);
+  } finally {
+    fs.rmSync(repoNonMain, { recursive: true, force: true });
+    fs.rmSync(repoPartialChangelog, { recursive: true, force: true });
+  }
 });

@@ -37,8 +37,14 @@ fi
 
 COMMIT_MESSAGE="$1"
 
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+if [ "$CURRENT_BRANCH" != "main" ]; then
+    echo -e "${RED}错误: push.sh 只能在 main 分支运行，当前分支为 '${CURRENT_BRANCH}'。${NC}"
+    exit 1
+fi
+
 # 获取 Git 状态中已修改的文件列表，并检查 CHANGELOG.md 是否在其中
-if ! git status --porcelain | grep -q "CHANGELOG\.md"; then
+if ! git status --porcelain | grep -qE '^.. CHANGELOG\.md$'; then
     echo -e "${RED}==========================================${NC}"
     echo -e "${RED}❌ 拦截 Push: CHANGELOG.md 尚未更新！${NC}"
     echo -e "${YELLOW}根据项目工作流规范，每次提交必须附带更新日志。${NC}"

@@ -53,9 +53,11 @@ test('the macOS preflight job waits for sync-version and checks out the synced c
   assert.match(jobs['preflight-mac'], /ref: \$\{\{ github\.event_name == 'workflow_dispatch' && github\.ref \|\| '' \}\}/);
 });
 
-test('the Windows and macOS preflight jobs both run the integration tests', () => {
-  assert.match(jobs.preflight, /run: npm run test:integration/);
-  assert.match(jobs['preflight-mac'], /run: npm run test:integration/);
+test('the Windows and macOS preflight jobs both run npm test (which includes integration tests) without duplicate test:integration', () => {
+  assert.match(jobs.preflight, /run: npm test/);
+  assert.match(jobs['preflight-mac'], /run: npm test/);
+  assert.equal(jobs.preflight.includes('npm run test:integration'), false);
+  assert.equal(jobs['preflight-mac'].includes('npm run test:integration'), false);
 });
 
 test('the Windows and macOS preflight jobs both run the core Electron E2E suite', () => {

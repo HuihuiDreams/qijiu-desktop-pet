@@ -112,10 +112,11 @@ macOS / Linux / WSL 在 Bash 中运行：
 
 该脚本的工作流逻辑：
 
-1. 拦截检查：自动检测 `git status` 中是否包含 `CHANGELOG.md`。
-2. 如果未包含，脚本会拦截提交，并自动用系统默认编辑器打开 `CHANGELOG.md`，强制要求你填写更新记录。
-3. 填写保存后重新运行，脚本先检查是否存在未暂存的未跟踪文件（有则列出并停止，需要提交的先 `git add <路径>`，其余删除或加入 `.gitignore`），再执行 `git add -u`，检查暂存区新增或修改的 `.codex/`、`.agents/`、`security-scans/` 文件；`.agents/skills/` 是允许纳入版本管理的例外。发现受限制路径时会执行 `git reset` 取消暂存并停止。
-4. 检查通过后执行 `git commit -m "你的信息"`。在 `main` 分支上会自动调用 `npm run sync:cp -- --verify` 执行好兆头分支自动同步预检（在隔离 worktree 中完整执行挑拣与测试验证，但不推送到远端，且隔离 `SYNC_PUSH` 环境变量）；若该提交在好兆头分支存在代码冲突或测试失败，脚本会自动 `git reset HEAD~1` 撤销本地提交并提示在提交信息中增加 `[skip-cp]`（紧急情况下可设置 `SKIP_SYNC_CHECK=1` 绕过）；预检通过后执行 `git push origin main`。WSL 中 Bash Git 推送失败且存在 `git.exe` 时，`push.sh` 会尝试通过 Windows Git 凭据重试。提交失败或推送失败时脚本以非零退出码结束，便于外层工具判断结果。
+1. 分支校验：入口先确认当前处于 `main` 分支，非 `main` 分支直接拦截退出。
+2. 拦截检查：按行首尾锚定检测 `git status` 中是否包含根路径 `CHANGELOG.md`。
+3. 如果未包含，脚本会拦截提交，并自动用系统默认编辑器打开 `CHANGELOG.md`，强制要求你填写更新记录。
+4. 填写保存后重新运行，脚本先检查是否存在未暂存的未跟踪文件（有则列出并停止，需要提交的先 `git add <路径>`，其余删除或加入 `.gitignore`），再执行 `git add -u`，检查暂存区新增或修改的 `.codex/`、`.agents/`、`security-scans/` 文件；`.agents/skills/` 是允许纳入版本管理的例外。发现受限制路径时会执行 `git reset` 取消暂存并停止。
+5. 检查通过后提交（`push.sh` 使用 `git commit -m "$COMMIT_MESSAGE"`；`push.ps1` 通过标准输入 `git commit -F -` 传入多行提交信息）。在 `main` 分支上会自动调用 `npm run sync:cp -- --verify` 执行好兆头分支自动同步预检（在隔离 worktree 中完整执行挑拣与测试验证，但不推送到远端，且隔离 `SYNC_PUSH` 环境变量）；若该提交在好兆头分支存在代码冲突或测试失败，脚本会自动 `git reset HEAD~1` 撤销本地提交并提示在提交信息中增加 `[skip-cp]`（紧急情况下可设置 `SKIP_SYNC_CHECK=1` 绕过）；预检通过后执行 `git push origin main`。WSL 中 Bash Git 推送失败且存在 `git.exe` 时，`push.sh` 会尝试通过 Windows Git 凭据重试。提交失败或推送失败时脚本以非零退出码结束，便于外层工具判断结果。
 
 脚本只检查 `CHANGELOG.md` 是否出现在文件状态中，不校验中文条目、分类或提交信息；拦截时打印的是 `## [Unreleased]` 分类模板。
 
@@ -216,12 +217,12 @@ macOS 打包后需要确认 `.app` 包内真实可执行文件名仍是 `DeskPet
 * 目标 GitHub tag 是否已经存在。
 * 根目录三份 `readme*.txt` 是否存在。
 * Windows 签名 secrets 是否存在；缺失时只提示将发布未签名 Windows 安装包。
-* Windows 单元测试、集成测试（`npm run test:integration`）、核心 Electron E2E（`npm run test:e2e:ci`）、生产依赖安全审计、受保护皮肤资源生成、未签名 `--dir` smoke build 和包内容检查。
-* macOS 单元测试、集成测试（`npm run test:integration`）、核心 Electron E2E（`npm run test:e2e:ci`）、生产依赖安全审计、受保护皮肤资源生成、未签名 `--dir` smoke build、包内容检查，以及 `DeskPet` 包内可执行文件元数据检查。
+* Windows 单元与集成测试（`npm test`）、核心 Electron E2E（`npm run test:e2e:ci`）、生产依赖安全审计、受保护皮肤资源生成、未签名 `--dir` smoke build 和包内容检查。
+* macOS 单元与集成测试（`npm test`）、核心 Electron E2E（`npm run test:e2e:ci`）、生产依赖安全审计、受保护皮肤资源生成、未签名 `--dir` smoke build、包内容检查，以及 `DeskPet` 包内可执行文件元数据检查。
 
 工作流默认令牌为只读（`contents: read`），只有仅在手动运行时才会执行的 `sync-version` 作业声明了 `contents: write`，因此 pull request 触发的 `npm ci`、测试和构建脚本拿不到可写令牌。
 
-版本、日志与 tag 的元数据检查仅在手动运行时执行；两个平台的构建检查也会在匹配路径的 pull request 上运行。若预检生成了新提交，应同步本地与所选分支，并针对同步后的提交重新运行预检，再启动正式构建。`Build Installers` 没有强制依赖预检；两个平台的构建 job 会在打包前自行运行 `npm test` 与 `npm run test:integration`，但不运行 E2E、安全审计等其余预检项，因此仍需自行确认预检覆盖的是将要发布的源码。
+版本、日志与 tag 的元数据检查仅在手动运行时执行；两个平台的构建检查也会在匹配路径的 pull request 上运行。若预检生成了新提交，应同步本地与所选分支，并针对同步后的提交重新运行预检，再启动正式构建。`Build Installers` 没有强制依赖预检；两个平台的构建 job 会在打包前自行运行 `npm test`（已涵盖集成测试），但不运行 E2E、安全审计等其余预检项，因此仍需自行确认预检覆盖的是将要发布的源码。
 
 ### 4. 运行 Build Installers
 

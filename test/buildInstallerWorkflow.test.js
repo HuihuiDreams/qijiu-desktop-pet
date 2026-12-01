@@ -39,24 +39,33 @@ test('Windows and macOS jobs both tolerate the other platform creating the draft
   assert.match(source.slice(macStart, macStart + 200), /\|\| gh release view "\$TAG"/);
 });
 
-test('Windows and macOS installer jobs run unit and integration tests before electron-builder', () => {
+test('Windows and macOS installer jobs run unit tests (which include integration tests) before electron-builder', () => {
   const windowsStart = source.indexOf('name: Build NSIS installer');
   const macStart = source.indexOf('name: Build macOS installer');
   assert.ok(windowsStart >= 0 && macStart > windowsStart, 'both installer jobs must exist');
-  const jobs = {
+  const jobSlices = {
     windows: source.slice(windowsStart, macStart),
     macos: source.slice(macStart),
   };
-  for (const [platform, job] of Object.entries(jobs)) {
+  for (const [platform, job] of Object.entries(jobSlices)) {
     const install = job.indexOf('run: npm ci');
     const unit = job.indexOf('run: npm test');
-    const integration = job.indexOf('run: npm run test:integration');
     const build = job.indexOf('npx electron-builder');
     assert.ok(install >= 0, `${platform}: npm ci must exist`);
     assert.ok(unit > install, `${platform}: npm test must run after npm ci`);
-    assert.ok(integration > unit, `${platform}: integration tests must run after unit tests`);
-    assert.ok(build > integration, `${platform}: electron-builder must run after tests`);
+    assert.equal(job.includes('npm run test:integration'), false, `${platform}: avoid duplicate integration test run since npm test already covers it`);
+    assert.ok(build > unit, `${platform}: electron-builder must run after tests`);
   }
+});
+
+test('build-installer.yml defaults top-level permissions to contents: read and minimizes checkout/upload surface', () => {
+  assert.match(source, /^permissions:\n {2}contents: read$/m);
+  for (const name of ['build-windows-installer', 'build-macos-installer']) {
+    assert.match(jobs[name], /persist-credentials: false/);
+    assert.match(jobs[name], /permissions:\n {6}contents: write/);
+    assert.equal(jobs[name].includes('Remove auto-generated source code archives'), false);
+  }
+  assert.match(jobs['build-windows-installer'], /gh release upload \$tag readme_zh\.txt readme_en\.txt readme_ja\.txt --repo \$repo --clobber/);
 });
 
 test('build installers parses the version input in exactly one step and shares the tag as a job output', () => {

@@ -3,11 +3,17 @@ param(
     [string]$commitMessage
 )
 
+$currentBranch = (git rev-parse --abbrev-ref HEAD).Trim()
+if ($currentBranch -ne "main") {
+    Write-Host "Push blocked: push.ps1 must run on 'main', current branch is '$currentBranch'." -ForegroundColor Red
+    exit 1
+}
+
 # Collect changed files into a single string.
 $status = (git status --porcelain) -join "`n"
 
 # Require a changelog entry before committing.
-if (-not ($status -match "CHANGELOG\.md")) {
+if (-not ($status -match '(?m)^.. CHANGELOG\.md$')) {
     Write-Host "==========================================" -ForegroundColor Red
     Write-Host "Push blocked: CHANGELOG.md has not been updated." -ForegroundColor Red
     Write-Host "Project workflow requires a changelog entry for every commit." -ForegroundColor Yellow
@@ -59,7 +65,7 @@ if ($stagedSensitive) {
     exit 1
 }
 
-git commit -m "$commitMessage"
+$commitMessage | git commit -F -
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Commit failed. Review the Git output above." -ForegroundColor Red
@@ -67,7 +73,6 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Preflight check for Good Omens branch sync (only on main branch unless explicitly skipped).
-$currentBranch = (git rev-parse --abbrev-ref HEAD).Trim()
 if (-not $env:SKIP_SYNC_CHECK -and $currentBranch -eq "main") {
     Write-Host "Running Good Omens sync preflight (npm run sync:cp -- --verify)..." -ForegroundColor Cyan
     $npmCmd = if (Get-Command "npm.cmd" -ErrorAction SilentlyContinue) { "npm.cmd" } else { "npm" }
