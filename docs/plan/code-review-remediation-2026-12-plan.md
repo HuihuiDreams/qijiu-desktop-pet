@@ -214,7 +214,7 @@
 - [x] **Task 6.1：macOS Webex 进程匹配回到 `pgrep -x`**（修正 `1aed0ba`）：`pgrep -f` 用 POSIX 正则，`(?:`、`\s` 让 `pgrep` 退出码 2 并被当作“进程不存在”；macOS `pgrep -x` 可以匹配 `Cisco Webex Meetings`。验证：`node --test test/meetingDetector.test.js`（新增用真实 `pgrep` 校验参数的 macOS 用例）。
 - [x] **Task 6.2：`push.ps1` 以 UTF-8 传递提交信息、`pushScript` 测试不再打开编辑器、release skill 去掉已删除的 `test:integration` 步骤**（修正 `dc1dab5`，`[skip-cp]`）。
 - [x] **Task 6.3：跨屏迁移与重置位置保留互动冷却，迁移时收起久坐提醒，并补 `src/app.js` 行为测试**（修正 `4181220`）。
-- [ ] **Task 6.4：状态面板按内容 resize 后重新夹紧到当前工作区**（修正 `fad6798`）。
+- [x] **Task 6.4：状态面板按内容 resize 后重新夹紧到当前工作区**（修正 `fad6798`）。
 - [ ] **Task 6.5：更新进度窗补齐 macOS 空间可见性与聚焦，页面加载完成前不显示**（修正 `fad6798`）。
 - [ ] **Task 6.6：Windows 任务管理器禁用自启动后，启动时不再改回启用**（修正 `dcacc2c`）。
 - [ ] **Task 6.7：轻点忙碌中的宠物显示气泡但不打断动作，补轻点后恢复鼠标穿透的测试**（修正 `f9209f3`）。
@@ -235,7 +235,7 @@
 | **W2** | Task 1.3 | Windows 11 已解锁桌面 | 右键让宠物进入「打坐」或「休息」，在其身上左键**原地轻点**一次：确认动作不中断；再按住拖动 >4px 到记事本上方松手，**鼠标不动**立即单击/右键宠物：确认触发对话/菜单且点击未穿透到下层记事本，移出鼠标后桌面恢复可点。 |
 | **W3** | Task 1.4 | Windows 11 混合 DPI 双屏（如 150% 主屏 + 100% 副屏） | ① 将宠物拖至副屏底边附近右键：确认菜单紧贴宠物右上方展开，无悬空、无遮挡宠物、无越界裁切；② 在副屏打开非最大化记事本（含贴近副屏右边缘位置），打开 DevTools 查看 `window.__DEBUG_SCREEN()` 并观察宠物跳上记事本标题栏上沿位置准确、控制台无 `TypeError`。 |
 | **W4** | Task 3.1 | Windows 11 打包版（`dist\win-unpacked\七九爱宠.exe`） | ① 开启「会议自动隐藏」静置观察 1–2 分钟：确认每 5s 轮询期间桌面与任务栏**绝无命令行黑框闪现**，开启/退出 Teams 或 Zoom 通话能正常自动隐藏与恢复；② 重启电脑或高负载下启动应用，确认窗口感知 PowerShell 常驻进程冷启动一次成功、无反复超时重启。 |
-| **W5** | Task 3.2 | Windows 11 双屏 + 小分辨率/高缩放 + 全屏 RDP | ① 在 175%/200% 高缩放屏打开状态面板与静修窗口，确认标题栏和关闭按钮完整落在工作区内；② 双屏下触发「检查更新」，确认进度窗居中在鼠标所在屏幕而非横跨双屏接缝；③ 全屏 `mstsc` 远程桌面下从副屏托盘唤起状态/设置/静修窗口再退出应用，确认无闪退、无误隐藏、退出无焦点闪烁。 |
+| **W5** | Task 3.2 | Windows 11 双屏 + 小分辨率/高缩放 + 全屏 RDP | ① 在 175%/200% 高缩放屏打开状态面板与静修窗口，确认标题栏、关闭按钮和面板底部都完整落在工作区内（状态面板首帧按内容 resize 后底部不压到任务栏下）；② 双屏下触发「检查更新」，确认进度窗居中在鼠标所在屏幕而非横跨双屏接缝；③ 全屏 `mstsc` 远程桌面下从副屏托盘唤起状态/设置/静修窗口再退出应用，确认无闪退、无误隐藏、退出无焦点闪烁。 |
 | **W6** | Task 3.3 | Windows 11 打包版 | ① 在统一设置页开启「开机自启动」，打开 Windows 任务管理器「启动应用」将其改为禁用，再重新打开统一设置页：确认自启动开关实时显示为关闭；② 正常从托盘退出应用，确认系统托盘区图标立即消失、无残留幽灵图标。 |
 | **W7** | Task 4.2 | Windows 11 实机（Electron + Playwright） | 运行 `npx playwright test settingsWindow.spec.js skinSelector.spec.js` 及新增的静修窗口三语溢出用例，确认在 Windows DirectWrite 字体渲染下 `zh` / `en` / `ja` 均无滚动溢出或按钮裁切。 |
 | **W8** | Task 5.2 | Windows PowerShell + GitHub Actions | ① Windows 本机运行 `node --test test/pushScript.test.js`，确认原在 macOS 跳过的 `push.ps1` 解析、非 `main` 分支拦截与双引号提交信息用例全部通过；② 下次触发 `Release Preflight` 与 `Build Installers` 工作流时确认权限与上传步骤正常通过。 |

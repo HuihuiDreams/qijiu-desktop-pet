@@ -4,6 +4,31 @@ function clampBoundLength(preferred, available) {
     : preferred;
 }
 
+function isFiniteRect(rect) {
+  return Boolean(rect)
+    && Number.isFinite(rect.x)
+    && Number.isFinite(rect.y)
+    && Number.isFinite(rect.width)
+    && Number.isFinite(rect.height);
+}
+
+/**
+ * Shrinks `bounds` to fit `workArea`, then moves it the minimum distance needed to sit fully inside.
+ */
+function clampBoundsToWorkArea(bounds, workArea) {
+  const width = clampBoundLength(bounds.width, workArea.width);
+  const height = clampBoundLength(bounds.height, workArea.height);
+  const maxX = Math.max(workArea.x, workArea.x + workArea.width - width);
+  const maxY = Math.max(workArea.y, workArea.y + workArea.height - height);
+
+  return {
+    width,
+    height,
+    x: Math.min(Math.max(bounds.x, workArea.x), maxX),
+    y: Math.min(Math.max(bounds.y, workArea.y), maxY),
+  };
+}
+
 function getInitialSubWindowBounds(screenApi, preferredWidth, preferredHeight) {
   if (
     typeof screenApi?.getCursorScreenPoint !== 'function'
@@ -15,32 +40,24 @@ function getInitialSubWindowBounds(screenApi, preferredWidth, preferredHeight) {
   const cursor = screenApi.getCursorScreenPoint();
   const display = screenApi.getDisplayNearestPoint(cursor);
   const workArea = display?.workArea;
-  if (
-    !workArea
-    || !Number.isFinite(workArea.x)
-    || !Number.isFinite(workArea.y)
-    || !Number.isFinite(workArea.width)
-    || !Number.isFinite(workArea.height)
-  ) {
+  if (!isFiniteRect(workArea)) {
     return { width: preferredWidth, height: preferredHeight };
   }
 
   const width = clampBoundLength(preferredWidth, workArea.width);
   const height = clampBoundLength(preferredHeight, workArea.height);
-  const rawX = Math.round(workArea.x + (workArea.width - width) / 2);
-  const rawY = Math.round(workArea.y + (workArea.height - height) / 2);
-  const maxX = Math.max(workArea.x, workArea.x + workArea.width - width);
-  const maxY = Math.max(workArea.y, workArea.y + workArea.height - height);
 
-  return {
+  return clampBoundsToWorkArea({
     width,
     height,
-    x: Math.min(Math.max(rawX, workArea.x), maxX),
-    y: Math.min(Math.max(rawY, workArea.y), maxY),
-  };
+    x: Math.round(workArea.x + (workArea.width - width) / 2),
+    y: Math.round(workArea.y + (workArea.height - height) / 2),
+  }, workArea);
 }
 
 module.exports = {
   clampBoundLength,
+  clampBoundsToWorkArea,
   getInitialSubWindowBounds,
+  isFiniteRect,
 };

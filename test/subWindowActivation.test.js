@@ -27,6 +27,12 @@ function createHarness(options = {}) {
       this.visibleOnAllWorkspacesOptions = null;
       this.listeners = {};
       this.webContentsListeners = {};
+      this.bounds = {
+        x: options.x ?? 0,
+        y: options.y ?? 0,
+        width: options.width ?? 0,
+        height: options.height ?? 0,
+      };
       this.webContents = {
         on: (event, handler) => {
           this.webContentsListeners[event] = this.webContentsListeners[event] || [];
@@ -35,6 +41,18 @@ function createHarness(options = {}) {
         setWindowOpenHandler: () => {},
         send: () => {},
       };
+    }
+
+    getBounds() {
+      return { ...this.bounds };
+    }
+
+    setContentSize(width, height) {
+      this.bounds = { ...this.bounds, width, height };
+    }
+
+    setPosition(x, y) {
+      this.bounds = { ...this.bounds, x, y };
     }
 
     on(event, handler) {
@@ -114,6 +132,9 @@ function createHarness(options = {}) {
   const fakeScreen = {
     getCursorScreenPoint: () => cursorPoint,
     getDisplayNearestPoint: () => ({
+      workArea,
+    }),
+    getDisplayMatching: () => ({
       workArea,
     }),
   };
@@ -623,5 +644,39 @@ test('StatusWindow: creates with show: false, clamps/centers bounds to cursor wo
   }, {
     cursorPoint: { x: 2050, y: 200 },
     workArea: { x: 1920, y: 120, width: 320, height: 300 },
+  });
+});
+
+test('StatusWindow: content-driven resize stays inside a short workArea', () => {
+  withMockedModule('../src/main/windows/StatusWindow', ({ mod }) => {
+    mod.init({ refreshTrayMenu: () => {}, keepPetWindowOnTop: () => {} });
+    const win = mod.createStatusWindow();
+    assert.deepEqual(win.getBounds(), { x: 190, y: 0, width: 400, height: 411 });
+
+    // The renderer asks for at least 360x360 (normalizeStatusWindowSize) and here for 480x640.
+    mod.resizeStatusWindow({ width: 480, height: 640 });
+
+    assert.deepEqual(win.getBounds(), { x: 190, y: 0, width: 480, height: 411 });
+  }, {
+    cursorPoint: { x: 400, y: 200 },
+    // 1366x768 at 175% leaves about 780x411 DIP above the taskbar.
+    workArea: { x: 0, y: 0, width: 780, height: 411 },
+  });
+});
+
+test('StatusWindow: resize that would cross the workArea edge moves the window back inside', () => {
+  withMockedModule('../src/main/windows/StatusWindow', ({ mod }) => {
+    mod.init({ refreshTrayMenu: () => {}, keepPetWindowOnTop: () => {} });
+    const win = mod.createStatusWindow();
+    assert.deepEqual(win.getBounds(), { x: 1920 + 560, y: 220, width: 400, height: 460 });
+
+    mod.resizeStatusWindow({ width: 520, height: 720 });
+
+    const bounds = win.getBounds();
+    assert.deepEqual(bounds, { x: 1920 + 560, y: 180, width: 520, height: 720 });
+    assert.ok(bounds.y + bounds.height <= 900, 'bottom edge must stay above the taskbar');
+  }, {
+    cursorPoint: { x: 2500, y: 500 },
+    workArea: { x: 1920, y: 0, width: 1520, height: 900 },
   });
 });
