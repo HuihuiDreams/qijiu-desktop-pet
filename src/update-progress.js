@@ -17,8 +17,13 @@ function renderProgress(payload) {
   titleEl.textContent = payload?.title || '';
   messageEl.textContent = payload?.message || '';
   fillEl.style.width = mode === 'checking' ? '38%' : `${percent}%`;
-  barEl.setAttribute('aria-valuenow', Math.round(percent));
-  metaEl.textContent = `${Math.round(percent)}%`;
+  if (mode === 'checking') {
+    barEl.removeAttribute('aria-valuenow');
+    metaEl.textContent = '';
+  } else {
+    barEl.setAttribute('aria-valuenow', Math.round(percent));
+    metaEl.textContent = `${Math.round(percent)}%`;
+  }
 }
 
 window.updateProgressAPI?.onProgress?.(renderProgress);

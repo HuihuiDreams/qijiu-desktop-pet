@@ -45,3 +45,57 @@ test('update progress checking state keeps the fill width the sweep keyframes we
   // translateX 的百分比相对填充自身宽度，换算依据是 38%
   assert.match(readSource('src/update-progress.js'), /mode === 'checking' \? '38%'/);
 });
+
+test('CTA confirm/action buttons use dark ink ink-on-jade contrast (#162a22 >= 4.5:1) and sub-window ARIA follows best practices', () => {
+  assert.match(readSource('src/settings.css'), /\.settings-action-button\s*\{[\s\S]*?color:\s*#162a22;/);
+  assert.match(readSource('src/settings.css'), /\.city-confirm-button\s*\{[\s\S]*?color:\s*#162a22;/);
+  assert.match(readSource('src/skin-selector.css'), /\.skin-selector-btn-confirm\s*\{[\s\S]*?color:\s*#162a22;/);
+  assert.match(readSource('src/pomodoro.css'), /\.pomodoro-primary-button\s*\{[\s\S]*?color:\s*#162a22;/);
+
+  const pomodoroCss = readSource('src/pomodoro.css');
+  const rippleKeyframes = pomodoroCss.slice(pomodoroCss.indexOf('@keyframes pomodoroRippleExpand'));
+  const rippleBody = rippleKeyframes.slice(0, rippleKeyframes.indexOf('\n}\n') + 3);
+  assert.doesNotMatch(rippleBody, /\b(width|height|border-width)\s*:/);
+  assert.match(rippleBody, /transform:/);
+  assert.match(rippleBody, /opacity:/);
+
+  assert.equal(readSource('src/pomodoro.html').includes('aria-live="polite"'), false);
+  assert.equal(readSource('src/skin-selector.html').includes('aria-live="polite"'), false);
+
+  const updateHtml = readSource('src/update-progress.html');
+  assert.match(updateHtml, /role="progressbar"\s+aria-labelledby="title"/);
+
+  const vm = require('node:vm');
+  const barAttrs = new Map([['aria-valuenow', '50']]);
+  let onProgressCb = null;
+  const elements = {
+    wrap: { className: '' },
+    title: { textContent: '' },
+    message: { textContent: '' },
+    fill: { style: { width: '' } },
+    bar: {
+      setAttribute: (k, v) => barAttrs.set(k, String(v)),
+      removeAttribute: (k) => barAttrs.delete(k),
+    },
+    meta: { textContent: '' },
+  };
+  vm.runInNewContext(readSource('src/update-progress.js'), {
+    document: {
+      querySelector: (sel) => (sel === '.wrap' ? elements.wrap : sel === '.bar' ? elements.bar : null),
+      getElementById: (id) => elements[id] || null,
+    },
+    window: {
+      updateProgressAPI: { onProgress: (cb) => { onProgressCb = cb; } },
+    },
+  });
+
+  onProgressCb({ mode: 'checking', title: 'Checking', message: 'Please wait', percent: 0 });
+  assert.equal(barAttrs.has('aria-valuenow'), false);
+  assert.equal(elements.meta.textContent, '');
+  assert.equal(elements.fill.style.width, '38%');
+
+  onProgressCb({ mode: 'downloading', title: 'Downloading', message: 'Halfway', percent: 42.6 });
+  assert.equal(barAttrs.get('aria-valuenow'), '43');
+  assert.equal(elements.meta.textContent, '43%');
+  assert.equal(elements.fill.style.width, '42.6%');
+});

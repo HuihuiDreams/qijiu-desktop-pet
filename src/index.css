@@ -367,3 +367,9 @@ html, body {
     transform: translateY(2px);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-image {
+    transition: none;
+  }
+}

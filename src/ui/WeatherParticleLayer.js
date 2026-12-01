@@ -35,7 +35,10 @@ class WeatherParticleLayer {
     const activeWeather = PARTICLE_WEATHERS.has(weatherKind)
       && (intensity !== 'none' || windIntensity !== 'none');
 
-    if (!visible || !activeWeather || pets.length === 0) {
+    const prefersReducedMotion = typeof window !== 'undefined'
+      && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+    if (!visible || !activeWeather || pets.length === 0 || prefersReducedMotion) {
       this.clear();
       this.weatherKind = weatherKind;
       this.intensity = intensity;

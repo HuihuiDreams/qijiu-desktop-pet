@@ -152,13 +152,13 @@
 
 ## Phase 4：子窗口可访问性、对比度与多语种布局验证
 
-- [ ] **Task 4.1：主按钮对比度提升、ARIA 语义修正、子窗异步防竞态与 `prefers-reduced-motion` 补齐**
+- [x] **Task 4.1：主按钮对比度提升、ARIA 语义修正、子窗异步防竞态与 `prefers-reduced-motion` 补齐**
   - **涉及文件**：[src/settings.css](../../src/settings.css)、[src/skin-selector.css](../../src/skin-selector.css)、[src/pomodoro.css](../../src/pomodoro.css)、[src/index.css](../../src/index.css)、[src/update-progress.css](../../src/update-progress.css)、[src/ui/WeatherParticleLayer.js](../../src/ui/WeatherParticleLayer.js)、[src/pomodoro.html](../../src/pomodoro.html)、[src/skin-selector.html](../../src/skin-selector.html)、[src/update-progress.html](../../src/update-progress.html)、[src/update-progress.js](../../src/update-progress.js)、[src/pomodoroWindow.js](../../src/pomodoroWindow.js)、[src/settingsWindow.js](../../src/settingsWindow.js)、对应单测
   - **实现要点**：
-    - [ ] 提升设置、选肤、静修 4 处主 CTA 按钮文字与背景对比度至 WCAG AA（`>= 4.5:1`）。
-    - [ ] 移除 `pomodoro.html` 与 `skin-selector.html` `<main>` 上的 `aria-live="polite"`；`update-progress` 在 `checking` 模式省略 `aria-valuenow` 并为进度条补充可访问标签。
-    - [ ] `index.css`、`update-progress.css` 补 `@media (prefers-reduced-motion: reduce)`，`WeatherParticleLayer` 在开启减少动态效果时短路跳过隐藏 DOM 构建；`pomodoroRippleExpand` 改为仅动画化 `transform` 与 `opacity`。
-    - [ ] `pomodoroWindow.js` 补齐启停/刷新的 `try/catch`、`isIpcFailure` 检查与 `showState()` 内 `hideTooltip()`；`settingsWindow.js` 引入 `snapshotVersion` 防止陈旧 `loadSnapshot()` 回写并消除启动双次拉取。
+    - [x] 提升设置、选肤、静修 4 处主 CTA 按钮文字与背景对比度至 WCAG AA（`>= 4.5:1`）。
+    - [x] 移除 `pomodoro.html` 与 `skin-selector.html` `<main>` 上的 `aria-live="polite"`；`update-progress` 在 `checking` 模式省略 `aria-valuenow` 并为进度条补充可访问标签。
+    - [x] `index.css`、`update-progress.css` 补 `@media (prefers-reduced-motion: reduce)`，`WeatherParticleLayer` 在开启减少动态效果时短路跳过隐藏 DOM 构建；`pomodoroRippleExpand` 改为仅动画化 `transform` 与 `opacity`。
+    - [x] `pomodoroWindow.js` 补齐启停/刷新的 `try/catch`、`isIpcFailure` 检查与 `showState()` 内 `hideTooltip()`；`settingsWindow.js` 引入 `snapshotVersion` 防止陈旧 `loadSnapshot()` 回写并消除启动双次拉取。
   - **验证命令**：`node --test test/reducedMotionCss.test.js test/subWindowCssRegression.test.js test/pomodoroWindow.test.js test/settingsWindowRenderer.behavior.test.js`
 
 - [ ] **Task 4.2：`SettingsWindow` 与 `PomodoroWindow` 三语（`zh`/`en`/`ja`）Electron 真实溢出测量与按需微调**

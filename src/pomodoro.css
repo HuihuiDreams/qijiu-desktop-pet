@@ -251,7 +251,7 @@ html[lang="en"] .pomodoro-titlebar>span {
 .pomodoro-primary-button {
   border: 1px solid rgba(61, 139, 107, 0.34);
   background: linear-gradient(135deg, rgba(110, 198, 160, 0.92), rgba(201, 162, 77, 0.62));
-  color: #fff;
+  color: #162a22;
   box-shadow:
     0 8px 18px rgba(61, 139, 107, 0.22),
     inset 0 1px 0 rgba(255, 255, 255, 0.42);
@@ -525,6 +525,8 @@ html[data-locale="en"] .pomodoro-stamp-ceremony--active .pomodoro-stamp-seal {
   position: absolute;
   top: 42%;
   left: 50%;
+  width: 260px;
+  height: 260px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 2px solid rgba(201, 162, 77, 0.75);
@@ -543,23 +545,15 @@ html[data-locale="en"] .pomodoro-stamp-ceremony--active .pomodoro-stamp-seal {
 
 @keyframes pomodoroRippleExpand {
   0% {
-    width: 24px;
-    height: 24px;
     opacity: 0.95;
-    border-width: 3px;
-    transform: translate(-50%, -50%) scale(0.4);
+    transform: translate(-50%, -50%) scale(0.05);
   }
   50% {
     opacity: 0.6;
-    border-color: rgba(232, 202, 119, 0.65);
   }
   100% {
-    width: 260px;
-    height: 260px;
     opacity: 0;
-    border-width: 1px;
     transform: translate(-50%, -50%) scale(1.6);
-    box-shadow: 0 0 28px rgba(201, 162, 77, 0);
   }
 }
 

@@ -43,6 +43,8 @@
 
   let activeTab = 'appearance';
   let latestSnapshot = null;
+  let snapshotVersion = 0;
+  let lastAppliedLocale = null;
   let isCityLoading = false;
   let cityStatusState = null; // { key, city, className }
   let autoLaunchStatusState = null; // { key, className }
@@ -252,7 +254,11 @@
 
   function applySnapshot(snapshot) {
     if (!snapshot || typeof snapshot !== 'object') return;
+    snapshotVersion += 1;
     latestSnapshot = snapshot;
+    if (typeof snapshot.locale === 'string') {
+      lastAppliedLocale = snapshot.locale;
+    }
 
     // Appearance: Pet Scale
     if (snapshot.petScale) {
@@ -346,9 +352,10 @@
 
   async function loadSnapshot() {
     if (!window.electronAPI?.getSnapshot) return;
+    const requestVersion = ++snapshotVersion;
     try {
       const snapshot = await window.electronAPI.getSnapshot();
-      if (snapshot) {
+      if (snapshot && requestVersion === snapshotVersion) {
         applySnapshot(snapshot);
       }
     } catch (err) {
@@ -635,13 +642,20 @@
   });
 
   if (typeof WindowI18n !== 'undefined' && WindowI18n.init) {
-    WindowI18n.init(() => {
+    WindowI18n.init((locale) => {
       if (latestSnapshot) {
         applySnapshot(latestSnapshot);
       }
       renderCityStatus();
       renderAutoLaunchStatus();
-      loadSnapshot();
+      const isSameStartupLocale = typeof locale === 'string'
+        && (lastAppliedLocale === null || locale === lastAppliedLocale);
+      if (typeof locale === 'string') {
+        lastAppliedLocale = locale;
+      }
+      if (!isSameStartupLocale) {
+        loadSnapshot();
+      }
     });
   }
 

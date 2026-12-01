@@ -576,3 +576,94 @@ test('PomodoroService.sendPomodoroState skips send when webContents is destroyed
   assert.equal(sendCalls, 0);
   delete require.cache[POMODORO_SERVICE_PATH];
 });
+
+test('pomodoro renderer hides tooltip on state transition and handles IPC errors without unhandled rejections', async () => {
+  const vm = require('node:vm');
+  const elements = new Map();
+  let popoverOpen = false;
+  let hidePopoverCalls = 0;
+
+  function makeEl(id) {
+    if (elements.has(id)) return elements.get(id);
+    const classes = new Set();
+    const attrs = new Map();
+    const listeners = {};
+    const el = {
+      id,
+      value: '25',
+      textContent: '',
+      dataset: {},
+      style: { anchorName: '--pomodoro-tooltip-anchor' },
+      classList: {
+        toggle: (cls, force) => {
+          if (force) classes.add(cls);
+          else classes.delete(cls);
+        },
+        contains: (cls) => classes.has(cls),
+      },
+      listeners,
+      addEventListener: (event, fn) => { listeners[event] = fn; },
+      setAttribute: (k, v) => attrs.set(String(k), String(v)),
+      getAttribute: (k) => attrs.get(String(k)) ?? null,
+      removeAttribute: (k) => attrs.delete(String(k)),
+      matches: (sel) => sel === ':popover-open' && popoverOpen,
+      showPopover: () => { popoverOpen = true; },
+      hidePopover: () => {
+        popoverOpen = false;
+        hidePopoverCalls += 1;
+      },
+      getAnimations: () => [],
+      scrollIntoView: () => {},
+    };
+    elements.set(id, el);
+    return el;
+  }
+
+  let localeInitCb = null;
+  let stopResult = { success: false, error: 'IPC_ERROR' };
+  const consoleErrors = [];
+  const context = {
+    document: {
+      getElementById: (id) => makeEl(id),
+      querySelector: (sel) => makeEl(`query:${sel}`),
+      querySelectorAll: () => [makeEl('pomodoro-pin')],
+      addEventListener: () => {},
+    },
+    window: {
+      electronAPI: {
+        onPomodoroState: () => {},
+        getPomodoroState: async () => ({ success: false, error: 'DENIED' }),
+        startPomodoro: async () => { throw new Error('start failed'); },
+        stopPomodoro: async () => stopResult,
+        setPomodoroAlwaysOnTop: async () => ({ success: true, data: { isAlwaysOnTop: true } }),
+      },
+    },
+    WindowI18n: { init: (cb) => { localeInitCb = cb; } },
+    t: (k) => k,
+    setTimeout,
+    clearTimeout,
+    console: { ...console, error: (...args) => consoleErrors.push(args.map(String).join(' ')) },
+  };
+
+  vm.runInNewContext(readSource('src/pomodoroWindow.js'), context);
+  const startBtn = elements.get('pomodoro-start');
+  const stopBtn = elements.get('pomodoro-stop');
+  const pinBtn = elements.get('pomodoro-pin');
+
+  // Show tooltip on pin button, then transition state setup -> running via direct stop/push?
+  // First trigger failed refreshState & rejected startPomodoro (must not throw)
+  await localeInitCb();
+  await startBtn.listeners.click();
+  await stopBtn.listeners.click();
+  assert.equal(consoleErrors.length, 1);
+  assert.match(consoleErrors[0], /Failed to start pomodoro/);
+
+  // Simulate open tooltip before status changes from running -> setup
+  pinBtn.dataset.tooltip = 'Pin';
+  pinBtn.listeners.mouseenter();
+  stopResult = { success: true, data: { status: 'running', durationMinutes: 25, remainingMs: 1500000 } };
+  await stopBtn.listeners.click();
+  stopResult = { success: true, data: { status: 'idle', lastPomodoroMinutes: 25 } };
+  await stopBtn.listeners.click();
+  assert.ok(hidePopoverCalls >= 1, 'state transitions must dismiss stale tooltips');
+});

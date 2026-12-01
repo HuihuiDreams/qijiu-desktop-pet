@@ -837,3 +837,75 @@ test('city status interpolation inserts replacement-like tokens literally', asyn
 
   assert.equal(env.elements.get('city-status').textContent, `Set to ${specialCity}`);
 });
+
+test('stale slow initial getSnapshot cannot overwrite newer snapshot applied via onSettingsUpdated, and startup locale resolution does not double-fetch', async () => {
+  let resolveInitialGetSnapshot;
+  let customLocaleCb = null;
+  let getSnapshotCount = 0;
+
+  const elements = new Map();
+  function ensureEl(id) {
+    if (!elements.has(id)) {
+      const attrs = new Map();
+      elements.set(id, {
+        id,
+        value: '',
+        textContent: '',
+        dataset: {},
+        children: [],
+        listeners: {},
+        style: {},
+        classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+        addEventListener(type, fn) { this.listeners[type] = this.listeners[type] || []; this.listeners[type].push(fn); },
+        setAttribute(k, v) { attrs.set(String(k), String(v)); },
+        getAttribute(k) { return attrs.get(String(k)) ?? null; },
+        removeAttribute(k) { attrs.delete(String(k)); },
+        focus() {},
+      });
+    }
+    return elements.get(id);
+  }
+  const skinNameEl = ensureEl('settings-current-skin-name');
+  let onUpdatedCb = null;
+
+  const vm = require('node:vm');
+  vm.runInNewContext(readSource('src/settingsWindow.js'), {
+    document: {
+      getElementById: (id) => ensureEl(id),
+    },
+    window: {
+      electronAPI: {
+        getSnapshot: () => {
+          getSnapshotCount += 1;
+          return new Promise((resolve) => { resolveInitialGetSnapshot = resolve; });
+        },
+        onSettingsUpdated: (cb) => { onUpdatedCb = cb; },
+      },
+      t: (k) => k,
+      addEventListener: () => {},
+    },
+    WindowI18n: {
+      init: (cb) => { customLocaleCb = cb; },
+    },
+    requestAnimationFrame: (cb) => cb(),
+    console,
+  });
+
+  assert.equal(getSnapshotCount, 1);
+  // Startup getLocale callback arrives with initial locale 'zh' -> must NOT trigger a second getSnapshot
+  customLocaleCb('zh');
+  assert.equal(getSnapshotCount, 1);
+
+  // Newer pushed snapshot arrives while initial getSnapshot is still pending
+  onUpdatedCb(makeSnapshot({ locale: 'zh', skin: { id: 'birds', displayName: 'New Skin' } }));
+  assert.equal(skinNameEl.textContent, 'New Skin');
+
+  // Stale initial getSnapshot resolves afterwards -> must be ignored
+  resolveInitialGetSnapshot(makeSnapshot({ locale: 'zh', skin: { id: 'default', displayName: 'Stale Skin' } }));
+  await flush();
+  assert.equal(skinNameEl.textContent, 'New Skin');
+
+  // Real runtime locale change ('en') DOES trigger reload
+  customLocaleCb('en');
+  assert.equal(getSnapshotCount, 2);
+});
