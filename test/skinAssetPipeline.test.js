@@ -46,7 +46,12 @@ test('tools/run_trim.py syntax is valid and rejects non-existent target director
   assert.ok(fs.existsSync(trimScriptPath));
 
   const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
-  const check = spawnSync(pythonCommand, ['-m', 'py_compile', trimScriptPath]);
+  const check = spawnSync(pythonCommand, [
+    '-B',
+    '-c',
+    'import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"), filename=sys.argv[1])',
+    trimScriptPath,
+  ]);
   assert.equal(check.status, 0, `Python syntax check failed (${pythonCommand}): ${check.error?.message || check.stderr?.toString()}`);
 
   const content = fs.readFileSync(trimScriptPath, 'utf8');

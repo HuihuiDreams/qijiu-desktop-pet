@@ -37,10 +37,8 @@ test.describe('break reminder', () => {
     await appWindow.waitForTimeout(500);
 
     const isActive = await appWindow.evaluate(
-      () => window.__DEBUG_BREAK_REMINDER._isActive?.() ?? true,
+      () => window.__DEBUG_BREAK_REMINDER.isActive(),
     );
-    // We can't easily read isActive() from outside without exposing it,
-    // so verify indirectly: the debug API is callable without throwing
     expect(isActive).toBe(true);
   });
 

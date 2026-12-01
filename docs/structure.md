@@ -252,7 +252,7 @@ GoodOmensDeskPet / good-omens-desktop-pet（DeskPet 好兆头分支）/
 │     ├─ fonts/                         # `index.css` 的 `@font-face` 字体子集（`Cinzel-Subset.woff2`、`CormorantGaramond-Subset.woff2`、`EBGaramond-Subset.woff2`、`MaShanZheng-Subset.woff2`、`ShipporiMincho-Subset.woff2`、`YujiSyuku-Subset.woff2`）及对应的 6 份 OFL 许可证（`Cinzel-OFL.txt`、`CormorantGaramond-OFL.txt`、`EBGaramond-OFL.txt`、`MaShanZheng-OFL.txt`、`ShipporiMincho-OFL.txt`、`YujiSyuku-OFL.txt`）
 │     └─ default/                       # 默认皮肤：基础动作、互动动作、双角色行走帧
 ├─ test/
-│  ├─ *.test.js                         # Node.js test runner：单元与行为测试 (npm test)
+│  ├─ *.test.js                         # Node.js test runner：单元与行为测试 (npm test)，含 DisplayService 多屏/迁移/拖拽轮询/鉴权行为单测（displayService.behavior.test.js）等
 │  ├─ integration/                      # 跨模块/IPC 轻量级集成测试套件 (npm run test:integration)；通过模拟 IPC 调度、窗口事件记录与 StoreManager 内存存储，验证多窗口状态机、安全拦截与持久化闭环
 │  │  ├─ harness/                       # 集成测试统一环境装配（内存 Store、模拟 WebContents、窗口生命周期与 ipcMain 拦截调度）
 │  │  ├─ harness.integration.test.js    # 环境装配器契约测试（内存 Store、窗口与 webContents 销毁联动、直接/间接 IPC sender 适配）

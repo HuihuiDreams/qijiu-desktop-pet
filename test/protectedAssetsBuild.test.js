@@ -11,8 +11,10 @@ const {
   protectAssets,
 } = require('../scripts/protect-assets');
 
-function makeTempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'deskpet-protected-build-'));
+function makeTempDir(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deskpet-protected-build-'));
+  t?.after?.(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
 }
 
 test('protected asset collector includes only skin WebP files', () => {
@@ -30,8 +32,8 @@ test('protected asset output names are stable and flat', () => {
   );
 });
 
-test('protectAssets writes encrypted dat files and a manifest', () => {
-  const root = makeTempDir();
+test('protectAssets writes encrypted dat files and a manifest', (t) => {
+  const root = makeTempDir(t);
   const inputDir = path.join(root, 'src', 'assets');
   const outputDir = path.join(root, 'protected-assets');
   fs.mkdirSync(path.join(inputDir, 'default', 'yueqi'), { recursive: true });
@@ -59,8 +61,8 @@ test('protectAssets writes encrypted dat files and a manifest', () => {
   assert.match(entry.sha256, /^[a-f0-9]{64}$/);
 });
 
-test('protectAssets throws when no skin assets are found', () => {
-  const root = makeTempDir();
+test('protectAssets throws when no skin assets are found', (t) => {
+  const root = makeTempDir(t);
   const inputDir = path.join(root, 'empty');
   const outputDir = path.join(root, 'output');
   fs.mkdirSync(inputDir, { recursive: true });
@@ -68,12 +70,12 @@ test('protectAssets throws when no skin assets are found', () => {
   assert.throws(() => protectAssets({ inputDir, outputDir }), /No skin assets found/);
 });
 
-test('protectAssets throws on duplicate asset IDs', () => {
+test('protectAssets throws on duplicate asset IDs', (t) => {
   // The duplicate ID guard is hard to trigger via the filesystem since paths
   // are inherently unique. Verify the guard exists by checking that
   // collectSkinAssets returns unique IDs and the validation code path is
   // reachable by directly calling protectAssets internals.
-  const root = makeTempDir();
+  const root = makeTempDir(t);
   const inputDir = path.join(root, 'assets');
   const outputDir = path.join(root, 'output');
   fs.mkdirSync(path.join(inputDir, 'default'), { recursive: true });
@@ -89,8 +91,8 @@ test('protectAssets throws on duplicate asset IDs', () => {
 });
 
 
-test('protectAssets removes stale .dat files left by deleted or renamed assets', () => {
-  const root = makeTempDir();
+test('protectAssets removes stale .dat files left by deleted or renamed assets', (t) => {
+  const root = makeTempDir(t);
   const inputDir = path.join(root, 'assets');
   const outputDir = path.join(root, 'protected-assets');
   fs.mkdirSync(path.join(inputDir, 'default'), { recursive: true });
