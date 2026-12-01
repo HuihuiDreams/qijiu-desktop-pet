@@ -32,7 +32,7 @@ This app supports both Windows and macOS:
 After launch, both characters will appear on your desktop.
 
 - Drag a character: hold the left mouse button and drag them to your preferred position.
-- Open a character menu: right-click a character to use actions such as "🍎 Feed", "💤 Rest", "🧘🏻‍♂️ Cultivate", "🤚 QiGe Spoils", "🤚 XiaoJiu Clings", or "📊 Status" (opens the status panel).
+- Open a character menu: right-click a character (or press and hold on a character for ~0.5s with a stylus) to use actions such as "🍎 Feed", "💤 Rest", "🧘🏻‍♂️ Cultivate", "🤚 QiGe Spoils", "🤚 XiaoJiu Clings", or "📊 Status" (opens the status panel).
 - Open the tray menu: on Windows, right-click the green "79" icon in the lower-right taskbar tray; on macOS, click the "79" icon on the right side of the top menu bar (shown in black and white to match the menu bar) for more settings.
 
 The tray menu lets you:
@@ -85,6 +85,16 @@ Skins replace standing, walking, hungry, sleeping, feeding, cultivating, care, k
 Missing optional action assets use default assets where possible. If a required standing image or walking frame fails to load during a switch, the app restores the last successfully loaded skin. "Confirm" then shows an error and refuses to save; you can choose another skin or cancel.
 
 When pets move between displays with different scale factors, the character sprites, right-click menu, and Qi effects scale with the current display to keep their visual size consistent.
+
+Stylus & iPad Sidecar Compatibility:
+- Supported:
+  - Mac trackpad or a mouse connected directly to your Mac (move the cursor onto the iPad display to click, drag, and right-click, or use "🖥️ Switch Screen" in the tray menu to move pets back to the Mac).
+  - Official Apple Pencil on iPad models with Apple Pencil Hover (e.g. M2/M4 iPad Pro, M2/M3 iPad Air): hovering near the screen wakes pet interaction and supports tapping, dragging, and pressing for 0.5s to open the menu.
+  - Windows touchscreens and standard styluses (e.g. Surface Pen, Wacom).
+- Not Supported (macOS Sidecar system limitations):
+  - Passive uncharged capacitive styluses (rubber-tip / disc-tip pens emulating finger touch) and single-finger touch.
+  - Apple Pencils or third-party active styluses without Hover that do not move the macOS system cursor on tap (while the transparent overlay is click-through, macOS does not notify DeskPet before delivering the tap to underlying apps).
+  - Trackpads on keyboards attached directly to the iPad (they do not control the macOS cursor in Sidecar mode).
 
 Pet Size:
 Open "⚙️ Settings… -> Appearance" from the tray and drag the slider to live-preview both pets at 50%–150% size, in 5% steps (default: 100%). Interaction scenes, Qi auras, the local screensaver scene, and weather effects scale with them.
