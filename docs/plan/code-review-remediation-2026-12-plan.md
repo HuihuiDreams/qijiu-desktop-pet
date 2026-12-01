@@ -44,12 +44,12 @@
   - **验证命令**：`node --test test/offlineReturnSystem.test.js`
   - [ ] **【Windows 实机待验证 — W1】**：见文末验证清单 W1。
 
-- [ ] **Task 1.2：修复 macOS 关闭窗口感知后休眠唤醒导致 CP 屏保永久不可触发**
+- [x] **Task 1.2：修复 macOS 关闭窗口感知后休眠唤醒导致 CP 屏保永久不可触发**
   - **问题根因**：macOS 下 `windowAwarenessEnabled === false` 时，`suspend` 将 `activeWindowSampler` 置空，`resume` 不重建采样器，导致 `WindowAwarenessService.getLastPayload()` 从 `{ reason: 'disabled' }` 变为 `undefined`，`PresentationGuard` 在屏保模式下永久返回 `unknown-state`。
   - **涉及文件**：[src/main/services/WindowAwarenessService.js](../../src/main/services/WindowAwarenessService.js)、[test/windowAwarenessService.test.js](../../test/windowAwarenessService.test.js)、[test/presentationGuardWiring.test.js](../../test/presentationGuardWiring.test.js)
   - **实现要点**：
-    - [ ] `WindowAwarenessService.getLastPayload()` 在 `!windowAwarenessEnabled` 时直接返回 `unavailableActiveWindowPayload('disabled')`，不依赖 `activeWindowSampler` 是否存在。
-    - [ ] 补充行为测试：模拟 `darwin` + 关闭窗口感知经历 `suspend` → `resume` 后，屏保 `eligibilityGuard.canInterrupt()` 仍返回 `{ canInterrupt: true, reason: null }`。
+    - [x] `WindowAwarenessService.getLastPayload()` 在 `!windowAwarenessEnabled` 时直接返回 `unavailableActiveWindowPayload('disabled')`，不依赖 `activeWindowSampler` 是否存在。
+    - [x] 补充行为测试：模拟 `darwin` + 关闭窗口感知经历 `suspend` → `resume` 后，屏保 `eligibilityGuard.canInterrupt()` 仍返回 `{ canInterrupt: true, reason: null }`。
   - **验证命令**：`node --test test/windowAwarenessService.test.js test/presentationGuardWiring.test.js`
 
 - [ ] **Task 1.3：左键拖拽增加 4px 位移阈值并清理被打断动作的 `stateTimer`**

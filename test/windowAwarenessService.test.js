@@ -289,3 +289,64 @@ test('WindowAwarenessService converts raw bounds to DIP once for both Presentati
     Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
   }
 });
+
+test('macOS retains disabled active window payload across suspend/resume without spawning native provider', () => {
+  const originalPlatform = process.platform;
+  Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+  const powerMonitor = new EventEmitter();
+  let isDestroyed = false;
+  let providerCount = 0;
+
+  try {
+    WindowAwarenessService.init({
+      StoreManager: {
+        getStore: () => ({
+          has: (key) => key === 'windowAwarenessEnabled',
+          get: () => false,
+          set: () => {},
+        }),
+      },
+      windowManager: {
+        mainWindow: {
+          isDestroyed: () => isDestroyed,
+          webContents: { send: () => {} },
+        },
+      },
+      trayManager: { refreshTrayMenu: () => {} },
+      getActiveWindowDisplays: () => [],
+      getActiveWindowMainBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+      createActiveWindowProvider: () => {
+        providerCount += 1;
+        return createMockProvider();
+      },
+      powerMonitor,
+    });
+
+    assert.equal(WindowAwarenessService.isEnabled(), false);
+    assert.equal(WindowAwarenessService.getLastPayload()?.reason, 'disabled');
+    assert.equal(providerCount, 0);
+
+    powerMonitor.emit('suspend');
+    assert.equal(WindowAwarenessService.getLastPayload(), undefined);
+
+    powerMonitor.emit('resume');
+    assert.equal(WindowAwarenessService.getLastPayload()?.reason, 'disabled');
+    assert.equal(providerCount, 0);
+
+    const guard = createPresentationGuard({
+      platform: 'darwin',
+      getActiveWindowInfo: () => WindowAwarenessService.getLastPayload(),
+    }, { mode: 'screensaver' });
+    assert.deepEqual(guard.canInterrupt(), { canInterrupt: true, reason: null });
+
+    powerMonitor.emit('suspend');
+    assert.equal(WindowAwarenessService.getLastPayload(), undefined);
+    isDestroyed = true;
+    powerMonitor.emit('resume');
+    assert.equal(WindowAwarenessService.getLastPayload(), undefined);
+    assert.equal(providerCount, 0);
+  } finally {
+    WindowAwarenessService.stopActiveWindowAwareness();
+    Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
+  }
+});

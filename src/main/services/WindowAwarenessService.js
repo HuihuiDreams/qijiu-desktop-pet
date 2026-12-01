@@ -17,9 +17,12 @@ const WINDOW_AWARENESS_STORE_KEY = 'windowAwarenessEnabled';
 let deps = {};
 let activeWindowSampler = null;
 let windowAwarenessEnabled = true;
+let isSuspended = false;
 
 function init(dependencies) {
   deps = dependencies;
+  isSuspended = false;
+  windowAwarenessEnabled = true;
   const { StoreManager, powerMonitor } = deps;
   if (StoreManager) {
     const store = StoreManager.getStore();
@@ -30,10 +33,15 @@ function init(dependencies) {
 
   if (powerMonitor && typeof powerMonitor.on === 'function') {
     powerMonitor.on('suspend', () => {
+      isSuspended = true;
       stopActiveWindowAwareness();
     });
     powerMonitor.on('resume', () => {
-      if ((windowAwarenessEnabled || process.platform === 'win32') && deps.windowManager?.mainWindow && !deps.windowManager.mainWindow.isDestroyed()) {
+      if (!deps.windowManager?.mainWindow || deps.windowManager.mainWindow.isDestroyed()) {
+        return;
+      }
+      isSuspended = false;
+      if (windowAwarenessEnabled || process.platform === 'win32') {
         startActiveWindowAwareness();
       }
     });
@@ -84,6 +92,7 @@ function resolveScreenToDipRect() {
 }
 
 function startActiveWindowAwareness() {
+  isSuspended = false;
   stopActiveWindowAwareness();
   // macOS 上无窗口边缘行走物理交互，采样仅用于全屏/防打扰守卫，将采样间隔放宽至 30 秒，
   // 避免高频 pmset -g assertions 子进程空转损耗笔记本电量与 CPU。
@@ -118,6 +127,7 @@ function isSupported() {
 function setWindowAwarenessEnabled(enabled) {
   const { windowManager, trayManager, StoreManager } = deps;
   if (!isSupported()) return;
+  isSuspended = false;
   windowAwarenessEnabled = Boolean(enabled);
   if (StoreManager) {
     const store = StoreManager.getStore();
@@ -140,9 +150,11 @@ module.exports = {
   setWindowAwarenessEnabled,
   unavailableActiveWindowPayload,
   sendActiveWindowInfo,
-  getLastPayload: () => activeWindowSampler
-    ? (windowAwarenessEnabled ? activeWindowSampler.getLastPayload() : unavailableActiveWindowPayload('disabled'))
-    : undefined,
+  getLastPayload: () => {
+    if (isSuspended) return undefined;
+    if (!windowAwarenessEnabled) return unavailableActiveWindowPayload('disabled');
+    return activeWindowSampler?.getLastPayload();
+  },
   getNativePayload: () => activeWindowSampler?.getLastPayload(),
   isEnabled: () => windowAwarenessEnabled,
   isSupported,
