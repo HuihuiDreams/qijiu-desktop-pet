@@ -319,15 +319,8 @@ async function collectWindowsSnapshot(options) {
   };
 }
 
-function escapeRegExp(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 async function collectMacProcessInfo(execFileImpl, processName, commandTimeoutMs, seenPids = null) {
-  const pgrepArgs = Buffer.byteLength(processName, 'utf8') > 19
-    ? ['-f', `/(?:MacOS/)?${escapeRegExp(processName)}(?:$|\\s)`]
-    : ['-x', processName];
-  const { stdout } = await runExecFile(execFileImpl, 'pgrep', pgrepArgs, commandTimeoutMs);
+  const { stdout } = await runExecFile(execFileImpl, 'pgrep', ['-x', processName], commandTimeoutMs);
   const pids = stdout
     .split(/\r?\n/)
     .map((line) => line.trim())
