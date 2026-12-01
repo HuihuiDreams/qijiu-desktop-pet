@@ -264,7 +264,7 @@ qijiu-desktop-pet/
 │  │  ├─ petScale.integration.test.js   # 体型缩放端到端集成测试（授权校验、设置读取、拖动预览广播、确认持久化、恢复默认与关窗刷盘）
 │  │  ├─ skinLifecycle.integration.test.js # 选肤器端到端集成测试（真实窗口双向装配、换肤预览、加载汇报、确认落盘、取消安全回滚与鉴权拦截）
 │  │  └─ storage.integration.test.js    # 存储 IPC 白名单、持久化读写与 skinId 强制归一化安全集成测试
-│  ├─ e2e/                              # Playwright Electron E2E；共享隔离 userData 的 launchApp/closeApp，涵盖启动、右键菜单、久坐提醒（breakReminder.spec.js）、选肤画廊、统一设置窗口（settingsWindow.spec.js）、子窗 preload 隔离（ipcIsolation.spec.js）及日语字体验证（font.spec.js，可由 test:font 独立运行）
+│  ├─ e2e/                              # Playwright Electron E2E；共享隔离 userData 的 launchApp/closeApp，涵盖启动、右键菜单、久坐提醒（breakReminder.spec.js）、选肤画廊、静修窗口三语布局（pomodoroWindow.spec.js）、统一设置窗口（settingsWindow.spec.js）、子窗 preload 隔离（ipcIsolation.spec.js）及日语字体验证（font.spec.js，可由 test:font 独立运行）
 │  ├─ helpers/                          # 测试辅助：sourceCorpus.js（统一的主进程源码读取入口）、mockElectron.js（拦截 require('electron') 的替身）、workflowScripts.js（按步骤提取 GitHub Actions 脚本并以共用版本输入用例实际执行，Windows 上经 `WSLENV` 透传变量并转换文件路径，供 `releasePreflightWorkflow.test.js` 与 `buildInstallerWorkflow.test.js` 使用）
 │  ├─ test_font.html                    # 手工验证 `html[lang]` 覆盖 CSS 字体变量的静态页面（`07a5927` 引入），不被任何自动化测试引用
 │  └─ 覆盖范围：多屏、移动、养成、皮肤、i18n、更新、状态保存、安全和打包校验

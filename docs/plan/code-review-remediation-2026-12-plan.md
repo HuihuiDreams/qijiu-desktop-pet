@@ -161,15 +161,15 @@
     - [x] `pomodoroWindow.js` 补齐启停/刷新的 `try/catch`、`isIpcFailure` 检查与 `showState()` 内 `hideTooltip()`；`settingsWindow.js` 引入 `snapshotVersion` 防止陈旧 `loadSnapshot()` 回写并消除启动双次拉取。
   - **验证命令**：`node --test test/reducedMotionCss.test.js test/subWindowCssRegression.test.js test/pomodoroWindow.test.js test/settingsWindowRenderer.behavior.test.js`
 
-- [ ] **Task 4.2：`SettingsWindow` 与 `PomodoroWindow` 三语（`zh`/`en`/`ja`）Electron 真实溢出测量与按需微调**
+- [x] **Task 4.2：`SettingsWindow` 与 `PomodoroWindow` 三语（`zh`/`en`/`ja`）Electron 真实溢出测量与按需微调**
   - **涉及文件**：[test/e2e/settingsWindow.spec.js](../../test/e2e/settingsWindow.spec.js)、新增或扩展静修窗口三语溢出 E2E 用例、按实测结果必要时微调 [src/pomodoro.css](../../src/pomodoro.css) / [src/main/windows/PomodoroWindow.js](../../src/main/windows/PomodoroWindow.js)
   - **实现要点**：
-    - [ ] 在真实 Electron 中遍历 `zh`/`en`/`ja` 实测 `SettingsWindow` 三标签页及 `PomodoroWindow`（`setup`/`running`/`completed` 三态）是否存在裁切或非预期横向/纵向溢出，修复 `settingsWindow.spec.js` 未聚焦静默跳过断言，并仅在实测存在溢出时做最小样式/高度调整。
+    - [x] 在真实 Electron 中遍历 `zh`/`en`/`ja` 实测 `SettingsWindow` 三标签页及 `PomodoroWindow`（`setup`/`running`/`completed` 三态）是否存在裁切或非预期横向/纵向溢出，修复 `settingsWindow.spec.js` 未聚焦静默跳过断言，并仅在实测存在溢出时做最小样式/高度调整。
   - **验证命令**：本机执行对应 Playwright Electron E2E spec。
   - [ ] **【Windows 实机待验证 — W7】**：见文末验证清单 W7。
 
 ### Checkpoint 4（Phase 4 完成门禁）
-- [ ] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过。
+- [x] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过。
 
 ---
 
