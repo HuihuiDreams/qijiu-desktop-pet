@@ -278,3 +278,59 @@ test('constructor falls back to identity function when deps.t is not a function'
   assert.equal(system.t('some-key'), 'some-key');
 });
 
+test('chatterTimer during night with idle pet and Math.random >= 0.5 stays silent without idle chatter', () => {
+  withRandomSequence([0.8], () => {
+    const { deps, calls, yueqi, shenjiu } = makeDeps();
+    yueqi.timePhase = 'night';
+    yueqi.state = 'idle';
+    shenjiu.timePhase = 'night';
+    shenjiu.state = 'idle';
+    const system = new AmbientDialogueSystem(deps);
+    system.update(system.chatterTimer);
+    assert.deepEqual(calls.show, []);
+    assert.deepEqual(calls.showIdleChatter, []);
+  });
+});
+
+test('showNightDream suppresses 2.5s linked reply when canShowAmbientBubble() is false and shows when true', () => {
+  withRandomSequence([0], () => {
+    const originalSetTimeout = global.setTimeout;
+    const scheduled = [];
+    global.setTimeout = (cb, ms) => { scheduled.push({ cb, ms }); return scheduled.length; };
+    try {
+      let canShow = false;
+      const { deps, calls, yueqi, shenjiu } = makeDeps({
+        canShowAmbientBubble: () => canShow,
+        getDialogues: () => ({
+          dream: {
+            lowAffection: {},
+            highAffection: {},
+            linked: { shenjiu: ['linked-shenjiu-line'], yueqi_reply: ['linked-yueqi-reply'] },
+          },
+        }),
+      });
+      yueqi.timePhase = 'night';
+      // cp 分支的联动梦话只在高默契度（affection >= 80）时触发
+      shenjiu.stats.affection = 80;
+      const system = new AmbientDialogueSystem(deps);
+
+      system.showNightDream(shenjiu);
+      assert.equal(scheduled.length, 1);
+      scheduled[0].cb();
+      assert.deepEqual(calls.show, [{ pet: 'shenjiu', text: 'linked-shenjiu-line', duration: 5000 }]);
+
+      canShow = true;
+      system.showNightDream(shenjiu);
+      assert.equal(scheduled.length, 2);
+      scheduled[1].cb();
+      assert.deepEqual(calls.show, [
+        { pet: 'shenjiu', text: 'linked-shenjiu-line', duration: 5000 },
+        { pet: 'shenjiu', text: 'linked-shenjiu-line', duration: 5000 },
+        { pet: 'yueqi', text: 'linked-yueqi-reply', duration: 4000 },
+      ]);
+    } finally {
+      global.setTimeout = originalSetTimeout;
+    }
+  });
+});
+

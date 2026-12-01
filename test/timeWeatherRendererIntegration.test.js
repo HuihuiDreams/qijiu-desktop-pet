@@ -101,11 +101,20 @@ test('Time Weather Renderer Integration', async (t) => {
 
     const originalRandom = Math.random;
 
-    // Test: night time falls into 50% chance to skip interaction
+    // Test: night time falls into 50% chance to skip interaction and arms cooldown backoff
     Math.random = () => 0.1;
     petA.timePhase = 'night';
     let result = is.update(petA, petB, 16);
     assert.strictEqual(result, null, 'Should skip interaction at night when random < 0.5');
+    assert.ok(is.cooldownTimer > 0, 'Night skip should arm cooldownTimer');
+
+    // Second 16ms night frame even with random = 0.9 stays blocked by backoff
+    Math.random = () => 0.9;
+    result = is.update(petA, petB, 16);
+    assert.strictEqual(result, null, 'Night skip backoff should block immediate retry');
+
+    // Clear cooldown before testing evening interaction
+    is.cooldownTimer = 0;
 
     // Test: evening time does not skip
     petA.timePhase = 'evening';

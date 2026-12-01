@@ -189,3 +189,91 @@ test('InteractionSystem - cancel clears interaction state cleanly', () => {
   assert.strictEqual(system.currentInteraction, null);
   assert.strictEqual(system.cooldownTimer, 0);
 });
+
+test('InteractionSystem - night skip arms cooldown only when in range and blocks immediate retries', () => {
+  const originalRandom = Math.random;
+  try {
+    const system = new InteractionSystem();
+    const petA = new MockPet();
+    const petB = new MockPet();
+    petA.timePhase = 'night';
+    petB.timePhase = 'night';
+
+    // Distant pets at night must NOT arm cooldownTimer
+    petA.x = 0;
+    petB.x = 500;
+    Math.random = () => 0.1;
+    assert.strictEqual(system.update(petA, petB, 16), null);
+    assert.strictEqual(system.cooldownTimer, 0);
+
+    // Move pets within interaction range; night skip arms cooldownTimer
+    petB.x = 100;
+    assert.strictEqual(system.update(petA, petB, 16), null);
+    assert.strictEqual(system.cooldownTimer, CONFIG.INTERACTION_COOLDOWN * 0.5);
+
+    // Consecutive 16ms frame with Math.random() = 0.9 stays blocked while cooldownTimer > 0
+    Math.random = () => 0.9;
+    assert.strictEqual(system.update(petA, petB, 16), null);
+    assert.strictEqual(system.isInteracting, false);
+
+    // Once cooldownTimer elapses, interaction triggers normally
+    const result = system.update(petA, petB, system.cooldownTimer);
+    assert.ok(result !== null);
+    assert.strictEqual(result.key, 'greet');
+  } finally {
+    Math.random = originalRandom;
+  }
+});
+
+test('InteractionSystem - visualScale scales getDistance, trigger threshold, and anti-overlap distance', () => {
+  // 0.67 scale shrinks trigger threshold (180 * 0.67 = 120.6) and anti-overlap (96 * 0.67 = 64.32)
+  const smallSystem = new InteractionSystem(() => 0.67);
+  const smallA = new MockPet();
+  const smallB = new MockPet();
+  smallA.x = 0;
+  smallB.x = 130; // < 180 unscaled, but >= 120.6 scaled
+  assert.strictEqual(smallSystem.update(smallA, smallB, 16), null);
+
+  smallB.x = 0; // overlap
+  const smallInteraction = smallSystem.update(smallA, smallB, 16);
+  assert.ok(smallInteraction !== null);
+  const expectedSmallMinX = 96 * 0.67;
+  assert.ok(Math.abs(Math.abs(smallA.x - smallB.x) - expectedSmallMinX) < 1e-6);
+  assert.ok(
+    Math.abs(
+      InteractionSystem.getMinimumInteractionXDistance(smallA, smallB, () => 0.67) - expectedSmallMinX,
+    ) < 1e-6,
+  );
+
+  // 1.5 scale expands trigger threshold (180 * 1.5 = 270) and anti-overlap (96 * 1.5 = 144)
+  const largeSystem = new InteractionSystem(() => 1.5);
+  const largeA = new MockPet();
+  const largeB = new MockPet();
+  largeA.x = 0;
+  largeB.x = 220; // > 180 unscaled, but < 270 scaled
+  const largeInteraction = largeSystem.update(largeA, largeB, 16);
+  assert.ok(largeInteraction !== null);
+  assert.strictEqual(
+    InteractionSystem.getMinimumInteractionXDistance(largeA, largeB, () => 1.5),
+    96 * 1.5,
+  );
+
+  // Mixed scales (0.67 vs 1.5): getDistance uses each pet's own visual center
+  const mixedScaleFn = (pet) => (pet === largeA ? 0.67 : 1.5);
+  const mixedSystem = new InteractionSystem(mixedScaleFn);
+  largeA.state = 'idle';
+  largeB.state = 'idle';
+  largeA.x = 0;
+  largeA.y = 0;
+  largeB.x = 100;
+  largeB.y = 0;
+  const expectedCenterDist = Math.hypot(
+    (100 + (96 * 1.5) / 2) - (0 + (96 * 0.67) / 2),
+    (0 + (96 * 1.5) / 2) - (0 + (96 * 0.67) / 2),
+  );
+  assert.ok(Math.abs(mixedSystem.getDistance(largeA, largeB) - expectedCenterDist) < 1e-6);
+  assert.strictEqual(
+    InteractionSystem.getMinimumInteractionXDistance(largeA, largeB, mixedScaleFn),
+    96 * 1.5,
+  );
+});

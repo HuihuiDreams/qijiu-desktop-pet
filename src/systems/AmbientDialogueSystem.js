@@ -18,6 +18,7 @@ class AmbientDialogueSystem {
     this.dialogBubble = deps.dialogBubble;
     this.t = typeof deps.t === 'function' ? deps.t : (key) => key;
     this.getDialogues = typeof deps.getDialogues === 'function' ? deps.getDialogues : () => null;
+    this.canShowAmbientBubble = typeof deps.canShowAmbientBubble === 'function' ? deps.canShowAmbientBubble : null;
 
     // === 闲聊计时器 ===
     this.chatterTimer = 15000 + Math.random() * 30000;
@@ -48,8 +49,13 @@ class AmbientDialogueSystem {
           text = pool[Math.floor(Math.random() * pool.length)];
           // 触发克劳利的回应 (延迟几秒)
           setTimeout(() => {
-            // 确保克劳利依然处于合适状态
-            if (!yueqi.isBusy() && yueqi.timePhase === 'night' && yueqi.element.style.display !== 'none') {
+            // 确保克劳利依然处于合适状态，且当前允许展示环境气泡
+            if (
+              !yueqi.isBusy()
+              && yueqi.timePhase === 'night'
+              && yueqi.element?.style?.display !== 'none'
+              && (!this.canShowAmbientBubble || this.canShowAmbientBubble())
+            ) {
               const replyPool = dreamPool.linked.yueqi_reply;
               if (replyPool) {
                 const replyText = replyPool[Math.floor(Math.random() * replyPool.length)];
@@ -135,8 +141,8 @@ class AmbientDialogueSystem {
             ? (this.t('eveningYueqi') || '夜幕已降，早点歇息吧。')
             : (this.t('eveningShenjiu') || '…少烦我，滚去睡觉。');
           this.dialogBubble.show(pet, text, 5000);
-        } else if (pet.timePhase === 'night' && pet.state === 'idle' && Math.random() < 0.5) {
-          // 深夜有 50% 概率保持安静，另外 50% 触发梦话
+        } else if (pet.timePhase === 'night' && pet.state === 'idle') {
+          // 深夜有 50% 概率保持安静，另外 50% 触发梦话（不回退到普通闲聊）
           if (Math.random() < 0.5) {
             this.showNightDream(pet);
           }

@@ -2,18 +2,25 @@
  * InteractionSystem — 交互系统。检测两只宠物靠近时触发 CP 互动。
  */
 class InteractionSystem {
-  static getMinimumInteractionXDistance(petA, petB) {
+  static resolveVisualScale(pet, getVisualScaleForPet = null) {
+    const raw = typeof getVisualScaleForPet === 'function' ? Number(getVisualScaleForPet(pet)) : 1;
+    return Number.isFinite(raw) && raw > 0 ? raw : 1;
+  }
+
+  static getMinimumInteractionXDistance(petA, petB, getVisualScaleForPet = null) {
     const sizeA = Number(petA?.size);
     const sizeB = Number(petB?.size);
     const configuredSize = typeof CONFIG !== 'undefined' ? Number(CONFIG.PET_SIZE) : 96;
     const fallbackSize = Number.isFinite(configuredSize) && configuredSize > 0 ? configuredSize : 96;
-    return Math.max(
-      Number.isFinite(sizeA) && sizeA > 0 ? sizeA : fallbackSize,
-      Number.isFinite(sizeB) && sizeB > 0 ? sizeB : fallbackSize,
-    );
+    const effectiveA = (Number.isFinite(sizeA) && sizeA > 0 ? sizeA : fallbackSize)
+      * InteractionSystem.resolveVisualScale(petA, getVisualScaleForPet);
+    const effectiveB = (Number.isFinite(sizeB) && sizeB > 0 ? sizeB : fallbackSize)
+      * InteractionSystem.resolveVisualScale(petB, getVisualScaleForPet);
+    return Math.max(effectiveA, effectiveB);
   }
 
-  constructor() {
+  constructor(getVisualScaleForPet = null) {
+    this.getVisualScaleForPet = typeof getVisualScaleForPet === 'function' ? getVisualScaleForPet : null;
     this.cooldownTimer = 0; // 冷却计时器
     this.isInteracting = false; // 是否正在互动
     this.interactionTimer = 0; // 当前互动的剩余时间
@@ -35,10 +42,12 @@ class InteractionSystem {
    * 计算两只宠物之间的距离 (中心点到中心点)。
    */
   getDistance(petA, petB) {
-    const ax = petA.x + petA.size / 2;
-    const ay = petA.y + petA.size / 2;
-    const bx = petB.x + petB.size / 2;
-    const by = petB.y + petB.size / 2;
+    const scaleA = InteractionSystem.resolveVisualScale(petA, this.getVisualScaleForPet);
+    const scaleB = InteractionSystem.resolveVisualScale(petB, this.getVisualScaleForPet);
+    const ax = petA.x + (petA.size * scaleA) / 2;
+    const ay = petA.y + (petA.size * scaleA) / 2;
+    const bx = petB.x + (petB.size * scaleB) / 2;
+    const by = petB.y + (petB.size * scaleB) / 2;
     return Math.hypot(ax - bx, ay - by);
   }
 
@@ -175,12 +184,24 @@ class InteractionSystem {
     if (petA.isDragging || petB.isDragging) return null;
     if (this.cooldownTimer > 0) return null;
 
-    // 深夜时段：降低主动互动触发的概率 (50% 概率直接跳过)
-    if (petA.timePhase === 'night' && Math.random() < 0.5) return null;
+    const scaleA = InteractionSystem.resolveVisualScale(petA, this.getVisualScaleForPet);
+    const scaleB = InteractionSystem.resolveVisualScale(petB, this.getVisualScaleForPet);
+    const avgScale = (scaleA + scaleB) / 2;
+    const interactionDistance = CONFIG.INTERACTION_DISTANCE * avgScale;
 
     // 距离检测
     const distance = this.getDistance(petA, petB);
-    if (distance < CONFIG.INTERACTION_DISTANCE) {
+    if (distance < interactionDistance) {
+      // 深夜时段：降低主动互动触发的概率 (50% 概率跳过并进入冷却退避)
+      if (petA.timePhase === 'night' && Math.random() < 0.5) {
+        const baseCooldown = Number(CONFIG.INTERACTION_COOLDOWN);
+        const nightSkipCooldown = Number.isFinite(baseCooldown) && baseCooldown > 0
+          ? baseCooldown * 0.5
+          : 15000;
+        this.cooldownTimer = Math.max(this.cooldownTimer, nightSkipCooldown);
+        return null;
+      }
+
       // 使用两人的平均好感度来挑选互动动作
       const avgAffection = (petA.stats.affection + petB.stats.affection) / 2;
       const interaction = this.pickInteraction(avgAffection, petA, petB);
@@ -196,7 +217,7 @@ class InteractionSystem {
 
         // 防止身体交叠 (Anti-Overlap)
         // 互动时，如果两人在 X 轴上贴得太近，稍微拉开一定距离，避免重叠
-        const minXDist = InteractionSystem.getMinimumInteractionXDistance(petA, petB);
+        const minXDist = InteractionSystem.getMinimumInteractionXDistance(petA, petB, this.getVisualScaleForPet);
         const currentXDist = Math.abs(petA.x - petB.x);
         if (currentXDist < minXDist) {
           const shift = (minXDist - currentXDist) / 2;

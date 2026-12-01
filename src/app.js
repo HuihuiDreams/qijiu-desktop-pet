@@ -90,7 +90,7 @@
   }
   const nurtureSystemA = new NurtureSystem();
   const nurtureSystemB = new NurtureSystem();
-  const interactionSystem = new InteractionSystem();
+  const interactionSystem = new InteractionSystem(getVisualScaleForPet);
   const timeSystem = new TimeSystem();
   const skinManager = new SkinManager();
   let isUserPaused = false;
@@ -282,6 +282,7 @@
     dialogBubble,
     t: (key) => window.t(key),
     getDialogues: () => DIALOGUES,
+    canShowAmbientBubble: () => isVisible && !isPaused && !screensaverSystem?.isActive?.() && !breakReminderPresenter?.isActive?.(),
   });
 
   breakReminderPresenter = new BreakReminderPresenter({
@@ -566,7 +567,7 @@
             movementSystem.separatePetsWithinWalkAreas(
               yueqi,
               shenjiu,
-              InteractionSystem.getMinimumInteractionXDistance(yueqi, shenjiu),
+              InteractionSystem.getMinimumInteractionXDistance(yueqi, shenjiu, getVisualScaleForPet),
             );
             if (yueqi.x < shenjiu.x) {
               yueqi.direction = 'right';
