@@ -81,11 +81,11 @@
 
 ## Phase 2：渲染层对话/互动逻辑与视觉平滑修复
 
-- [ ] **Task 2.1：修复夜间睡眠闲聊误触发、联动梦话可见性守卫及夜间互动冷却/缩放间距**
+- [x] **Task 2.1：修复夜间睡眠闲聊误触发、联动梦话可见性守卫及夜间互动冷却/缩放间距**
   - **涉及文件**：[src/systems/AmbientDialogueSystem.js](../../src/systems/AmbientDialogueSystem.js)、[src/systems/InteractionSystem.js](../../src/systems/InteractionSystem.js)、[src/app.js](../../src/app.js)、[test/timeWeatherRendererIntegration.test.js](../../test/timeWeatherRendererIntegration.test.js)、[test/interactionSystem.test.js](../../test/interactionSystem.test.js)
   - **实现要点**：
-    - [ ] `AmbientDialogueSystem.js`：移除第 138 行外层多余的 `&& Math.random() < 0.5`，确保 `night && state === 'idle'` 宠物只走 50% 梦话 / 50% 安静，不落入白天 `showIdleChatter`；联动梦话 2.5s 延迟回调改用注入的 `canShowAmbientBubble()` 谓词（检查 `isVisible && !isPaused && !screensaverSystem.isActive() && !breakReminderPresenter.isActive()`）。
-    - [ ] `InteractionSystem.js`：夜间 50% 概率跳过时设置冷却退避（避免 60Hz 下一帧重掷失效）；互动距离判定与 `getMinimumInteractionXDistance` 乘入宠物当前显示器的 `visualScale`。
+    - [x] `AmbientDialogueSystem.js`：移除第 138 行外层多余的 `&& Math.random() < 0.5`，确保 `night && state === 'idle'` 宠物只走 50% 梦话 / 50% 安静，不落入白天 `showIdleChatter`；联动梦话 2.5s 延迟回调改用注入的 `canShowAmbientBubble()` 谓词（检查 `isVisible && !isPaused && !screensaverSystem.isActive() && !breakReminderPresenter.isActive()`）。
+    - [x] `InteractionSystem.js`：夜间 50% 概率跳过时设置冷却退避（避免 60Hz 下一帧重掷失效）；互动距离判定与 `getMinimumInteractionXDistance` 乘入宠物当前显示器的 `visualScale`。
   - **验证命令**：`node --test test/interactionSystem.test.js test/timeWeatherRendererIntegration.test.js`
 
 - [ ] **Task 2.2：换肤离屏预加载原子切换与天气粒子层免重建优化**
