@@ -99,3 +99,11 @@ macOS 手动检查 GitHub Releases 时创建独立 `AbortController`，请求最
 - **单次计算双格式比对**：通过 `const digestBuffer = hash.digest()` 一次性获取 Buffer 结果，分别调用 `digestBuffer.toString('base64')` 与 `digestBuffer.toString('hex')` 进行双格式匹配，无需为 Base64/Hex 构建多个 Hash 实例或重复读取流。
 - **防御一致性 (Fail-Closed)**：保持输入校验前置失败以及文件不存在、流读取失败时的安全拒绝机制。
 
+
+### 补充：进度窗不再挂在透明主窗下 (2026-12-02)
+进度窗原先以 `parent: mainWindow` 创建。主窗是覆盖整个虚拟桌面的透明置顶窗口，子窗口的定位与层级都跟着它走，因此改为独立窗口：在光标所在显示器的 `workArea` 内居中，`show: false` 创建并在 `did-finish-load` 后才显示（加载期间的重复显示请求只更新最新载荷，避免首帧白闪）。
+
+脱离父窗口后，原来随父窗口继承的行为改由进度窗自己设置，与状态面板等子窗口一致：
+- `setAlwaysOnTop(true, 'pop-up-menu')`：高于普通应用窗口，低于 `screen-saver` 级的宠物主窗，长时间下载时不会被其他窗口盖住。
+- `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })` 与 macOS 上未聚焦时的 `app.focus({ steal: true })`：在全屏应用的 Space 里从托盘检查更新时，进度窗出现在当前 Space 并来到前台。
+- `skipTaskbar: true`：与作为子窗口时一样，不在 Windows 任务栏单独显示按钮。

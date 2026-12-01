@@ -1,4 +1,4 @@
-const { BrowserWindow, screen } = require('electron');
+const { app, BrowserWindow, screen } = require('electron');
 const path = require('path');
 const windowManager = require('./WindowManager');
 const { getInitialSubWindowBounds } = require('./subWindowBounds');
@@ -7,6 +7,10 @@ let deps = {};
 // 页面加载期间发出的消息会因为监听器尚未注册而丢失，所以始终记录最新载荷，
 // did-finish-load 时补发它，而不是窗口创建时的初始载荷。
 let latestPayload = null;
+// 页面加载完成前不显示窗口，避免首帧白闪；加载期间到达的显示请求只更新载荷。
+let isUpdateProgressWindowLoaded = false;
+// 与状态面板相同的层级：高于普通应用窗口，低于 screen-saver 级的宠物主窗。
+const UPDATE_PROGRESS_ALWAYS_ON_TOP_LEVEL = 'pop-up-menu';
 
 function init(dependencies) {
   deps = dependencies;
@@ -16,8 +20,19 @@ function getInitialUpdateProgressWindowBounds() {
   return getInitialSubWindowBounds(screen, 380, 172);
 }
 
+function revealUpdateProgressWindow(win) {
+  // 不再是透明主窗的子窗口后，需要自己处理 macOS 跨 Space 显示与前台激活，
+  // 否则在全屏应用的 Space 里从托盘检查更新时，进度窗可能出现在别的 Space 或被挡住。
+  if (process.platform === 'darwin' && typeof app?.focus === 'function' && (typeof win.isFocused !== 'function' || !win.isFocused())) {
+    app.focus({ steal: true });
+  }
+  win.show();
+  win.focus();
+}
+
 function sendUpdateProgressPayload(payload) {
   latestPayload = payload;
+  if (!isUpdateProgressWindowLoaded) return;
   if (!windowManager.updateProgressWindow || windowManager.updateProgressWindow.isDestroyed() || windowManager.updateProgressWindow.webContents?.isDestroyed?.()) return;
   windowManager.updateProgressWindow.webContents.send('update-progress', payload);
 }
@@ -32,9 +47,11 @@ function showUpdateProgressWindow(payload) {
 
   if (!windowManager.updateProgressWindow || windowManager.updateProgressWindow.isDestroyed()) {
     latestPayload = normalizedPayload;
+    isUpdateProgressWindowLoaded = false;
     const updateProgressWindow = new BrowserWindow({
       ...getInitialUpdateProgressWindowBounds(),
       show: false,
+      skipTaskbar: true,
       resizable: false,
       minimizable: false,
       maximizable: false,
@@ -49,10 +66,13 @@ function showUpdateProgressWindow(payload) {
     });
     windowManager.updateProgressWindow = updateProgressWindow;
     updateProgressWindow.setMenuBarVisibility(false);
+    updateProgressWindow.setAlwaysOnTop?.(true, UPDATE_PROGRESS_ALWAYS_ON_TOP_LEVEL);
+    updateProgressWindow.setVisibleOnAllWorkspaces?.(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     updateProgressWindow.on('closed', () => {
       // close() 会立即清空引用；此时可能已有新窗口占用，只清理仍指向自己的引用
       if (windowManager.updateProgressWindow === updateProgressWindow) {
         windowManager.updateProgressWindow = null;
+        isUpdateProgressWindowLoaded = false;
       }
     });
     updateProgressWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -61,8 +81,8 @@ function showUpdateProgressWindow(payload) {
 
     updateProgressWindow.webContents.once('did-finish-load', () => {
       if (!updateProgressWindow.isDestroyed() && windowManager.updateProgressWindow === updateProgressWindow) {
-        updateProgressWindow.show();
-        updateProgressWindow.focus();
+        isUpdateProgressWindowLoaded = true;
+        revealUpdateProgressWindow(updateProgressWindow);
         if (latestPayload && !updateProgressWindow.webContents?.isDestroyed?.()) {
           updateProgressWindow.webContents.send('update-progress', latestPayload);
         }
@@ -72,9 +92,11 @@ function showUpdateProgressWindow(payload) {
   }
 
   windowManager.updateProgressWindow.setTitle(normalizedPayload.title);
-  windowManager.updateProgressWindow.show();
-  windowManager.updateProgressWindow.focus();
   sendUpdateProgressPayload(normalizedPayload);
+  // 仍在加载时由 did-finish-load 负责显示（例如 Windows 托盘检查时 checking-for-update 同步再次调用这里）。
+  if (isUpdateProgressWindowLoaded) {
+    revealUpdateProgressWindow(windowManager.updateProgressWindow);
+  }
 }
 
 function setUpdateProgress(percent) {
@@ -92,6 +114,7 @@ function closeUpdateProgressWindow() {
   windowManager.updateProgressWindow.close();
   windowManager.updateProgressWindow = null;
   latestPayload = null;
+  isUpdateProgressWindowLoaded = false;
 }
 
 module.exports = {
