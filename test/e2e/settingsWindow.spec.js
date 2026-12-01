@@ -43,9 +43,7 @@ test.describe('unified settings window', () => {
       };
     });
     expect(focusedTopState.mainAlwaysOnTop).toBe(true);
-    if (focusedTopState.focused) {
-      expect(focusedTopState.alwaysOnTop).toBe(true);
-    }
+    expect(focusedTopState.alwaysOnTop).toBe(focusedTopState.focused);
 
     // Tab 1 active & zero vertical overflow
     await expect(settingsWindow.locator('#tab-appearance')).toHaveAttribute('aria-selected', 'true');
@@ -173,4 +171,51 @@ test.describe('unified settings window', () => {
       { message: 'closing skin selector launched from settings should restore focus to #settings-open-skin-button' },
     ).toBe('settings-open-skin-button');
   });
+
+  for (const locale of ['zh', 'en', 'ja']) {
+    test(`all 3 tabs fit without horizontal or vertical scroll overflow (${locale})`, async () => {
+      await appWindow.evaluate(async (nextLocale) => {
+        await window.electronAPI.setLocale(nextLocale);
+      }, locale);
+
+      const [settingsWindow] = await Promise.all([
+        electronApp.waitForEvent('window', { timeout: 15000 }),
+        electronApp.evaluate(async ({ app }) => {
+          app.openSettingsForQA('appearance');
+        }),
+      ]);
+      await settingsWindow.waitForLoadState('load', { timeout: 15000 });
+      await expect(settingsWindow.locator('html')).toHaveAttribute('data-locale', locale);
+      await settingsWindow.waitForTimeout(200);
+
+      for (const tabId of ['appearance', 'companion', 'system']) {
+        await settingsWindow.locator(`#tab-${tabId}`).click();
+        await expect(settingsWindow.locator(`#tab-${tabId}`)).toHaveAttribute('aria-selected', 'true');
+        const metrics = await settingsWindow.evaluate((activeTabId) => {
+          const doc = document.documentElement;
+          const panel = document.getElementById(`panel-${activeTabId}`);
+          return {
+            docOverflowX: doc.scrollWidth > doc.clientWidth,
+            docOverflowY: doc.scrollHeight > doc.clientHeight,
+            panelOverflowX: panel.scrollWidth > panel.clientWidth,
+            panelOverflowY: panel.scrollHeight > panel.clientHeight,
+            scrollWidth: panel.scrollWidth,
+            clientWidth: panel.clientWidth,
+            scrollHeight: panel.scrollHeight,
+            clientHeight: panel.clientHeight,
+          };
+        }, tabId);
+        expect(metrics, `${locale} ${tabId}`).toMatchObject({
+          docOverflowX: false,
+          docOverflowY: false,
+          panelOverflowX: false,
+          panelOverflowY: false,
+        });
+      }
+
+      const closedPromise = settingsWindow.waitForEvent('close', { timeout: 10000 });
+      await settingsWindow.locator('#settings-close').click();
+      await closedPromise;
+    });
+  }
 });
