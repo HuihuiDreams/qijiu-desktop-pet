@@ -45,6 +45,13 @@ function isLoginItemEnabled(loginItem) {
   return Boolean(loginItem.openAtLogin);
 }
 
+// Windows: the Run key exists but Task Manager or Settings > Startup turned it off (StartupApproved).
+function isLoginItemDisabledBySystem(loginItem) {
+  return process.platform === 'win32'
+    && Boolean(loginItem?.openAtLogin)
+    && !loginItem?.executableWillLaunchAtLogin;
+}
+
 function isLoginItemPendingApproval(loginItem) {
   return process.platform === 'darwin' && loginItem?.status === 'requires-approval';
 }
@@ -81,6 +88,13 @@ async function syncAutoLaunchPreference() {
   if (typeof preference !== 'boolean') {
     preference = DEFAULT_AUTO_LAUNCH;
     store.set(AUTO_LAUNCH_KEY, preference);
+  }
+
+  // setLoginItemSettings() defaults `enabled` to true on Windows, so re-applying a stored `true`
+  // would silently undo a Task Manager disable on every launch. The system-side choice wins.
+  if (preference && app.isPackaged && isLoginItemDisabledBySystem(getLoginItemStatus())) {
+    preference = false;
+    store.set(AUTO_LAUNCH_KEY, false);
   }
 
   const loginItem = applyAutoLaunchSetting(preference);
@@ -135,11 +149,16 @@ function isAutoLaunchEnabled() {
 }
 
 function getAutoLaunchState() {
-  const preference = getStoredAutoLaunchPreference();
+  let preference = getStoredAutoLaunchPreference();
   const loginItem = getLoginItemStatus();
   const isPlatformSupported = process.platform === 'win32' || process.platform === 'darwin';
   if (app.isPackaged && isPlatformSupported) {
     autoLaunchEnabled = isLoginItemEnabled(loginItem);
+    if (preference && isLoginItemDisabledBySystem(loginItem)) {
+      // Persist the Task Manager disable so the next launch does not turn auto-launch back on.
+      preference = false;
+      getStore()?.set(AUTO_LAUNCH_KEY, false);
+    }
   }
   const pendingApproval = Boolean(preference && isLoginItemPendingApproval(loginItem));
   return {
