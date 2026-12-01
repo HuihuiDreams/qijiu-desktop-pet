@@ -282,3 +282,56 @@ test('响应位置变化（静止后恢复移动）会正常触发 DOM 更新', 
     teardownGlobalDocument();
   }
 });
+
+test('WeatherParticleLayer 跨 DPI scaleRatio 与互动切换不重建粒子层且仅在互动时查询 interaction-overlay', () => {
+  let getElementByIdCalls = 0;
+  global.document = {
+    createElement() { return createFakeElement(); },
+    getElementById(id) {
+      if (id === 'interaction-overlay') getElementByIdCalls++;
+      return null;
+    },
+  };
+
+  try {
+    const root = createFakeElement();
+    const layer = new WeatherParticleLayer(root, {
+      WEATHER_RAIN_PARTICLE_MAX: 48,
+    });
+    const pets = [
+      { x: 100, y: 120, size: 96 },
+      { x: 260, y: 120, size: 96 },
+    ];
+    const state = { weatherKind: 'rain', intensity: 'heavy' };
+
+    layer.sync(state, { visible: true, scaleRatio: 1, pets, isInteracting: false });
+    const initialLayer = root.children[0];
+    const [groupA, groupB] = initialLayer.children;
+    const baselineNodeCount = countNodes(root);
+    assert.equal(getElementByIdCalls, 0);
+
+    for (const scaleRatio of [2 / 3, 1.5, 1]) {
+      layer.sync(state, { visible: true, scaleRatio, pets, isInteracting: false });
+      assert.equal(root.children[0], initialLayer);
+      assert.equal(countNodes(root), baselineNodeCount);
+      assert.equal(initialLayer.style['--weather-effect-scale'], scaleRatio);
+      assert.equal(getElementByIdCalls, 0);
+    }
+
+    layer.sync(state, { visible: true, scaleRatio: 1, pets, isInteracting: true });
+    assert.equal(root.children[0], initialLayer);
+    assert.equal(groupA.style.opacity, '1');
+    assert.equal(groupB.style.opacity, '0');
+    assert.equal(groupB.style.visibility, 'hidden');
+    assert.equal(getElementByIdCalls, 1);
+
+    layer.sync(state, { visible: true, scaleRatio: 1, pets, isInteracting: false });
+    assert.equal(root.children[0], initialLayer);
+    assert.equal(groupA.style.opacity, '1');
+    assert.equal(groupB.style.opacity, '1');
+    assert.equal(groupB.style.visibility, 'visible');
+    assert.equal(getElementByIdCalls, 1);
+  } finally {
+    teardownGlobalDocument();
+  }
+});

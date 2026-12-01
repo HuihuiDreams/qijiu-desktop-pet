@@ -68,3 +68,6 @@ Accepted
 
 ### 2026-11-20: 初始窗口尺寸与位置按工作区安全夹紧
 `SkinSelectorWindow.getInitialSkinSelectorWindowBounds()` 对齐 `SettingsWindow`，将默认 `800×520` 窗口宽高与居中 `x`/`y` 坐标按 `display.workArea` 夹紧，避免高 DPI 或小尺寸工作区下选肤窗口超出屏幕边界；普通窗口层级及 `180ms` 置顶脉冲回落机制保持不变。
+
+### 2026-12-01: 离屏候选预加载与原子提交替代先改后回滚
+进一步将 `SkinManager.applySkin()` 从“先写入新路径再在 `catch` 回滚”演进为 `SpriteView.preloadCandidateSkin()` 离屏预加载校验 + `commitPreloadedSkin()` 原子切换：在 `pet-asset://` 异步解密/加载期间不修改 `Pet`、`SpriteView.imageMap` 与 `PetRenderer.skinPrefix`，从而彻底消除慢加载期间实时 DOM `<img src>` 的半途闪烁，以及必要素材损坏时实时 DOM 先触发 `onerror` 闪回退 emoji 再回滚的问题。

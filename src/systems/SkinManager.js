@@ -80,34 +80,28 @@ class SkinManager {
    */
   async applySkin(skinId, targets) {
     const paths = this.buildPaths(skinId);
-    const previousPaths = this.buildPaths(this.currentSkinId);
     const { petA, petB, spriteView, renderer } = targets;
 
-    const applyPaths = (skinPaths) => {
-      if (petA) petA.updateSkin(skinPaths.petA);
-      if (petB) petB.updateSkin(skinPaths.petB);
-      if (renderer) renderer.setSkinPrefix(skinPaths.overlayPrefix);
-      if (spriteView) spriteView.updateImageMap(skinPaths.imageMap);
-    };
+    let resA = null;
+    let resB = null;
+    if (spriteView) {
+      [resA, resB] = await Promise.all([
+        petA
+          ? spriteView.preloadCandidateSkin(petA, paths.petA, paths.imageMap, { validateRequired: true })
+          : Promise.resolve(null),
+        petB
+          ? spriteView.preloadCandidateSkin(petB, paths.petB, paths.imageMap, { validateRequired: true })
+          : Promise.resolve(null),
+      ]);
+    }
 
-    applyPaths(paths);
-    try {
-      if (spriteView) {
-        await Promise.all([
-          petA ? spriteView.attach(petA, { validateRequired: true }) : Promise.resolve(),
-          petB ? spriteView.attach(petB, { validateRequired: true }) : Promise.resolve(),
-        ]);
-      }
-    } catch (error) {
-      // 恢复上一套成功应用的素材，并沿用初次挂载的降级策略，保留原加载错误。
-      applyPaths(previousPaths);
-      if (spriteView) {
-        await Promise.all([
-          petA ? spriteView.attach(petA) : Promise.resolve(),
-          petB ? spriteView.attach(petB) : Promise.resolve(),
-        ]);
-      }
-      throw error;
+    if (petA) petA.updateSkin(paths.petA);
+    if (petB) petB.updateSkin(paths.petB);
+    if (renderer) renderer.setSkinPrefix(paths.overlayPrefix);
+    if (spriteView) {
+      spriteView.updateImageMap(paths.imageMap);
+      if (petA) spriteView.commitPreloadedSkin(petA, resA?.images);
+      if (petB) spriteView.commitPreloadedSkin(petB, resB?.images);
     }
     this.currentSkinId = skinId;
 

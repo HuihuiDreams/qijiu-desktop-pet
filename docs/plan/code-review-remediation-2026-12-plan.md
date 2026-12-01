@@ -88,11 +88,11 @@
     - [x] `InteractionSystem.js`：夜间 50% 概率跳过时设置冷却退避（避免 60Hz 下一帧重掷失效）；互动距离判定与 `getMinimumInteractionXDistance` 乘入宠物当前显示器的 `visualScale`。
   - **验证命令**：`node --test test/interactionSystem.test.js test/timeWeatherRendererIntegration.test.js`
 
-- [ ] **Task 2.2：换肤离屏预加载原子切换与天气粒子层免重建优化**
+- [x] **Task 2.2：换肤离屏预加载原子切换与天气粒子层免重建优化**
   - **涉及文件**：[src/systems/SkinManager.js](../../src/systems/SkinManager.js)、[src/pet/SpriteView.js](../../src/pet/SpriteView.js)、[src/ui/WeatherParticleLayer.js](../../src/ui/WeatherParticleLayer.js)、[test/skinManager.test.js](../../test/skinManager.test.js)、[test/skinLoadFailure.behavior.test.js](../../test/skinLoadFailure.behavior.test.js)、[test/weatherParticleStability.test.js](../../test/weatherParticleStability.test.js)
   - **实现要点**：
-    - [ ] `SkinManager.applySkin()` 先离屏预加载并校验新皮肤资源，全部成功后再原子更新 `Pet`/`PetRenderer`/`SpriteView` 状态，避免慢加载闪烁或坏皮肤先闪回退 emoji。
-    - [ ] `WeatherParticleLayer.sync()` 的 `unchangedInputs` 移除 `scaleRatio` 与 `isInteracting`（交由 `positionGroups()` 动态调整），且仅在 `isInteracting` 为真时查询 `#interaction-overlay`。
+    - [x] `SkinManager.applySkin()` 先离屏预加载并校验新皮肤资源，全部成功后再原子更新 `Pet`/`PetRenderer`/`SpriteView` 状态，避免慢加载闪烁或坏皮肤先闪回退 emoji。
+    - [x] `WeatherParticleLayer.sync()` 的 `unchangedInputs` 移除 `scaleRatio` 与 `isInteracting`（交由 `positionGroups()` 动态调整），且仅在 `isInteracting` 为真时查询 `#interaction-overlay`。
   - **验证命令**：`node --test test/skinManager.test.js test/skinLoadFailure.behavior.test.js test/weatherParticleStability.test.js`
 
 - [ ] **Task 2.3：重置位置/跨屏迁移清理、帧卡顿步长钳制、`ScreensaverSystem` 夹紧与 `WindowI18n` 竞态保护**

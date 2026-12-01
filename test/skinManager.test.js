@@ -421,3 +421,103 @@ test('PetRenderer defaults and updates skin prefix with overlay preloading', () 
     global.Image = originalImage;
   }
 });
+
+test('SkinManager.applySkin keeps live DOM and state on previous skin while pending and performs no rollback Image requests on failure', async () => {
+  const originalImage = global.Image;
+  const originalDocument = global.document;
+  const pendingImages = [];
+  const requestedUrls = [];
+
+  global.Image = class DeferredImage {
+    set src(value) {
+      this._src = value;
+      requestedUrls.push(value);
+      pendingImages.push(this);
+    }
+    get src() {
+      return this._src;
+    }
+  };
+
+  const fakeElement = createFakePetElement();
+  const liveImage = fakeElement.createImage();
+  liveImage.remove = () => {
+    const idx = fakeElement.body.children.indexOf(liveImage);
+    if (idx >= 0) fakeElement.body.children.splice(idx, 1);
+  };
+  global.document = {
+    createElement(tag) {
+      assert.equal(tag, 'img');
+      return liveImage;
+    },
+  };
+
+  try {
+    const sm = new SkinManager();
+    const sv = new SpriteView();
+    const renderer = new PetRenderer(null);
+    const petA = createFakePet('yueqi');
+    const petB = createFakePet('shenjiu');
+    petA.emoji = '🗡️';
+    petA.element = fakeElement;
+
+    const flushAllSuccess = () => {
+      while (pendingImages.length > 0) {
+        const img = pendingImages.shift();
+        img.onload?.();
+      }
+    };
+
+    const initApply = sm.applySkin('animal_ears', { petA, petB, spriteView: sv, renderer });
+    flushAllSuccess();
+    await initApply;
+
+    sv.update(petA, 16);
+    assert.equal(liveImage.src, 'pet-asset://skin/animal_ears/left.webp');
+    assert.equal(fakeElement.body.children.length, 1);
+
+    const animalEarsImageMap = sv.imageMap;
+    requestedUrls.length = 0;
+
+    // Start switching to 'birds' without settling Image loads yet.
+    const birdsApply = sm.applySkin('birds', { petA, petB, spriteView: sv, renderer });
+
+    // Simulate game loop update mid-flight before preload completes.
+    sv.update(petA, 16);
+    assert.equal(sm.getCurrentSkin(), 'animal_ears');
+    assert.equal(petA.image, 'pet-asset://skin/animal_ears/left.webp');
+    assert.equal(sv.imageMap, animalEarsImageMap);
+    assert.equal(renderer.skinPrefix, 'pet-asset://skin/animal_ears/');
+    assert.equal(liveImage.src, 'pet-asset://skin/animal_ears/left.webp');
+    assert.equal(fakeElement.body.children.length, 1);
+    assert.notEqual(fakeElement.body.textContent, '🗡️');
+
+    const requestCountBeforeSettle = requestedUrls.length;
+    assert.ok(requestCountBeforeSettle > 0);
+
+    // Fail required birds/left.webp while succeeding all other candidate images.
+    while (pendingImages.length > 0) {
+      const img = pendingImages.shift();
+      if (img.src === 'pet-asset://skin/birds/left.webp') {
+        img.onerror?.(new Error('load failed'));
+      } else {
+        img.onload?.();
+      }
+    }
+
+    await assert.rejects(birdsApply, /Failed to load required skin images/);
+
+    // Must not trigger any second set of Image requests for rollback.
+    assert.equal(requestedUrls.length, requestCountBeforeSettle);
+    assert.equal(sm.getCurrentSkin(), 'animal_ears');
+    assert.equal(petA.image, 'pet-asset://skin/animal_ears/left.webp');
+    assert.equal(sv.imageMap, animalEarsImageMap);
+    assert.equal(renderer.skinPrefix, 'pet-asset://skin/animal_ears/');
+    assert.equal(liveImage.src, 'pet-asset://skin/animal_ears/left.webp');
+    assert.equal(fakeElement.body.children.length, 1);
+    assert.notEqual(fakeElement.body.textContent, '🗡️');
+  } finally {
+    global.Image = originalImage;
+    global.document = originalDocument;
+  }
+});
