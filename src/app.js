@@ -166,8 +166,12 @@
   // macOS: 窗口迁移到新显示器后，调整所有宠物坐标
   window.electronAPI.onWindowMigrated?.((data) => {
     const { offset } = data;
+    // 迁移后提醒的居中布局已失效，与重置位置一样直接收起。
+    if (breakReminderPresenter?.isActive()) {
+      breakReminderPresenter.dismiss();
+    }
     clearInteractionOverlay();
-    interactionSystem.cancel();
+    interactionSystem.interrupt();
     dialogBubble?.removeForPets?.(pets);
     pets.forEach((pet) => {
       pet.x += offset.x;
@@ -361,7 +365,7 @@
       breakReminderPresenter.dismiss();
     }
     clearInteractionOverlay();
-    interactionSystem.cancel();
+    interactionSystem.interrupt();
     dialogBubble.removeForPets(pets);
     const yueqiPosition = stageGeometry.getResetPosition(0.3);
     const shenjiuPosition = stageGeometry.getResetPosition(0.7);

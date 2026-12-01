@@ -265,7 +265,7 @@ qijiu-desktop-pet/
 │  │  ├─ skinLifecycle.integration.test.js # 选肤器端到端集成测试（真实窗口双向装配、换肤预览、加载汇报、确认落盘、取消安全回滚与鉴权拦截）
 │  │  └─ storage.integration.test.js    # 存储 IPC 白名单、持久化读写与 skinId 强制归一化安全集成测试
 │  ├─ e2e/                              # Playwright Electron E2E；共享隔离 userData 的 launchApp/closeApp，涵盖启动、右键菜单、久坐提醒（breakReminder.spec.js）、选肤画廊、静修窗口三语布局（pomodoroWindow.spec.js）、统一设置窗口（settingsWindow.spec.js）、子窗 preload 隔离（ipcIsolation.spec.js）及日语字体验证（font.spec.js，可由 test:font 独立运行）
-│  ├─ helpers/                          # 测试辅助：sourceCorpus.js（统一的主进程源码读取入口）、mockElectron.js（拦截 require('electron') 的替身）、workflowScripts.js（按步骤提取 GitHub Actions 脚本并以共用版本输入用例实际执行，Windows 上经 `WSLENV` 透传变量并转换文件路径，供 `releasePreflightWorkflow.test.js` 与 `buildInstallerWorkflow.test.js` 使用）
+│  ├─ helpers/                          # 测试辅助：sourceCorpus.js（统一的主进程源码读取入口）、appSource.js（从无法 require 的 `src/app.js` 中取出真实代码块，供行为测试配合假对象运行）、mockElectron.js（拦截 require('electron') 的替身）、workflowScripts.js（按步骤提取 GitHub Actions 脚本并以共用版本输入用例实际执行，Windows 上经 `WSLENV` 透传变量并转换文件路径，供 `releasePreflightWorkflow.test.js` 与 `buildInstallerWorkflow.test.js` 使用）
 │  ├─ test_font.html                    # 手工验证 `html[lang]` 覆盖 CSS 字体变量的静态页面（`07a5927` 引入），不被任何自动化测试引用
 │  └─ 覆盖范围：多屏、移动、养成、皮肤、i18n、更新、状态保存、安全和打包校验
 ├─ tools/                               # 手动运行的本地工具：调试校准和素材处理，不属于打包自动流程
@@ -387,7 +387,7 @@ Surface Awareness 的窗口平台设计背景记录在 [ADR-030](./decisions/ADR
 
 - 拖拽中不触发互动，避免误判。
 - 互动动作会锁定双方动作状态，避免移动系统立即覆盖。
-- 互动有全局冷却，防止短时间重复触发。
+- 互动有全局冷却，防止短时间重复触发。跨屏迁移与重置位置用 `interrupt()` 打断互动：正在互动时补满一个冷却，否则保留剩余冷却，不会像 `cancel()` 那样清零。
 - 对话气泡由 `DialogBubble` 渲染，文本来自 `dialogues.js` 和 i18n 字典；普通气泡限制长英文宽度、允许换行，具备顶部视口碰撞感知与自动向下翻转（`.dialog-bubble--flipped`），并在与现有普通气泡重叠时向外（朝上时向上，朝下时向下）错开。碰撞检测包含另一宠物相反朝向的气泡，通过 `getPlacementRect()` 排除气泡入退场动画变换，并依父级显示缩放换算布局与堆叠偏移；缺少布局度量的假 DOM 回退到 `getBoundingClientRect()`（[ADR-024](./decisions/ADR-024-i18n-multilingual-support.md)）。
 
 ### 3.8 皮肤系统
