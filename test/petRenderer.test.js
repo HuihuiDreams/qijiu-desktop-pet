@@ -740,12 +740,13 @@ test('pet dragging updates position and limits to screen bounds', () => {
   mousedown({ button: 2 });
   assert.equal(pet.isDragging, false);
   
-  // Left click starts drag
+  // Left click enters pendingDrag until pointer moves past threshold
   mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault: () => {} });
-  assert.equal(pet.isDragging, true);
+  assert.equal(pet.isDragging, false);
   
-  // Mousemove updates position
+  // Mousemove updates position and activates drag
   docListeners.mousemove({ clientX: 160, clientY: 160 });
+  assert.equal(pet.isDragging, true);
   assert.equal(pet.x, 150);
   assert.equal(pet.y, 150);
   
@@ -762,6 +763,7 @@ test('pet dragging updates position and limits to screen bounds', () => {
   
   // test blur event
   mousedown({ button: 0, clientX: 0, clientY: 0, preventDefault: () => {} });
+  docListeners.mousemove({ clientX: 10, clientY: 0 });
   assert.equal(pet.isDragging, true);
 
   
@@ -1366,11 +1368,20 @@ test('hideOverlay cancels active getAnimations on overlay bubbles', () => {
 });
 
 
-function createDragHarness({ hovered = false, menuClasses = null } = {}) {
+function createDragHarness({
+  hovered = false,
+  menuClasses = null,
+  canStartDrag = null,
+  petState = 'idle',
+  stateTimer = 0,
+  startDrag = true,
+} = {}) {
   const mouseEvents = [];
   const windowListeners = {};
   const docListeners = {};
   const timers = [];
+  const setStateCalls = [];
+  const dragCalls = { started: 0, ended: 0 };
   const bodyClassList = createFakeClassList();
   const originals = { setTimeout: global.setTimeout, clearTimeout: global.clearTimeout };
   const state = { hovered, menuClasses };
@@ -1379,8 +1390,13 @@ function createDragHarness({ hovered = false, menuClasses = null } = {}) {
     x: 50,
     y: 50,
     size: 96,
+    state: petState,
+    stateTimer,
     isDragging: false,
-    setState() {},
+    setState(nextState) {
+      this.state = nextState;
+      setStateCalls.push(nextState);
+    },
   };
 
   global.window = {
@@ -1390,8 +1406,12 @@ function createDragHarness({ hovered = false, menuClasses = null } = {}) {
       setIgnoreMouseEvents(ignore, options) {
         mouseEvents.push([ignore, options]);
       },
-      notifyDragStarted() {},
-      notifyDragEnded() {},
+      notifyDragStarted() {
+        dragCalls.started += 1;
+      },
+      notifyDragEnded() {
+        dragCalls.ended += 1;
+      },
     },
     addEventListener(type, callback) {
       windowListeners[type] = callback;
@@ -1414,16 +1434,24 @@ function createDragHarness({ hovered = false, menuClasses = null } = {}) {
   global.setTimeout = (callback, delay) => { timers.push({ callback, delay }); return timers.length; };
   global.clearTimeout = () => {};
 
-  const renderer = new PetRenderer({ appendChild() {} });
+  const renderer = new PetRenderer({ appendChild() {} }, null, null, canStartDrag);
   const el = renderer.createPetElement(pet);
-  el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
-  mouseEvents.length = 0;
+  if (startDrag) {
+    el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    docListeners.mousemove({ clientX: 66, clientY: 60 });
+    mouseEvents.length = 0;
+    setStateCalls.length = 0;
+    dragCalls.started = 0;
+    dragCalls.ended = 0;
+  }
 
   return {
     el,
     pet,
     state,
     mouseEvents,
+    setStateCalls,
+    dragCalls,
     bodyClassList,
     windowListeners,
     docListeners,
@@ -1540,8 +1568,11 @@ test('drag restarted during the 100ms delay is not interrupted by the delayed re
     harness.mouseEvents.length = 0;
     harness.runTimer(100);
 
-    assert.equal(harness.pet.isDragging, true);
+    assert.equal(harness.pet.isDragging, false);
     assert.deepEqual(harness.mouseEvents, []);
+
+    harness.docListeners.mousemove({ clientX: 66, clientY: 60 });
+    assert.equal(harness.pet.isDragging, true);
   } finally {
     harness.restore();
   }
@@ -1564,5 +1595,76 @@ test('window blur during a drag restores passthrough only when the pointer left 
     assert.deepEqual(away.mouseEvents, [[true, { forward: true }]]);
   } finally {
     away.restore();
+  }
+});
+
+test('stationary click does not enter drag mode or interrupt meditating state', () => {
+  const harness = createDragHarness({
+    hovered: true,
+    petState: 'meditating',
+    stateTimer: 15000,
+    startDrag: false,
+  });
+  try {
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    // 小于 4px 阈值的轻微抖动不应触发拖拽
+    harness.docListeners.mousemove({ clientX: 62, clientY: 61 });
+    harness.docListeners.mouseup({});
+
+    assert.equal(harness.pet.isDragging, false);
+    assert.equal(harness.pet.state, 'meditating');
+    assert.equal(harness.pet.stateTimer, 15000);
+    assert.deepEqual(harness.setStateCalls, []);
+    assert.equal(harness.dragCalls.started, 0);
+    assert.equal(harness.dragCalls.ended, 0);
+  } finally {
+    harness.restore();
+  }
+});
+
+test('moving at least 4px after mousedown activates drag, resets stateTimer, and moves pet', () => {
+  const harness = createDragHarness({
+    hovered: true,
+    petState: 'meditating',
+    stateTimer: 15000,
+    startDrag: false,
+  });
+  try {
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    harness.docListeners.mousemove({ clientX: 64, clientY: 60 });
+
+    assert.equal(harness.pet.isDragging, true);
+    assert.equal(harness.pet.stateTimer, 0);
+    assert.deepEqual(harness.setStateCalls, ['idle']);
+    assert.equal(harness.dragCalls.started, 1);
+    assert.equal(harness.pet.x, 54);
+    assert.equal(harness.pet.y, 50);
+  } finally {
+    harness.restore();
+  }
+});
+
+test('drag is blocked when canStartDrag returns false', () => {
+  const harness = createDragHarness({
+    hovered: true,
+    petState: 'meditating',
+    stateTimer: 15000,
+    canStartDrag: () => false,
+    startDrag: false,
+  });
+  try {
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    harness.docListeners.mousemove({ clientX: 80, clientY: 80 });
+    harness.docListeners.mouseup({});
+
+    assert.equal(harness.pet.isDragging, false);
+    assert.equal(harness.pet.state, 'meditating');
+    assert.equal(harness.pet.stateTimer, 15000);
+    assert.deepEqual(harness.setStateCalls, []);
+    assert.equal(harness.dragCalls.started, 0);
+    assert.equal(harness.pet.x, 50);
+    assert.equal(harness.pet.y, 50);
+  } finally {
+    harness.restore();
   }
 });

@@ -52,13 +52,13 @@
     - [x] 补充行为测试：模拟 `darwin` + 关闭窗口感知经历 `suspend` → `resume` 后，屏保 `eligibilityGuard.canInterrupt()` 仍返回 `{ canInterrupt: true, reason: null }`。
   - **验证命令**：`node --test test/windowAwarenessService.test.js test/presentationGuardWiring.test.js`
 
-- [ ] **Task 1.3：左键拖拽增加 4px 位移阈值并清理被打断动作的 `stateTimer`**
+- [x] **Task 1.3：左键拖拽增加 4px 位移阈值并清理被打断动作的 `stateTimer`**
   - **问题根因**：[src/pet/PetRenderer.js](../../src/pet/PetRenderer.js) 左键 `mousedown` 无位移阈值即设 `isDragging = true`、`setState('idle')`、`notifyDragStarted()`，原地轻点看对话会立刻打断 30s 打坐回灵或 20s 睡眠，且残留的 `pet.stateTimer` 会在之后行走中途把状态拽回 `'idle'`。
   - **涉及文件**：[src/pet/PetRenderer.js](../../src/pet/PetRenderer.js)、[src/app.js](../../src/app.js)、[test/petRenderer.test.js](../../test/petRenderer.test.js)、[ADR-004](../decisions/ADR-004-drag-implementation.md)
   - **实现要点**：
-    - [ ] `mousedown` 仅记录按下起点与 `pendingDrag`（若处于屏保或久坐提醒激活期则忽略）；`mousemove` 位移 `Math.hypot(dx, dy) >= 4` 时才真正进入拖拽态、清零 `pet.stateTimer = 0`、切换 `'idle'` 并发送 `notifyDragStarted()` 与 `leaseMs: 1000` 穿透租约。
-    - [ ] 未达阈值的原地点击在 `mouseup`/`blur` 时仅清理 `pendingDrag`，保持原有动作状态与 `:hover` 不穿透行为不变。
-    - [ ] `test/petRenderer.test.js` 覆盖：<4px 单击不中断 `meditating` 及 `stateTimer`；>=4px 拖动中断定时动作并清零 `stateTimer`；松手 `:hover` 穿透守卫与 1.2s watchdog 不退化。
+    - [x] `mousedown` 仅记录按下起点与 `pendingDrag`（若处于屏保或久坐提醒激活期则忽略）；`mousemove` 位移 `Math.hypot(dx, dy) >= 4` 时才真正进入拖拽态、清零 `pet.stateTimer = 0`、切换 `'idle'` 并发送 `notifyDragStarted()` 与 `leaseMs: 1000` 穿透租约。
+    - [x] 未达阈值的原地点击在 `mouseup`/`blur` 时仅清理 `pendingDrag`，保持原有动作状态与 `:hover` 不穿透行为不变。
+    - [x] `test/petRenderer.test.js` 覆盖：<4px 单击不中断 `meditating` 及 `stateTimer`；>=4px 拖动中断定时动作并清零 `stateTimer`；松手 `:hover` 穿透守卫与 1.2s watchdog 不退化。
   - **验证命令**：`node --test test/petRenderer.test.js test/mainMousePassthrough.test.js`
   - [ ] **【Windows 实机待验证 — W2】**：见文末验证清单 W2。
 

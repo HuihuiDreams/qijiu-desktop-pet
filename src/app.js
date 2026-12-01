@@ -69,8 +69,15 @@
   const getMenuBoundsForPet = (pet) => stageGeometry.getMenuBoundsForPet(pet);
 
   // === 初始化系统 ===
+  let breakReminderPresenter = null;
+  let screensaverSystem = null;
   const stage = document.getElementById('pet-stage');
-  const renderer = new PetRenderer(stage, keepPetReachable, getVisualScaleForPet);
+  const renderer = new PetRenderer(
+    stage,
+    keepPetReachable,
+    getVisualScaleForPet,
+    () => !(screensaverSystem?.isActive?.() || breakReminderPresenter?.isActive?.()),
+  );
   const spriteView = new SpriteView();
   const movementSystem = new MovementSystem(stageGeometry.width, stageGeometry.height);
   const windowAwarenessSystem = new WindowAwarenessSystem(window.electronAPI, {
@@ -277,7 +284,7 @@
     getDialogues: () => DIALOGUES,
   });
 
-  const breakReminderPresenter = new BreakReminderPresenter({
+  breakReminderPresenter = new BreakReminderPresenter({
     getPets: () => pets,
     dialogBubble,
     renderer,
@@ -292,7 +299,7 @@
   });
 
   const screensaverParticleLayer = new ScreensaverParticleLayer(document.body);
-  const screensaverSystem = new ScreensaverSystem({
+  screensaverSystem = new ScreensaverSystem({
     electronAPI: window.electronAPI,
     stageGeometry,
     renderer,

@@ -8,16 +8,18 @@ const INTERACTION_BUBBLE_HEAD_X = {
   shenjiu: 0.1,
   yueqi: 0.9,
 };
+const DRAG_THRESHOLD_PX = 4;
 
 /**
  * PetRenderer — 为每个宠物创建和更新 DOM 元素。
  * 处理鼠标移入/移出事件以切换点击穿透行为。
  */
 class PetRenderer {
-  constructor(stage, keepPetReachable = null, getVisualScaleForPet = null) {
+  constructor(stage, keepPetReachable = null, getVisualScaleForPet = null, canStartDrag = null) {
     this.stage = stage;
     this.keepPetReachable = typeof keepPetReachable === 'function' ? keepPetReachable : null;
     this.getVisualScaleForPet = typeof getVisualScaleForPet === 'function' ? getVisualScaleForPet : null;
+    this.canStartDrag = typeof canStartDrag === 'function' ? canStartDrag : null;
     /** @type {string} 当前皮肤的路径前缀，用于叠加层图片 */
     this.skinPrefix = 'pet-asset://skin/default/';
     /** @type {number[]} 活跃的覆盖层气泡定时器 ID */
@@ -171,13 +173,16 @@ class PetRenderer {
 
     el.addEventListener('mouseleave', () => {
       // 拖拽中，或有菜单打开时，不要恢复点击穿透
-      if (!pet.isDragging && !isContextMenuOpen()) {
+      if (!pet.isDragging && !pendingDrag && !isContextMenuOpen()) {
         setWeatherInteractionMuted(false);
         window.electronAPI.setIgnoreMouseEvents(true, { forward: true });
       }
     });
 
     // === 拖拽支持 ===
+    let pendingDrag = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
     let dragOffsetX = 0;
     let dragOffsetY = 0;
     let dragWatchdogTimer = null;
@@ -189,7 +194,7 @@ class PetRenderer {
     // 若这里直接恢复穿透，下一次点击会落到宠物下方的应用，
     // 所以指针仍在宠物上或菜单已打开时保持可交互，交给 mouseleave 恢复穿透。
     const restoreMousePassthroughIfIdle = () => {
-      if (pet.isDragging) return;
+      if (pet.isDragging || pendingDrag) return;
       // 菜单打开时由 ContextMenu 的租约续期负责，这里不去取消它
       if (isContextMenuOpen()) return;
       if (el.matches?.(':hover')) {
@@ -217,7 +222,17 @@ class PetRenderer {
       }
     };
     const finishDrag = (restoreImmediately = false) => {
-      if (!pet.isDragging) return;
+      if (!pet.isDragging) {
+        if (pendingDrag) {
+          pendingDrag = false;
+          if (restoreImmediately) {
+            restoreMousePassthroughIfIdle();
+          } else {
+            setTimeout(restoreMousePassthroughIfIdle, 100);
+          }
+        }
+        return;
+      }
 
       clearDragWatchdog();
       pet.isDragging = false;
@@ -236,26 +251,41 @@ class PetRenderer {
       clearDragWatchdog();
       dragWatchdogTimer = setTimeout(() => finishDrag(true), 1200);
     };
-
-    el.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return; // 仅支持左键拖拽
-      e.preventDefault();
+    const activateDrag = () => {
+      if (pet.isDragging) return;
+      pendingDrag = false;
       pet.isDragging = true;
+      pet.stateTimer = 0;
       setWeatherInteractionMuted(true);
       pet.setState('idle');
       pet.idleTimer = 3000; // 拖拽放下后暂停行走一段时间
+      window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: 1000 });
+      if (window.electronAPI?.notifyDragStarted) window.electronAPI.notifyDragStarted();
+      refreshDragWatchdog();
+    };
+
+    el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return; // 仅支持左键拖拽
+      if (this.canStartDrag && !this.canStartDrag(pet)) return;
+      e.preventDefault();
+      pendingDrag = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
       dragOffsetX = e.clientX - pet.x;
       dragOffsetY = e.clientY - pet.y;
-      window.electronAPI.setIgnoreMouseEvents(false, { leaseMs: 1000 });
-      if (window.electronAPI.notifyDragStarted) window.electronAPI.notifyDragStarted();
-      refreshDragWatchdog();
     });
 
     document.addEventListener('mousemove', (e) => {
+      if (!pet.isDragging && pendingDrag) {
+        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) < DRAG_THRESHOLD_PX) {
+          return;
+        }
+        activateDrag();
+      }
       if (!pet.isDragging) return;
       pet.x = e.clientX - dragOffsetX;
       pet.y = e.clientY - dragOffsetY;
-      window.electronAPI.setIgnoreMouseEvents(false, { leaseMs: 1000 });
+      window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: 1000 });
       refreshDragWatchdog();
     });
 
