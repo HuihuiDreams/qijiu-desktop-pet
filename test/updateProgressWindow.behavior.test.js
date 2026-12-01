@@ -35,10 +35,13 @@ function loadFreshUpdateProgressWindow(options = {}) {
 
     on(event, listener) { this.listeners[event] = listener; }
     setMenuBarVisibility() {}
+    setAlwaysOnTop(flag, level) { this.alwaysOnTop = [flag, level]; }
+    setVisibleOnAllWorkspaces(flag, workspaceOptions) { this.visibleOnAllWorkspaces = [flag, workspaceOptions]; }
     loadFile() {}
     setTitle() {}
     show() { this.showCalls += 1; }
-    focus() { this.focusCalls += 1; }
+    focus() { this.focusCalls += 1; this.focused = true; }
+    isFocused() { return Boolean(this.focused); }
     isDestroyed() { return this.destroyed; }
 
     // 真实 Electron 里 closed 事件晚于 close() 调用异步触发，这里拆开模拟
@@ -51,6 +54,7 @@ function loadFreshUpdateProgressWindow(options = {}) {
     if (parent?.filename === WINDOW_MODULE_PATH && request === 'electron') {
       return {
         BrowserWindow: FakeBrowserWindow,
+        ...(options.app ? { app: options.app } : {}),
         ...(options.screen ? { screen: options.screen } : {}),
       };
     }
@@ -179,4 +183,53 @@ test('creates with show: false and no parent, centers/clamps to cursor workArea,
   assert.doesNotThrow(() => updateProgressWindow.setUpdateProgress(50));
   assert.doesNotThrow(() => win.finishLoad());
   assert.equal(win.sent.length, 0);
+});
+
+function withPlatform(platform, fn) {
+  const original = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+  try {
+    fn();
+  } finally {
+    Object.defineProperty(process, 'platform', original);
+  }
+}
+
+test('without a parent window it joins every Space, stays above apps, and activates the app on macOS', () => {
+  withPlatform('darwin', () => {
+    const appFocusCalls = [];
+    const { updateProgressWindow, createdWindows } = loadFreshUpdateProgressWindow({
+      app: { focus: (opts) => appFocusCalls.push(opts) },
+    });
+
+    updateProgressWindow.showUpdateProgressWindow(checking);
+    const [win] = createdWindows;
+    assert.equal(win.options.skipTaskbar, true);
+    assert.deepEqual(win.alwaysOnTop, [true, 'pop-up-menu']);
+    assert.deepEqual(win.visibleOnAllWorkspaces, [true, { visibleOnFullScreen: true, skipTransformProcessType: true }]);
+    assert.deepEqual(appFocusCalls, [], 'nothing is activated before the page has loaded');
+
+    win.finishLoad();
+    assert.deepEqual(appFocusCalls, [{ steal: true }]);
+    assert.equal(win.showCalls, 1);
+  });
+});
+
+test('a repeated show request while the page is loading waits for did-finish-load', () => {
+  const { updateProgressWindow, createdWindows } = loadFreshUpdateProgressWindow();
+
+  // Windows tray check: the window is created, then checking-for-update fires synchronously and shows it again.
+  updateProgressWindow.showUpdateProgressWindow(checking);
+  updateProgressWindow.showUpdateProgressWindow(checking);
+  const [win] = createdWindows;
+  assert.equal(win.showCalls, 0, 'the window must stay hidden until its page has loaded');
+  assert.deepEqual(win.sent, [], 'messages sent before load would be dropped by the page');
+
+  win.finishLoad();
+  assert.equal(win.showCalls, 1);
+  assert.deepEqual(win.sent, [['update-progress', { ...checking, percent: 0 }]]);
+
+  updateProgressWindow.showUpdateProgressWindow(downloading);
+  assert.equal(win.showCalls, 2, 'once loaded, later requests bring the window forward immediately');
+  assert.deepEqual(win.sent.at(-1), ['update-progress', downloading]);
 });
