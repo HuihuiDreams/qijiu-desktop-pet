@@ -13,6 +13,7 @@ const DEFAULT_WEATHER_SYNC_SETTINGS = {
 };
 
 const MIN_REFRESH_INTERVAL_MINUTES = 30;
+const MAX_REFRESH_INTERVAL_MINUTES = 1440;
 // 天气与地理编码响应都只有几 KB，设置上限防止异常响应无限占用内存
 const MAX_RESPONSE_BYTES = 256 * 1024;
 
@@ -27,16 +28,17 @@ function normalizeSettings(raw) {
   const enabled = typeof raw.enabled === 'boolean' ? raw.enabled : DEFAULT_WEATHER_SYNC_SETTINGS.enabled;
   const city = typeof raw.city === 'string' ? raw.city.trim() : DEFAULT_WEATHER_SYNC_SETTINGS.city;
   
-  // 只接受有限数字，Infinity 会被 JSON 序列化成 null，但内存里的值同样不能放行
-  const lat = (typeof raw.lat === 'number' && Number.isFinite(raw.lat)) ? raw.lat : null;
-  const lon = (typeof raw.lon === 'number' && Number.isFinite(raw.lon)) ? raw.lon : null;
+  // 只接受合法地理坐标范围内的有限数字
+  const lat = (typeof raw.lat === 'number' && Number.isFinite(raw.lat) && raw.lat >= -90 && raw.lat <= 90)
+    ? raw.lat
+    : null;
+  const lon = (typeof raw.lon === 'number' && Number.isFinite(raw.lon) && raw.lon >= -180 && raw.lon <= 180)
+    ? raw.lon
+    : null;
 
-  let refreshIntervalMinutes = Number(raw.refreshIntervalMinutes);
-  if (!Number.isFinite(refreshIntervalMinutes)) {
-    refreshIntervalMinutes = DEFAULT_WEATHER_SYNC_SETTINGS.refreshIntervalMinutes;
-  } else {
-    refreshIntervalMinutes = Math.max(MIN_REFRESH_INTERVAL_MINUTES, refreshIntervalMinutes);
-  }
+  const refreshIntervalMinutes = (typeof raw.refreshIntervalMinutes === 'number' && Number.isFinite(raw.refreshIntervalMinutes))
+    ? Math.min(MAX_REFRESH_INTERVAL_MINUTES, Math.max(MIN_REFRESH_INTERVAL_MINUTES, raw.refreshIntervalMinutes))
+    : DEFAULT_WEATHER_SYNC_SETTINGS.refreshIntervalMinutes;
 
   return {
     enabled,

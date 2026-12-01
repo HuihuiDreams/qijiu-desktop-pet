@@ -7,6 +7,7 @@ const DEFAULT_INPUT_DIR = path.join(ROOT, 'src', 'assets');
 const DEFAULT_OUTPUT_DIR = path.join(ROOT, 'protected-assets');
 const MANIFEST_NAME = 'manifest.json';
 const MANIFEST_VERSION = 1;
+const VALID_ASSET_ID = /^skin\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.webp$/;
 const KEY = crypto.createHash('sha256')
   .update('deskpet-protected-skin-assets-v1')
   .digest();
@@ -80,11 +81,21 @@ function protectAssets(options = {}) {
   }
 
   const seen = new Set();
+  const seenFiles = new Map();
   for (const asset of assets) {
+    if (!VALID_ASSET_ID.test(asset.assetId)) {
+      throw new Error(`Invalid protected asset ID: ${asset.assetId}`);
+    }
     if (seen.has(asset.assetId)) {
       throw new Error(`Duplicate asset ID: ${asset.assetId}`);
     }
     seen.add(asset.assetId);
+
+    const outFile = createOutputFileName(asset.assetId);
+    if (seenFiles.has(outFile)) {
+      throw new Error(`Output filename collision: ${outFile} (${seenFiles.get(outFile)} vs ${asset.assetId})`);
+    }
+    seenFiles.set(outFile, asset.assetId);
   }
 
   fs.mkdirSync(outputDir, { recursive: true });
