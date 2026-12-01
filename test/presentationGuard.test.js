@@ -349,3 +349,19 @@ test('PresentationGuard does not store any window content', () => {
   assert.ok(!src.includes('url'), 'should not reference URL');
   assert.ok(!src.includes('processName'), 'should not reference process name');
 });
+
+test('PresentationGuard Windows screensaver mode tolerates 3500ms cache age within 4000ms ceiling', () => {
+  const now = 50_000;
+  const guard = createPresentationGuard({
+    platform: 'win32',
+    now: () => now,
+    getActiveWindowInfo: () => ({
+      active: true,
+      window: { bounds: { x: 0, y: 0, width: 800, height: 600 }, isFullScreen: false, isMaximized: false },
+      sampledAt: now - 3500,
+    }),
+    getDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+  }, { mode: 'screensaver' });
+
+  assert.deepEqual(guard.canInterrupt(), { canInterrupt: true, reason: null });
+});

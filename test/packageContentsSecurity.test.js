@@ -6,6 +6,7 @@ const test = require('node:test');
 const packageJson = require('../package.json');
 const {
   findForbiddenEntries,
+  findMissingRequiredEntries,
   verifyPackageContents,
 } = require('../scripts/verify-package-contents');
 
@@ -16,6 +17,8 @@ const REQUIRED_PACKAGE_EXCLUSIONS = [
   '!.geminirules',
   '!AGENTS.md',
   '!CLAUDE.md',
+  '!claude.md',
+  '!playwright.config.js',
   '!backups/**', // 本地未跟踪的明文皮肤备份；electron-builder 不读取 .gitignore
   // 本机 IDE / Agent 工作目录与 Playwright 输出，同样被 .gitignore 忽略但会被 electron-builder 打包
   '!.kiro/**',
@@ -23,9 +26,10 @@ const REQUIRED_PACKAGE_EXCLUSIONS = [
   '!.vscode/**',
   '!security-scans/**',
   '!test-results/**',
-  // 本机环境变量、签名证书/私钥与临时产物同样被 .gitignore 忽略但不能进入安装包
+  // 本机环境变量、签名证书/私钥、日志与临时产物同样被 .gitignore 忽略但不能进入安装包
   '!**/.env',
   '!**/.env.*',
+  '!**/*.log',
   '!**/*.pfx',
   '!**/*.p12',
   '!**/*.key',
@@ -36,6 +40,8 @@ const REQUIRED_PACKAGE_EXCLUSIONS = [
   '!dist-update-test/**',
   '!output/**',
   '!**/__pycache__/**',
+  '!src/assets/*/**/*.webp',
+  '!src/assets/*/**/*.png',
 ];
 
 test('electron-builder excludes internal agent files from app.asar', () => {
@@ -77,6 +83,10 @@ test('package content verifier recognizes internal paths on every platform', () 
       '/tools/__pycache__/crop.pyc',
       '/src/assets/default/yueqi/idle.webp',
       '/src/assets/school_au/shenjiu/walk_left_01.WEBP',
+      '/src/assets/birds/raw.png',
+      '/playwright.config.js',
+      '/debug-run.log',
+      '/src/assets/icon.png',
       '/src/data/keyboard.js',
       '/src/assets/calligraphy-qj.webp',
       '/protected-assets/default/yueqi/idle.dat',
@@ -110,7 +120,18 @@ test('package content verifier recognizes internal paths on every platform', () 
       'tools/__pycache__/crop.pyc',
       'src/assets/default/yueqi/idle.webp',
       'src/assets/school_au/shenjiu/walk_left_01.WEBP',
+      'src/assets/birds/raw.png',
+      'playwright.config.js',
+      'debug-run.log',
     ],
+  );
+  assert.deepEqual(
+    findMissingRequiredEntries(['/src/app.js', '/package.json']),
+    ['protected-assets/manifest.json'],
+  );
+  assert.deepEqual(
+    findMissingRequiredEntries(['/src/app.js', '/protected-assets/manifest.json']),
+    [],
   );
 });
 

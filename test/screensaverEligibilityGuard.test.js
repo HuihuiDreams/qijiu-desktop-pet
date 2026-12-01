@@ -57,7 +57,7 @@ test('ScreensaverEligibilityGuard - win32 unknown state when info/active/window 
   assert.deepEqual(guardInactive.canInterrupt(), { canInterrupt: false, reason: 'unknown-state' });
 });
 
-test('ScreensaverEligibilityGuard - win32 stale cache rejection (>2000ms or future timestamp)', () => {
+test('ScreensaverEligibilityGuard - win32 stale cache rejection (>4000ms or future timestamp)', () => {
   let nowTime = 10000;
   const guard = createScreensaverEligibilityGuard({
     platform: 'win32',
@@ -66,7 +66,7 @@ test('ScreensaverEligibilityGuard - win32 stale cache rejection (>2000ms or futu
     getActiveWindowInfo: () => ({
       active: true,
       window: { isFullScreen: false, bounds: { x: 100, y: 100, width: 800, height: 600 } },
-      timestamp: nowTime - 2500, // 2500ms old (> 2000ms)
+      timestamp: nowTime - 4500, // 4500ms old (> 4000ms)
     }),
   });
   assert.deepEqual(guard.canInterrupt(), { canInterrupt: false, reason: 'stale_cache' });

@@ -118,3 +118,27 @@ test('protectAssets removes stale .dat files left by deleted or renamed assets',
     Object.values(second.assets).map(entry => entry.file).sort(),
   );
 });
+
+test('protectAssets rejects invalid asset IDs and output filename collisions', (t) => {
+  const invalidRoot = makeTempDir(t);
+  const invalidInputDir = path.join(invalidRoot, 'assets');
+  const invalidOutputDir = path.join(invalidRoot, 'protected');
+  fs.mkdirSync(path.join(invalidInputDir, 'bad skin'), { recursive: true });
+  fs.writeFileSync(path.join(invalidInputDir, 'bad skin', 'walk.webp'), Buffer.from('img'));
+  assert.throws(
+    () => protectAssets({ inputDir: invalidInputDir, outputDir: invalidOutputDir }),
+    /Invalid protected asset ID/,
+  );
+
+  const collisionRoot = makeTempDir(t);
+  const collisionInputDir = path.join(collisionRoot, 'assets');
+  const collisionOutputDir = path.join(collisionRoot, 'protected');
+  fs.mkdirSync(path.join(collisionInputDir, 'a__b'), { recursive: true });
+  fs.mkdirSync(path.join(collisionInputDir, 'a', 'b'), { recursive: true });
+  fs.writeFileSync(path.join(collisionInputDir, 'a__b', 'c.webp'), Buffer.from('one'));
+  fs.writeFileSync(path.join(collisionInputDir, 'a', 'b', 'c.webp'), Buffer.from('two'));
+  assert.throws(
+    () => protectAssets({ inputDir: collisionInputDir, outputDir: collisionOutputDir }),
+    /Output filename collision/,
+  );
+});

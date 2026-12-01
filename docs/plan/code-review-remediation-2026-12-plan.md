@@ -192,11 +192,11 @@
   - **验证命令**：`node --test test/buildInstallerWorkflow.test.js test/releasePreflightWorkflow.test.js test/pushScript.test.js`
   - [ ] **【Windows / CI 待验证 — W8】**：见文末验证清单 W8。
 
-- [ ] **Task 5.3a：P3 运行时与打包防御收口**
+- [x] **Task 5.3a：P3 运行时与打包防御收口**
   - **涉及文件**：[src/main/services/PresentationGuard.js](../../src/main/services/PresentationGuard.js)、[src/main/services/StorageIpc.js](../../src/main/services/StorageIpc.js)、[weatherSyncService.js](../../weatherSyncService.js)、[package.json](../../package.json)、[scripts/verify-package-contents.js](../../scripts/verify-package-contents.js)、[scripts/protect-assets.js](../../scripts/protect-assets.js)、[build/installer.nsh](../../build/installer.nsh)、对应单测
   - **实现要点**：
-    - [ ] `PresentationGuard` Windows `DEFAULT_MAX_CACHE_AGE_MS` 放宽至 `4000ms`；`weatherSyncService.normalizeSettings()` 增加 `refreshIntervalMinutes <= 1440` 上界、非数字回退默认 `60` 及 `lat`/`lon` 合法范围校验；`StorageIpc` 收窄 `save-data` 可写白名单（同步调整依赖旧写入口的测试）。
-    - [ ] `package.json` `build.files` 与 `verify-package-contents.js` 补齐深层皮肤资源、`*.png` 皮肤源图、`*.log`、`claude.md`、`playwright.config.js` 排除及 `protected-assets/manifest.json` 正向存在性校验；`protect-assets.js` 增加 `VALID_ASSET_ID` 与输出 `.dat` 重名冲突校验；删除 `build/installer.nsh` 被覆盖失效的顶层 `RequestExecutionLevel admin` 并对齐注释。
+    - [x] `PresentationGuard` Windows `DEFAULT_MAX_CACHE_AGE_MS` 放宽至 `4000ms`；`weatherSyncService.normalizeSettings()` 增加 `refreshIntervalMinutes <= 1440` 上界、非数字回退默认 `60` 及 `lat`/`lon` 合法范围校验；`StorageIpc` 收窄 `save-data` 可写白名单（同步调整依赖旧写入口的测试）。
+    - [x] `package.json` `build.files` 与 `verify-package-contents.js` 补齐深层皮肤资源、`*.png` 皮肤源图、`*.log`、`claude.md`、`playwright.config.js` 排除及 `protected-assets/manifest.json` 正向存在性校验；`protect-assets.js` 增加 `VALID_ASSET_ID` 与输出 `.dat` 重名冲突校验；删除 `build/installer.nsh` 被覆盖失效的顶层 `RequestExecutionLevel admin` 并对齐注释。
   - **验证命令**：`npm test`
   - [ ] **【Windows 实机待验证 — W9】**：见文末验证清单 W9。
 

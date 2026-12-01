@@ -1,6 +1,5 @@
-; NSIS插件目录初始化修复 (ADR-020补充)
-; 使用插件前进行目录检查和权限设置，避免中文路径导致的初始化失败
-RequestExecutionLevel admin
+; NSIS 插件目录初始化与历史快捷方式清理 (ADR-020 补充)
+; 保留 electron-builder 默认的单用户 (perMachine: false / RequestExecutionLevel user) 安装，以维持 electron-updater 静默更新兼容性
 
 !macro customInstall
   DetailPrint "正在配置七九爱宠安装环境..."

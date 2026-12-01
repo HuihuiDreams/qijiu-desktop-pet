@@ -199,6 +199,14 @@ test('StorageIpc rejects non-plain-object petState payloads without writing to s
 
     assert.equal(storeSetCalls, 0, 'invalid petState payloads must not write to store');
     assert.deepEqual(storedValues.get('petState'), existingState);
+
+    // Narrowed save-data write allowlist: settings keys remain readable via load-data but cannot be written via save-data
+    storedValues.set('locale', 'zh');
+    assert.equal(await ipcMain.handlers.get('load-data')(mainEvent, 'locale'), 'zh');
+    for (const readOnlyKey of ['locale', 'autoLaunch', 'breakReminderSettings', 'lastPomodoroMinutes']) {
+      assert.equal(await saveData(mainEvent, readOnlyKey, 'tampered'), false);
+    }
+    assert.equal(storedValues.get('locale'), 'zh');
   } finally {
     restoreElectron();
     StoreManager.initStore = originals.initStore;

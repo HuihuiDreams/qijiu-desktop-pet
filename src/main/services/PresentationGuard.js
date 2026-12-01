@@ -4,7 +4,7 @@
  * 结合了原 presentationGuard 和 ScreensaverEligibilityGuard 的逻辑。
  */
 
-const DEFAULT_MAX_CACHE_AGE_MS = 2000;
+const DEFAULT_MAX_CACHE_AGE_MS = 4000;
 const MAC_DEFAULT_MAX_CACHE_AGE_MS = 60000;
 
 function createPresentationGuard(deps = {}, options = {}) {

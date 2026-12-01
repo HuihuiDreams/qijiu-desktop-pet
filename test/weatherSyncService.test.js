@@ -62,6 +62,23 @@ describe('WeatherSyncService - Settings Normalization', () => {
     const result = normalizeSettings(raw);
     assert.strictEqual(result.refreshIntervalMinutes, 60);
   });
+
+  it('should clamp refreshIntervalMinutes upper bound to 1440, reject empty/boolean/null intervals, and validate lat/lon geographic bounds', () => {
+    assert.strictEqual(normalizeSettings({ refreshIntervalMinutes: 99999 }).refreshIntervalMinutes, 1440);
+    for (const badInterval of [null, '', true, false, NaN, Infinity]) {
+      assert.strictEqual(normalizeSettings({ refreshIntervalMinutes: badInterval }).refreshIntervalMinutes, 60);
+    }
+    assert.deepStrictEqual(normalizeSettings({ lat: 95, lon: 120 }), {
+      ...DEFAULT_WEATHER_SYNC_SETTINGS,
+      lat: null,
+      lon: 120,
+    });
+    assert.deepStrictEqual(normalizeSettings({ lat: -90, lon: -181 }), {
+      ...DEFAULT_WEATHER_SYNC_SETTINGS,
+      lat: -90,
+      lon: null,
+    });
+  });
 });
 
 describe('WeatherSyncService - fetchWeather', () => {

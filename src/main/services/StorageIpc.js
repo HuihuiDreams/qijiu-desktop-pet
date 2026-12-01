@@ -16,10 +16,13 @@ const ALLOWED_STORE_KEYS = [
   POMODORO_LAST_MINUTES_KEY,
 ];
 
+// 写入白名单进一步收窄为仅 petState，其余配置项均由主进程专用服务写入
+const ALLOWED_SAVE_STORE_KEYS = ['petState'];
+
 function init({ windowManager, getConfirmedSkinId }) {
   ipcMain.handle('save-data', async (event, key, value) => {
     if (!isSenderMainWindow(event, windowManager.mainWindow)) return false;
-    if (!ALLOWED_STORE_KEYS.includes(key)) {
+    if (!ALLOWED_SAVE_STORE_KEYS.includes(key)) {
       console.warn(`[Security] 拦截到非法的数据保存请求: ${key}`);
       return false;
     }
@@ -81,4 +84,5 @@ function init({ windowManager, getConfirmedSkinId }) {
 module.exports = {
   init,
   ALLOWED_STORE_KEYS,
+  ALLOWED_SAVE_STORE_KEYS,
 };
