@@ -52,8 +52,8 @@ function createHarness() {
     PetVisibilityService: createCallableModule('PetVisibilityService', ['init', 'hidePetForMeeting', 'showPetAfterMeeting', 'getIsPaused', 'getPomodoroPetHidden', 'setPaused', 'isPetCurrentlyHidden', 'showPetManually', 'hidePetManually'], calls),
     MeetingDetectorController: createCallableModule('MeetingDetectorController', ['init', 'stopMeetingDetector'], calls),
     PomodoroService: createCallableModule('PomodoroService', ['init', 'stopPomodoroTicker', 'getPomodoroSnapshot', 'sendPomodoroState', 'getPomodoroSystem', 'startPomodoroSession', 'stopPomodoroSession'], calls),
-    WeatherSyncController: createCallableModule('WeatherSyncController', ['init', 'getWeatherSyncSettings', 'getStoredWeatherSyncSettings', 'updateWeatherSyncSettings'], calls),
-    BreakReminderController: createCallableModule('BreakReminderController', ['init', 'getBreakReminderEnabled', 'getBreakReminderIntervalMinutes', 'getBreakReminderService'], calls),
+    WeatherSyncController: createCallableModule('WeatherSyncController', ['init', 'stopWeatherSync', 'getWeatherSyncSettings', 'getStoredWeatherSyncSettings', 'updateWeatherSyncSettings'], calls),
+    BreakReminderController: createCallableModule('BreakReminderController', ['init', 'stopBreakReminder', 'getBreakReminderEnabled', 'getBreakReminderIntervalMinutes', 'getBreakReminderService'], calls),
     PetScaleService: createCallableModule('PetScaleService', ['init', 'getCommittedPercent', 'preview', 'confirm', 'flushPreview'], calls),
     SettingsService: createCallableModule('SettingsService', ['init', 'notifySettingsUpdated'], calls),
     statusWindowModule: createCallableModule('statusWindowModule', ['init'], calls),
@@ -62,7 +62,7 @@ function createHarness() {
     pomodoroWindowModule: createCallableModule('pomodoroWindowModule', ['init', 'openPomodoroWindow'], calls),
     updateProgressWindowModule: createCallableModule('updateProgressWindowModule', ['init', 'showUpdateProgressWindow', 'setUpdateProgress', 'closeUpdateProgressWindow'], calls),
     petWindowModule: createCallableModule('petWindowModule', ['init', 'createWindow', 'showExistingInstance', 'keepPetWindowOnTop', 'onActiveWindowChanged', 'isHiddenForFullscreenRdp', 'forgetFullscreenRdpRestore', 'isFullscreenRdpSuppressed'], calls),
-    trayManager: createCallableModule('trayManager', ['init', 'createTray', 'refreshTrayMenu', 'trayT', 'trayText'], calls),
+    trayManager: createCallableModule('trayManager', ['init', 'createTray', 'destroyTray', 'refreshTrayMenu', 'trayT', 'trayText'], calls),
   };
   services.BreakReminderController.BREAK_REMINDER_TRAY_INTERVALS = [30, 60];
   services.windowManager = { mainWindow: {} };
@@ -237,6 +237,29 @@ test('AppLifecycle passes isFullscreenRdpSuppressed to StatusWindow and Settings
     assert.equal(statusInit?.isFullscreenRdpSuppressed, harness.services.petWindowModule.isFullscreenRdpSuppressed);
     assert.equal(settingsInit?.isFullscreenRdpSuppressed, harness.services.petWindowModule.isFullscreenRdpSuppressed);
   } finally {
+    restore();
+  }
+});
+
+test('AppLifecycle quits when whenReady initialization fails and tears down break reminder, weather sync, and tray on before-quit', async () => {
+  const harness = createHarness();
+  let rejectReady;
+  harness.electron.app.whenReady = () => new Promise((_resolve, reject) => { rejectReady = reject; });
+  const { AppLifecycle, restore } = loadFreshLifecycle(harness);
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    AppLifecycle.init();
+    rejectReady(new Error('boot failure'));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.notEqual(indexOfCall(harness.calls, 'app.quit'), -1, 'startup failure must call app.quit()');
+
+    harness.appEvents['before-quit']();
+    assert.notEqual(indexOfCall(harness.calls, 'BreakReminderController.stopBreakReminder'), -1);
+    assert.notEqual(indexOfCall(harness.calls, 'WeatherSyncController.stopWeatherSync'), -1);
+    assert.notEqual(indexOfCall(harness.calls, 'trayManager.destroyTray'), -1);
+  } finally {
+    console.error = originalError;
     restore();
   }
 });

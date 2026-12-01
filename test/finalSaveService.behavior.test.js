@@ -141,3 +141,48 @@ test('requestRendererFinalSave resolves false without messaging a destroyed wind
   assert.deepEqual(sent, []);
   assert.equal(ipcMain.listenerCount('save-before-quit-complete'), 0);
 });
+
+test('installFinalSaveBeforeClose isolates allowClose state per window', async () => {
+  const ipcMain = createIpcMain();
+  const Service = loadFreshService(ipcMain);
+  const first = createWindow();
+  const second = createWindow();
+
+  Service.installFinalSaveBeforeClose(first.win);
+  Service.installFinalSaveBeforeClose(second.win);
+
+  first.listeners.close({ preventDefault() {} });
+  ipcMain.emit('save-before-quit-complete', { sender: first.webContents }, 1, true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(first.win.closeCalls, 1);
+
+  let secondPrevented = false;
+  second.listeners.close({ preventDefault: () => { secondPrevented = true; } });
+  assert.equal(secondPrevented, true, 'second window must not inherit allowClose from first window');
+  assert.deepEqual(second.sent, [['save-before-quit', 2]]);
+  ipcMain.emit('save-before-quit-complete', { sender: second.webContents }, 2, true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(second.win.closeCalls, 1);
+});
+
+test('requestRendererFinalSave settles immediately on closed or render-process-gone without timeout', async () => {
+  const ipcMain = createIpcMain();
+  const Service = loadFreshService(ipcMain);
+  const { EventEmitter } = require('node:events');
+
+  const win1 = new EventEmitter();
+  win1.isDestroyed = () => false;
+  win1.webContents = Object.assign(new EventEmitter(), { isDestroyed: () => false, send() {} });
+  const pendingClosed = Service.requestRendererFinalSave(win1);
+  win1.emit('closed');
+  assert.equal(await pendingClosed, false);
+  assert.equal(ipcMain.listenerCount('save-before-quit-complete'), 0);
+
+  const win2 = new EventEmitter();
+  win2.isDestroyed = () => false;
+  win2.webContents = Object.assign(new EventEmitter(), { isDestroyed: () => false, send() {} });
+  const pendingCrashed = Service.requestRendererFinalSave(win2);
+  win2.webContents.emit('render-process-gone');
+  assert.equal(await pendingCrashed, false);
+  assert.equal(ipcMain.listenerCount('save-before-quit-complete'), 0);
+});

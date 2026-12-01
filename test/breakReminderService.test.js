@@ -660,3 +660,154 @@ test('high idle time resets even if idleState reports active', () => {
   assert.equal(service.getState().activeMs, 0, 'should reset when idleSeconds >= threshold');
   service.stop();
 });
+
+test('onLockOrSuspend and onUnlockOrResume reset reminderShown so future reminders are not blocked', () => {
+  const { service, pm, reminders, runToFirstReminder } = createTestService();
+  service.start();
+  runToFirstReminder();
+
+  assert.equal(reminders.length, 1);
+  assert.equal(service.getState().reminderShown, true);
+
+  service.onLockOrSuspend();
+  assert.equal(service.getState().reminderShown, false);
+
+  runToFirstReminder();
+  assert.equal(reminders.length, 2, 'must fire normally after lock/suspend even without renderer dismiss');
+
+  pm.setIdleTime(0);
+  pm.setIdleState('active');
+  service.onUnlockOrResume();
+  assert.equal(service.getState().reminderShown, false);
+  service.stop();
+});
+
+test('deferTimer re-checks system idle state before firing a deferred reminder', () => {
+  let blocked = true;
+  const { service, clock, pm, reminders, runToFirstReminder } = createTestService({
+    presentationGuard: {
+      canInterrupt: () => (blocked ? { canInterrupt: false, reason: 'fullscreen' } : { canInterrupt: true }),
+    },
+  });
+
+  service.start();
+  runToFirstReminder();
+  assert.equal(service.getState().reminderPending, true);
+
+  // User stepped away during the 60s defer window before fullscreen ended
+  blocked = false;
+  pm.setIdleState('idle');
+  pm.setIdleTime(300);
+  clock.advance(60000);
+  clock.tickTimeouts();
+
+  assert.equal(reminders.length, 0, 'deferred timer must reset instead of firing while user is idle');
+  assert.equal(service.getState().activeMs, 0);
+  assert.equal(service.getState().reminderPending, false);
+  service.stop();
+});
+
+test('BreakReminderController watchdog releases stuck lease after 30s and disable/stop releases lease', () => {
+  const Module = require('node:module');
+  const CONTROLLER_PATH = require.resolve('../src/main/services/BreakReminderController');
+  const originalLoad = Module._load;
+  const originalPlatform = process.platform;
+  const powerListeners = {};
+  const ipcListeners = {};
+  let releasedCount = 0;
+  let fakeServiceArgs = null;
+  let stopped = false;
+
+  Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+  delete require.cache[CONTROLLER_PATH];
+
+  Module._load = function mockControllerDeps(request, parent, isMain) {
+    if (parent?.filename === CONTROLLER_PATH && request === 'electron') {
+      return {
+        ipcMain: { on: (ch, fn) => { ipcListeners[ch] = fn; } },
+        powerMonitor: {
+          on: (evt, fn) => { powerListeners[evt] = fn; },
+          getSystemIdleTime: () => 0,
+          getSystemIdleState: () => 'active',
+        },
+        screen: { getAllDisplays: () => [] },
+      };
+    }
+    if (parent?.filename === CONTROLLER_PATH && request === '../../../breakReminderService') {
+      return {
+        normalizeSettings: (s) => ({ enabled: s?.enabled ?? true, intervalMinutes: s?.intervalMinutes ?? 60, idleResetMinutes: 5 }),
+        createBreakReminderService: (args) => {
+          fakeServiceArgs = args;
+          return {
+            start: () => {},
+            stop: () => { stopped = true; },
+            getSettings: () => args.settings,
+            updateSettings: () => {},
+            onDismissed: () => { fakeServiceArgs._dismissedCount = (fakeServiceArgs._dismissedCount || 0) + 1; },
+            onLockOrSuspend: () => {},
+            onUnlockOrResume: () => {},
+          };
+        },
+      };
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+
+  try {
+    const controller = require(CONTROLLER_PATH);
+    const sent = [];
+    const mainWin = {
+      isDestroyed: () => false,
+      webContents: { id: 1, isDestroyed: () => false, send: (ch, payload) => sent.push([ch, payload]) },
+    };
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    const timeouts = [];
+    global.setTimeout = (fn, ms) => {
+      const handle = { fn, ms, cleared: false };
+      timeouts.push(handle);
+      return handle;
+    };
+    global.clearTimeout = (handle) => { if (handle) handle.cleared = true; };
+
+    try {
+      controller.init({
+        StoreManager: { getStore: () => ({ get: () => null, set: () => {} }) },
+        PetVisibilityService: { isPetCurrentlyHidden: () => false },
+        WindowAwarenessService: { getLastPayload: () => ({ active: false }) },
+        windowManager: { mainWindow: mainWin },
+        trayManager: { refreshTrayMenu: () => {} },
+        interruptionCoordinator: {
+          tryAcquire: () => true,
+          release: (owner) => { if (owner === 'break-reminder') releasedCount += 1; },
+        },
+      });
+
+      assert.equal(fakeServiceArgs.onReminderDue({ intervalMinutes: 60 }), true);
+      assert.equal(sent.length, 1);
+      assert.equal(timeouts.length, 1);
+      assert.equal(timeouts[0].ms, 30000);
+
+      // Watchdog expires without break-reminder-dismissed IPC
+      timeouts[0].fn();
+      assert.equal(releasedCount, 1);
+      assert.equal(fakeServiceArgs._dismissedCount, 1);
+
+      // Disable clears lease and watchdog
+      controller.updateBreakReminderSettings({ enabled: false });
+      assert.equal(releasedCount, 2);
+
+      // stopBreakReminder stops service and releases lease
+      controller.stopBreakReminder();
+      assert.equal(stopped, true);
+      assert.equal(releasedCount, 3);
+    } finally {
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+    }
+  } finally {
+    Module._load = originalLoad;
+    Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
+    delete require.cache[CONTROLLER_PATH];
+  }
+});

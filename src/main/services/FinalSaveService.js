@@ -5,8 +5,6 @@
  */
 const { ipcMain } = require('electron');
 
-let allowMainWindowClose = false;
-let finalSaveInProgress = false;
 let finalSaveRequestId = 0;
 const FINAL_SAVE_TIMEOUT_MS = 2500;
 
@@ -15,6 +13,8 @@ function requestRendererFinalSave(win) {
     return Promise.resolve(false);
   }
 
+  const targetWebContents = win.webContents;
+
   return new Promise((resolve) => {
     const requestId = ++finalSaveRequestId;
     let settled = false;
@@ -22,6 +22,8 @@ function requestRendererFinalSave(win) {
     const cleanup = () => {
       clearTimeout(timeout);
       ipcMain.removeListener('save-before-quit-complete', handleComplete);
+      win.removeListener?.('closed', handleAbort);
+      targetWebContents.removeListener?.('render-process-gone', handleAbort);
     };
 
     const settle = (success) => {
@@ -31,8 +33,12 @@ function requestRendererFinalSave(win) {
       resolve(Boolean(success));
     };
 
+    const handleAbort = () => {
+      settle(false);
+    };
+
     const handleComplete = (event, completedRequestId, success) => {
-      if (event.sender !== win.webContents || completedRequestId !== requestId) return;
+      if (event.sender !== targetWebContents || completedRequestId !== requestId) return;
       settle(success);
     };
 
@@ -42,20 +48,25 @@ function requestRendererFinalSave(win) {
     }, FINAL_SAVE_TIMEOUT_MS);
 
     ipcMain.on('save-before-quit-complete', handleComplete);
+    win.once?.('closed', handleAbort);
+    targetWebContents.once?.('render-process-gone', handleAbort);
     win.webContents.send('save-before-quit', requestId);
   });
 }
 
 function installFinalSaveBeforeClose(win) {
+  let allowClose = false;
+  let finalSaveInProgress = false;
+
   win.on('close', (event) => {
-    if (allowMainWindowClose) return;
+    if (allowClose) return;
 
     event.preventDefault();
     if (finalSaveInProgress) return;
 
     finalSaveInProgress = true;
     requestRendererFinalSave(win).finally(() => {
-      allowMainWindowClose = true;
+      allowClose = true;
       finalSaveInProgress = false;
       if (!win.isDestroyed()) {
         win.close();

@@ -137,6 +137,10 @@ function isAutoLaunchEnabled() {
 function getAutoLaunchState() {
   const preference = getStoredAutoLaunchPreference();
   const loginItem = getLoginItemStatus();
+  const isPlatformSupported = process.platform === 'win32' || process.platform === 'darwin';
+  if (app.isPackaged && isPlatformSupported) {
+    autoLaunchEnabled = isLoginItemEnabled(loginItem);
+  }
   const pendingApproval = Boolean(preference && isLoginItemPendingApproval(loginItem));
   return {
     enabled: autoLaunchEnabled,

@@ -217,6 +217,13 @@ function getTray() {
   return tray;
 }
 
+function destroyTray() {
+  if (tray) {
+    tray.destroy?.();
+    tray = null;
+  }
+}
+
 module.exports = {
   init,
   createTray,
@@ -224,4 +231,5 @@ module.exports = {
   trayT,
   trayText,
   getTray,
+  destroyTray,
 };

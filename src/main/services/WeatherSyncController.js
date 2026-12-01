@@ -243,12 +243,19 @@ async function updateWeatherSyncSettings(newSettings) {
   startWeatherSync();
 }
 
+function stopWeatherSync() {
+  ++weatherSyncStartId;
+  clearWeatherSyncTimer();
+  resetWeatherCache();
+}
+
 module.exports = {
   init,
   setCityName,
   getStoredWeatherSyncSettings,
   saveWeatherSyncSettings,
   startWeatherSync,
+  stopWeatherSync,
   updateWeatherSyncSettings,
   getWeatherSyncSettings: () => weatherSyncSettings,
 };
