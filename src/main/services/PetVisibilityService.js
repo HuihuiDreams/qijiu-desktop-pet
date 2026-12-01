@@ -46,7 +46,7 @@ function getPetVisibilityState() {
 
 function sendPetVisibility(visible) {
   const { windowManager } = deps;
-  if (!windowManager.mainWindow || windowManager.mainWindow.isDestroyed()) return;
+  if (!windowManager.mainWindow || windowManager.mainWindow.isDestroyed() || windowManager.mainWindow.webContents?.isDestroyed?.()) return;
   windowManager.mainWindow.webContents.send('toggle-pet-visibility', visible, getPetVisibilityState());
 }
 
@@ -61,7 +61,7 @@ function enterPomodoroPetFocus() {
   }
   if (!isPaused) {
     isPaused = true;
-    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
       windowManager.mainWindow.webContents.send('toggle-pause', true);
     }
   }
@@ -76,7 +76,7 @@ function restorePomodoroPetFocus() {
   pomodoroPetHidden = false;
   if (isPaused !== wasPaused) {
     isPaused = wasPaused;
-    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
       windowManager.mainWindow.webContents.send('toggle-pause', isPaused);
     }
   }
@@ -133,7 +133,7 @@ function setPaused(val) {
   if (val && typeof deps.cancelScreensaverSession === 'function') {
     deps.cancelScreensaverSession('pet-paused');
   }
-  if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+  if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
     windowManager.mainWindow.webContents.send('toggle-pause', isPaused);
   }
 }

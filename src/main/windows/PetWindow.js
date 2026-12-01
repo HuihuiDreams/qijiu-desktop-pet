@@ -328,6 +328,7 @@ function createWindow() {
   FinalSaveService.installFinalSaveBeforeClose(windowManager.mainWindow);
 
   windowManager.mainWindow.on('closed', () => {
+    windowManager.mainWindow = null;
     fullscreenRdpSuppressed = false;
     restorePetWindowAfterRdp = false;
     restoreSubWindowsAfterRdp.clear();
@@ -348,12 +349,13 @@ function createWindow() {
     if (windowManager.pomodoroWindow && !windowManager.pomodoroWindow.isDestroyed()) {
       windowManager.pomodoroWindow.close();
     }
-    if (windowManager.skinSelectorWindow && !windowManager.skinSelectorWindow.isDestroyed()) {
-      windowManager.skinSelectorWindow.close();
-    }
     // 统一设置窗口没有 parent，主窗口关闭后会独立存活；其 close 监听器负责未落盘体型预览兜底刷盘
+    // 先于 skinSelectorWindow 关闭，防止 SkinSelectorWindow.closed 误向即将销毁的 settingsWindow 恢复焦点
     if (windowManager.settingsWindow && !windowManager.settingsWindow.isDestroyed()) {
       windowManager.settingsWindow.close();
+    }
+    if (windowManager.skinSelectorWindow && !windowManager.skinSelectorWindow.isDestroyed()) {
+      windowManager.skinSelectorWindow.close();
     }
     updateProgressWindowModule.closeUpdateProgressWindow();
 
@@ -361,8 +363,6 @@ function createWindow() {
     screen.removeListener('display-added', DisplayService.displayFitScheduler.schedule);
     screen.removeListener('display-removed', DisplayService.displayFitScheduler.schedule);
     screen.removeListener('display-metrics-changed', DisplayService.displayFitScheduler.schedule);
-
-    windowManager.mainWindow = null;
   });
 
   screen.on('display-added', DisplayService.displayFitScheduler.schedule);

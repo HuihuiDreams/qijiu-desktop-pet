@@ -119,12 +119,12 @@
   - **验证命令**：`node --test test/meetingDetector.test.js test/activeWindowAwareness.test.js`
   - [ ] **【Windows 实机待验证 — W4】**：见文末验证清单 W4。
 
-- [ ] **Task 3.2：子窗口 `show: false`、`workArea` 初始边界夹紧、主窗关闭顺序与 `safeSend` 保护**
+- [x] **Task 3.2：子窗口 `show: false`、`workArea` 初始边界夹紧、主窗关闭顺序与 `safeSend` 保护**
   - **涉及文件**：[src/main/windows/StatusWindow.js](../../src/main/windows/StatusWindow.js)、[src/main/windows/PomodoroWindow.js](../../src/main/windows/PomodoroWindow.js)、[src/main/windows/UpdateProgressWindow.js](../../src/main/windows/UpdateProgressWindow.js)、[src/main/windows/SettingsWindow.js](../../src/main/windows/SettingsWindow.js)、[src/main/windows/SkinSelectorWindow.js](../../src/main/windows/SkinSelectorWindow.js)、[src/main/windows/PetWindow.js](../../src/main/windows/PetWindow.js)、[src/main/DisplayService.js](../../src/main/DisplayService.js)、[src/main/TrayManager.js](../../src/main/TrayManager.js)、对应窗口单测
   - **实现要点**：
-    - [ ] `StatusWindow` 补 `show: false`；抽取共享的光标屏 `workArea` 居中与尺寸夹紧 helper，统一应用于 `StatusWindow`、`PomodoroWindow`、`SettingsWindow`、`SkinSelectorWindow` 与 `UpdateProgressWindow`（`UpdateProgressWindow` 移除 `parent: mainWindow` 并补 `show: false`）。
-    - [ ] `DisplayService.migrateWindowToDisplay()` 按 `id` 重新从 `screen.getAllDisplays()` 校验目标屏并在迁移后调用 `trayManager?.refreshTrayMenu?.()`。
-    - [ ] `PetWindow` `closed` 先置 `windowManager.mainWindow = null`，且先关 `settingsWindow` 再关 `skinSelectorWindow`；补齐各模块 `webContents.send()` 前的 `!win.webContents.isDestroyed()` 守卫。
+    - [x] `StatusWindow` 补 `show: false`；抽取共享的光标屏 `workArea` 居中与尺寸夹紧 helper，统一应用于 `StatusWindow`、`PomodoroWindow`、`SettingsWindow`、`SkinSelectorWindow` 与 `UpdateProgressWindow`（`UpdateProgressWindow` 移除 `parent: mainWindow` 并补 `show: false`）。
+    - [x] `DisplayService.migrateWindowToDisplay()` 按 `id` 重新从 `screen.getAllDisplays()` 校验目标屏并在迁移后调用 `trayManager?.refreshTrayMenu?.()`。
+    - [x] `PetWindow` `closed` 先置 `windowManager.mainWindow = null`，且先关 `settingsWindow` 再关 `skinSelectorWindow`；补齐各模块 `webContents.send()` 前的 `!win.webContents.isDestroyed()` 守卫。
   - **验证命令**：`node --test test/statusWindowRegression.test.js test/pomodoroWindow.test.js test/updateProgressWindow.behavior.test.js test/petWindow.test.js test/settingsWindow.test.js test/skinSelectorWindow.behavior.test.js`
   - [ ] **【Windows 实机待验证 — W5】**：见文末验证清单 W5。
 

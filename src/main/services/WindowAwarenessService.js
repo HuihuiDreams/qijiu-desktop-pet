@@ -59,7 +59,7 @@ function init(dependencies) {
 
 function sendActiveWindowInfo(activeWindowInfo) {
   const { windowManager } = deps;
-  if (!windowManager?.mainWindow || windowManager.mainWindow.isDestroyed() || !activeWindowInfo) return;
+  if (!windowManager?.mainWindow || windowManager.mainWindow.isDestroyed() || windowManager.mainWindow.webContents?.isDestroyed?.() || !activeWindowInfo) return;
   windowManager.mainWindow.webContents.send('active-window-info', windowAwarenessEnabled
     ? activeWindowInfo
     : unavailableActiveWindowPayload('disabled'));

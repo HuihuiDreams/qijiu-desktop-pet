@@ -68,7 +68,7 @@ function saveWeatherSyncSettings(settings) {
 
 function sendWeatherUpdate(payload) {
   const mainWindow = deps.windowManager.mainWindow;
-  if (mainWindow && !mainWindow.isDestroyed() && payload) {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents?.isDestroyed?.() && payload) {
     mainWindow.webContents.send('weather-update', payload);
   }
 }

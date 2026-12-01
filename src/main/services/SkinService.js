@@ -126,7 +126,7 @@ function init(dependencies) {
         trayManager.refreshTrayMenu();
         deps.onSkinConfirmed?.(confirmedSkinId);
 
-        if (deps.windowManager?.mainWindow && !deps.windowManager.mainWindow.isDestroyed()) {
+        if (deps.windowManager?.mainWindow && !deps.windowManager.mainWindow.isDestroyed() && !deps.windowManager.mainWindow.webContents?.isDestroyed?.()) {
           deps.windowManager.mainWindow.webContents.send('switch-skin', confirmedSkinId, { isPreview: false, persist: true });
         }
       } else {
@@ -355,7 +355,7 @@ function selectSkin(skinId) {
     if (typeof deps.cancelScreensaverSession === 'function') {
       deps.cancelScreensaverSession('skin-changed');
     }
-    if (windowManager?.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+    if (windowManager?.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
       windowManager.mainWindow.webContents.send('switch-skin', skinId, { isPreview: true, requestId });
     }
   } else {
@@ -366,7 +366,7 @@ function selectSkin(skinId) {
     if (typeof deps.cancelScreensaverSession === 'function') {
       deps.cancelScreensaverSession('skin-changed');
     }
-    if (windowManager?.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+    if (windowManager?.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
       windowManager.mainWindow.webContents.send('switch-skin', skinId, { isPreview: false });
     }
     if (typeof sendPomodoroState === 'function') {
@@ -399,7 +399,7 @@ function revertSkinPreview(originalSkinId) {
   lastLoadedSkinId = confirmedSkinId;
   lastLoadSuccess = true;
 
-  if (deps.windowManager?.mainWindow && !deps.windowManager.mainWindow.isDestroyed()) {
+  if (deps.windowManager?.mainWindow && !deps.windowManager.mainWindow.isDestroyed() && !deps.windowManager.mainWindow.webContents?.isDestroyed?.()) {
     deps.windowManager.mainWindow.webContents.send('switch-skin', confirmedSkinId, { isPreview: false });
   }
 }

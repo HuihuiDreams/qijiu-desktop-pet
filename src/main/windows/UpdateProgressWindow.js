@@ -1,6 +1,7 @@
-const { BrowserWindow } = require('electron');
+const { BrowserWindow, screen } = require('electron');
 const path = require('path');
 const windowManager = require('./WindowManager');
+const { getInitialSubWindowBounds } = require('./subWindowBounds');
 
 let deps = {};
 // 页面加载期间发出的消息会因为监听器尚未注册而丢失，所以始终记录最新载荷，
@@ -11,9 +12,13 @@ function init(dependencies) {
   deps = dependencies;
 }
 
+function getInitialUpdateProgressWindowBounds() {
+  return getInitialSubWindowBounds(screen, 380, 172);
+}
+
 function sendUpdateProgressPayload(payload) {
   latestPayload = payload;
-  if (!windowManager.updateProgressWindow || windowManager.updateProgressWindow.isDestroyed()) return;
+  if (!windowManager.updateProgressWindow || windowManager.updateProgressWindow.isDestroyed() || windowManager.updateProgressWindow.webContents?.isDestroyed?.()) return;
   windowManager.updateProgressWindow.webContents.send('update-progress', payload);
 }
 
@@ -28,14 +33,13 @@ function showUpdateProgressWindow(payload) {
   if (!windowManager.updateProgressWindow || windowManager.updateProgressWindow.isDestroyed()) {
     latestPayload = normalizedPayload;
     const updateProgressWindow = new BrowserWindow({
-      width: 380,
-      height: 172,
+      ...getInitialUpdateProgressWindowBounds(),
+      show: false,
       resizable: false,
       minimizable: false,
       maximizable: false,
       fullscreenable: false,
       title: normalizedPayload.title,
-      parent: windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() ? windowManager.mainWindow : undefined,
       webPreferences: {
         preload: path.join(__dirname, '..', '..', '..', 'updateProgressPreload.js'),
         contextIsolation: true,
@@ -56,8 +60,12 @@ function showUpdateProgressWindow(payload) {
     updateProgressWindow.loadFile(path.join(__dirname, '..', '..', '..', 'src', 'update-progress.html'));
 
     updateProgressWindow.webContents.once('did-finish-load', () => {
-      if (latestPayload && !updateProgressWindow.isDestroyed()) {
-        updateProgressWindow.webContents.send('update-progress', latestPayload);
+      if (!updateProgressWindow.isDestroyed() && windowManager.updateProgressWindow === updateProgressWindow) {
+        updateProgressWindow.show();
+        updateProgressWindow.focus();
+        if (latestPayload && !updateProgressWindow.webContents?.isDestroyed?.()) {
+          updateProgressWindow.webContents.send('update-progress', latestPayload);
+        }
       }
     });
     return;
@@ -88,6 +96,7 @@ function closeUpdateProgressWindow() {
 
 module.exports = {
   init,
+  getInitialUpdateProgressWindowBounds,
   showUpdateProgressWindow,
   setUpdateProgress,
   closeUpdateProgressWindow,
