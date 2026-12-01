@@ -147,7 +147,7 @@ qijiu-desktop-pet/
 ├─ src/main/services/screensaverAllowedMinutes.js # CP 屏保触发等待档位的唯一来源 [1,3,5,10,15,30] 分钟与 60→30 旧值迁移规则，供 ScreensaverController 与 SettingsService 共用
 ├─ src/main/services/StartupCachePolicy.js # 启动缓存清理策略：隔离开发模式、手动强制清理与版本升级判断纯函数（ADR-043）
 ├─ src/main/services/StorageIpc.js      # 存储 IPC 模块：electron-store 读写白名单与隔离（save-data 仅允许以普通对象写入 petState 并强制钳制 petState.skinId 为已确认皮肤以防试穿泄漏；load-data 允许按白名单读取配置）、set/get-auto-launch
-├─ src/main/services/AutoLaunchService.js # 开机自启服务：基于 electron.app.setLoginItemSettings 的状态读写（含 macOS 待批准状态 `getAutoLaunchState()`）与统一结果包装
+├─ src/main/services/AutoLaunchService.js # 开机自启服务：基于 electron.app.setLoginItemSettings 的状态读写（含 macOS 待批准状态 `getAutoLaunchState()`）与统一结果包装；Windows 任务管理器禁用（Run 键存在但 `executableWillLaunchAtLogin` 为假）时以系统选择为准，偏好改为关闭且启动时不再重新登记
 ├─ src/main/services/StoreManager.js    # electron-store 统一初始化与单例管理器
 ├─ src/main/services/IpcSenderAuthorization.js # IPC 调用方安全鉴权：严格校验 event.sender 是否匹配目标 BrowserWindow，防止跨窗口或伪造调用
 ├─ src/main/constants.js                # 跨模块共享的 electron-store key 常量（LOCALE_KEY、BREAK_REMINDER_STORE_KEY、POMODORO_LAST_MINUTES_KEY、SCREENSAVER_STORE_KEY、PET_SCALE_STORE_KEY）

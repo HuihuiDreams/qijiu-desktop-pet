@@ -331,3 +331,52 @@ test('AutoLaunchService: getAutoLaunchState reflects external OS disable or appr
   }
 });
 
+
+test('AutoLaunchService: Windows startup sync does not re-enable an entry disabled in Task Manager', async () => {
+  const ctx = createAutoLaunchTestContext({
+    isPackaged: true,
+    platform: 'win32',
+    initialStore: { autoLaunch: true },
+    initialOpenAtLogin: true,
+    initialWillLaunchAtLogin: false, // user disabled it in Task Manager while the app was closed
+  });
+  try {
+    const res = await ctx.service.syncAutoLaunchPreference();
+    assert.equal(res.preference, false);
+    assert.equal(ctx.storeData.get('autoLaunch'), false);
+    assert.equal(res.loginItem.executableWillLaunchAtLogin, false, 'the entry must stay disabled');
+    assert.equal(ctx.service.isAutoLaunchEnabled(), false);
+    assert.deepEqual(ctx.service.getAutoLaunchState(), { enabled: false, preference: false, pendingApproval: false });
+
+    // Turning it on again from the settings window still works.
+    const enableRes = await ctx.service.setAutoLaunchPreference(true);
+    assert.equal(enableRes.success, true);
+    assert.equal(ctx.service.isAutoLaunchEnabled(), true);
+  } finally {
+    ctx.cleanup();
+  }
+});
+
+test('AutoLaunchService: a Task Manager disable seen while running survives the next launch', async () => {
+  const ctx = createAutoLaunchTestContext({
+    isPackaged: true,
+    platform: 'win32',
+    initialStore: { autoLaunch: true },
+    initialOpenAtLogin: true,
+    initialWillLaunchAtLogin: true,
+  });
+  try {
+    await ctx.service.syncAutoLaunchPreference();
+    const liveSettings = ctx.mockApp.getLoginItemSettings;
+    ctx.mockApp.getLoginItemSettings = () => ({ ...liveSettings(), executableWillLaunchAtLogin: false });
+
+    assert.deepEqual(ctx.service.getAutoLaunchState(), { enabled: false, preference: false, pendingApproval: false });
+    assert.equal(ctx.storeData.get('autoLaunch'), false);
+
+    const res = await ctx.service.syncAutoLaunchPreference();
+    assert.equal(res.preference, false);
+    assert.equal(ctx.service.isAutoLaunchEnabled(), false);
+  } finally {
+    ctx.cleanup();
+  }
+});
