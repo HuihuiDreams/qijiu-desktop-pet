@@ -782,7 +782,7 @@ test('macOS Webex detection matches both Webex and long Cisco Webex Meetings and
         callback(null, '3001\n', '');
         return;
       }
-      if (args[0] === '-f' && args[1] === '/(?:MacOS/)?Cisco Webex Meetings(?:$|\\s)') {
+      if (args[0] === '-x' && args[1] === 'Cisco Webex Meetings') {
         callback(null, '3001\n3002\n', '');
         return;
       }
@@ -813,14 +813,31 @@ test('macOS Webex detection matches both Webex and long Cisco Webex Meetings and
     true,
   );
   assert.equal(
-    pgrepCalls.some((args) => args[0] === '-f' && args[1] === '/(?:MacOS/)?Cisco Webex Meetings(?:$|\\s)'),
+    pgrepCalls.some((args) => args[0] === '-x' && args[1] === 'Cisco Webex Meetings'),
     true,
   );
+  assert.equal(pgrepCalls.some((args) => args[0] !== '-x'), false, 'macOS pgrep should only use exact-name matching');
   assert.deepEqual(lsofCalls, ['3001', '3002'], 'duplicate PID across processNames should only be queried once');
   assert.equal(snapshot.isActive, true);
   assert.deepEqual(snapshot.detectedApps, ['Webex']);
   const webexApp = snapshot.apps.find((app) => app.name === 'Webex');
   assert.deepEqual(webexApp.processes.map((p) => p.pid), ['3001', '3002']);
+});
+
+test('macOS pgrep accepts every argument list the detector sends', { skip: process.platform !== 'darwin' }, async () => {
+  const { spawnSync } = require('node:child_process');
+  const pgrepCalls = [];
+  const execFile = (command, args, _options, callback) => {
+    if (command === 'pgrep') pgrepCalls.push(args);
+    callback(new Error('not running'));
+  };
+  await collectMeetingUdpSnapshot({ platform: 'darwin', execFile });
+  assert.ok(pgrepCalls.length > 0);
+  for (const args of pgrepCalls) {
+    const result = spawnSync(getSystemBinaryPath('pgrep'), args, { encoding: 'utf8' });
+    // pgrep exits 0 (match) or 1 (no match); 2 means the arguments are invalid.
+    assert.notEqual(result.status, 2, `pgrep ${args.join(' ')} failed: ${result.stderr}`);
+  }
 });
 
 test('macOS lsof timeout marks snapshot isUnknown and preserves an active meeting', async () => {

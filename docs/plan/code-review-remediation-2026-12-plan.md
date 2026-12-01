@@ -209,6 +209,22 @@
 
 ---
 
+## Phase 6：推送前复审跟进（审核 `678ea86..8146a9e` 后发现的问题）
+
+- [x] **Task 6.1：macOS Webex 进程匹配回到 `pgrep -x`**（修正 `1aed0ba`）：`pgrep -f` 用 POSIX 正则，`(?:`、`\s` 让 `pgrep` 退出码 2 并被当作“进程不存在”；macOS `pgrep -x` 可以匹配 `Cisco Webex Meetings`。验证：`node --test test/meetingDetector.test.js`（新增用真实 `pgrep` 校验参数的 macOS 用例）。
+- [ ] **Task 6.2：`push.ps1` 以 UTF-8 传递提交信息、`pushScript` 测试不再打开编辑器、release skill 去掉已删除的 `test:integration` 步骤**（修正 `dc1dab5`，`[skip-cp]`）。
+- [ ] **Task 6.3：跨屏迁移与重置位置保留互动冷却，迁移时收起久坐提醒，并补 `src/app.js` 行为测试**（修正 `4181220`）。
+- [ ] **Task 6.4：状态面板按内容 resize 后重新夹紧到当前工作区**（修正 `fad6798`）。
+- [ ] **Task 6.5：更新进度窗补齐 macOS 空间可见性与聚焦，页面加载完成前不显示**（修正 `fad6798`）。
+- [ ] **Task 6.6：Windows 任务管理器禁用自启动后，启动时不再改回启用**（修正 `dcacc2c`）。
+- [ ] **Task 6.7：轻点忙碌中的宠物显示气泡但不打断动作，补轻点后恢复鼠标穿透的测试**（修正 `f9209f3`）。
+- [ ] **Task 6.8：补测试缺口**：`FinalSaveService` 关闭即结算用假定时器、主进程 `windowScaleFactor` 传递、`canShowAmbientBubble()` 接线。
+- [ ] **Task 6.9：文档对齐**：CHANGELOG 分类、ADR-014/019/022/025/030/031/038/044、`docs/structure.md`、`AGENTS.md`、安全报告行号、`OfflineReturnSystem` 过期注释。
+- [ ] **Task 6.10：清理死代码**：`SpriteView._collectPetResources()`、`WeatherParticleLayer` 未读取的 `isInteracting`、测试里残留的 `setSkinSelectorSelectionInProgress` mock。
+- [ ] **Task 6.11：在本地 worktree 把通用提交手动移植到 `cp/crowley-aziraphale`**（自动同步会在 `404bf83` 的代码冲突处停止；不推送，等确认）。
+
+---
+
 ## Windows 实机与 CI 验证清单（集中记录）
 
 切换至 Windows 机器或触发 GitHub Actions 时，按本表逐项验证并回填勾选：
