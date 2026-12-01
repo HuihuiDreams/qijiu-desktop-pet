@@ -45,11 +45,26 @@ function createScratchRepo() {
   return repo;
 }
 
+// push.sh opens CHANGELOG.md in an editor when it blocks; stub the openers so tests never launch an app.
+let editorStubDir = null;
+function getEditorStubDir() {
+  if (editorStubDir) return editorStubDir;
+  editorStubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'deskpet-push-open-stub-'));
+  for (const name of ['open', 'xdg-open']) {
+    fs.writeFileSync(path.join(editorStubDir, name), '#!/bin/sh\necho "$0 $*" >> "$(dirname "$0")/calls.log"\nexit 0\n', { mode: 0o755 });
+  }
+  return editorStubDir;
+}
+test.after(() => {
+  if (editorStubDir) fs.rmSync(editorStubDir, { recursive: true, force: true });
+});
+
 function runPushScript(repo) {
+  const stubDir = getEditorStubDir();
   return spawnSync('bash', [path.join(ROOT, 'push.sh'), 'test: push script'], {
     cwd: repo,
     encoding: 'utf8',
-    env: { ...process.env, SKIP_SYNC_CHECK: '1' },
+    env: { ...process.env, SKIP_SYNC_CHECK: '1', PATH: `${stubDir}${path.delimiter}${process.env.PATH}` },
   });
 }
 
@@ -125,7 +140,29 @@ test('push.ps1 stages tracked changes only and blocks on untracked files', () =>
   assert.match(source, /\$untrackedFiles = git ls-files --others --exclude-standard\s*\n\s*if \(\$untrackedFiles\) \{[\s\S]*?exit 1\s*\n\s*\}\s*\ngit add -u/);
   assert.match(source, /\$currentBranch -ne "main"/);
   assert.match(source, /\(\?m\)\^\.\. CHANGELOG\\\.md\$/);
-  assert.match(source, /\$commitMessage \| git commit -F -/);
+  assert.match(source, /\$OutputEncoding = \[System\.Text\.UTF8Encoding\]::new\(\$false\)\s*\n\$commitMessage \| git commit -F -/);
+});
+
+test('push.ps1 keeps Chinese text and quotes in the commit message', { skip: process.platform !== 'win32' }, () => {
+  const repo = createScratchRepo();
+  const message = 'fix: 修复 "quoted" 提交信息';
+  try {
+    // No origin is configured, so the push fails after the local commit is created.
+    spawnSync('powershell.exe', [
+      '-NoProfile',
+      '-ExecutionPolicy', 'Bypass',
+      '-File', path.join(ROOT, 'push.ps1'),
+      message,
+    ], {
+      cwd: repo,
+      encoding: 'utf8',
+      env: { ...process.env, SKIP_SYNC_CHECK: '1' },
+    });
+    assert.equal(git(repo, ['rev-list', '--count', 'HEAD']).trim(), '2', 'push.ps1 should create the local commit');
+    assert.equal(git(repo, ['log', '-1', '--format=%B']).trim(), message);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
 });
 
 test('push.sh rejects non-main branches and anchored-rejects partial CHANGELOG filenames', { skip: process.platform === 'win32' }, () => {
@@ -144,6 +181,8 @@ test('push.sh rejects non-main branches and anchored-rejects partial CHANGELOG f
     const partialRes = runPushScript(repoPartialChangelog);
     assert.equal(partialRes.status, 1);
     assert.match(partialRes.stdout, /CHANGELOG\.md 尚未更新/);
+    const openerCalls = fs.readFileSync(path.join(getEditorStubDir(), 'calls.log'), 'utf8');
+    assert.match(openerCalls, /open CHANGELOG\.md/, 'the blocked run should reach the stubbed opener, not a real editor');
   } finally {
     fs.rmSync(repoNonMain, { recursive: true, force: true });
     fs.rmSync(repoPartialChangelog, { recursive: true, force: true });

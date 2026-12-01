@@ -65,6 +65,9 @@ if ($stagedSensitive) {
     exit 1
 }
 
+# Windows PowerShell 5.1 pipes text to native programs as ASCII by default, which turns
+# Chinese commit messages into '?'. Git reads the message as UTF-8.
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $commitMessage | git commit -F -
 
 if ($LASTEXITCODE -ne 0) {

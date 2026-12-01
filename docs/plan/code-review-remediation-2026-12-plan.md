@@ -212,7 +212,7 @@
 ## Phase 6：推送前复审跟进（审核 `678ea86..8146a9e` 后发现的问题）
 
 - [x] **Task 6.1：macOS Webex 进程匹配回到 `pgrep -x`**（修正 `1aed0ba`）：`pgrep -f` 用 POSIX 正则，`(?:`、`\s` 让 `pgrep` 退出码 2 并被当作“进程不存在”；macOS `pgrep -x` 可以匹配 `Cisco Webex Meetings`。验证：`node --test test/meetingDetector.test.js`（新增用真实 `pgrep` 校验参数的 macOS 用例）。
-- [ ] **Task 6.2：`push.ps1` 以 UTF-8 传递提交信息、`pushScript` 测试不再打开编辑器、release skill 去掉已删除的 `test:integration` 步骤**（修正 `dc1dab5`，`[skip-cp]`）。
+- [x] **Task 6.2：`push.ps1` 以 UTF-8 传递提交信息、`pushScript` 测试不再打开编辑器、release skill 去掉已删除的 `test:integration` 步骤**（修正 `dc1dab5`，`[skip-cp]`）。
 - [ ] **Task 6.3：跨屏迁移与重置位置保留互动冷却，迁移时收起久坐提醒，并补 `src/app.js` 行为测试**（修正 `4181220`）。
 - [ ] **Task 6.4：状态面板按内容 resize 后重新夹紧到当前工作区**（修正 `fad6798`）。
 - [ ] **Task 6.5：更新进度窗补齐 macOS 空间可见性与聚焦，页面加载完成前不显示**（修正 `fad6798`）。
