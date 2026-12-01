@@ -2,7 +2,7 @@ const { app, BrowserWindow, screen, ipcMain } = require('electron');
 const path = require('path');
 const { normalizeStatusWindowSize } = require('../../../ipcContracts');
 const windowManager = require('./WindowManager');
-const { getInitialSubWindowBounds } = require('./subWindowBounds');
+const { clampBoundsToWorkArea, getInitialSubWindowBounds, isFiniteRect } = require('./subWindowBounds');
 const { isSenderMainWindow, isSenderWindow } = require('../services/IpcSenderAuthorization');
 
 const STATUS_WINDOW_ALWAYS_ON_TOP_LEVEL = 'pop-up-menu';
@@ -84,10 +84,25 @@ function hideStatusWindow() {
 }
 
 function resizeStatusWindow(size) {
-  if (!windowManager.statusWindow || windowManager.statusWindow.isDestroyed()) return;
+  const win = windowManager.statusWindow;
+  if (!win || win.isDestroyed()) return;
 
-  const { width, height } = normalizeStatusWindowSize(size);
-  windowManager.statusWindow.setContentSize(width, height);
+  const requested = normalizeStatusWindowSize(size);
+  const current = typeof win.getBounds === 'function' ? win.getBounds() : null;
+  const workArea = isFiniteRect(current) && typeof screen?.getDisplayMatching === 'function'
+    ? screen.getDisplayMatching(current)?.workArea
+    : null;
+  if (!isFiniteRect(workArea)) {
+    win.setContentSize(requested.width, requested.height);
+    return;
+  }
+  // 按内容测量的尺寸在小屏或高缩放屏上可能超出工作区（例如 1366×768 @175% 只有约 411 DIP 高），
+  // 这里重新夹紧尺寸，并在越界时把窗口平移回工作区。
+  const next = clampBoundsToWorkArea({ x: current.x, y: current.y, ...requested }, workArea);
+  win.setContentSize(next.width, next.height);
+  if (next.x !== current.x || next.y !== current.y) {
+    win.setPosition(next.x, next.y);
+  }
 }
 
 function getInitialStatusWindowBounds() {
