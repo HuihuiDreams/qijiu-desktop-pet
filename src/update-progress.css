@@ -81,3 +81,14 @@ p {
     transform: translateX(263%);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+
+  .checking .fill {
+    animation: none;
+    transform: translateX(79%);
+  }
+}

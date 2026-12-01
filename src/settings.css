@@ -382,7 +382,7 @@ input {
   padding: 7px 14px;
   border: 1px solid rgba(92, 20, 26, 0.58);
   border-radius: 8px;
-  background: linear-gradient(135deg, #7d1b22 0%, #92262b 46%, #a6781e 100%);
+  background: linear-gradient(135deg, #7d1b22 0%, #92262b 46%, #966c1b 100%);
   color: #fffaf0;
   text-shadow: 0 1px 1px rgba(40, 10, 14, 0.32);
   font-size: 12.5px;
@@ -394,7 +394,7 @@ input {
 }
 
 .settings-action-button:hover {
-  background: linear-gradient(135deg, #8c2028 0%, #a12c31 44%, #b68524 100%);
+  background: linear-gradient(135deg, #8c2028 0%, #a12c31 44%, #956d1e 100%);
   box-shadow:
     0 6px 14px rgb(from var(--settings-claret-deep) r g b / 0.25),
     0 0 10px rgb(from var(--color-gold) r g b / 0.22),
@@ -595,7 +595,7 @@ input {
   padding: 0 14px;
   border: 1px solid rgba(92, 20, 26, 0.58);
   border-radius: 8px;
-  background: linear-gradient(135deg, #7d1b22 0%, #92262b 46%, #a6781e 100%);
+  background: linear-gradient(135deg, #7d1b22 0%, #92262b 46%, #966c1b 100%);
   color: #fffaf0;
   text-shadow: 0 1px 1px rgba(40, 10, 14, 0.32);
   font-size: 12.5px;
@@ -608,7 +608,7 @@ input {
 }
 
 .city-confirm-button:hover:not(:disabled) {
-  background: linear-gradient(135deg, #8c2028 0%, #a12c31 44%, #b68524 100%);
+  background: linear-gradient(135deg, #8c2028 0%, #a12c31 44%, #956d1e 100%);
   box-shadow:
     0 6px 14px rgb(from var(--settings-claret-deep) r g b / 0.25),
     0 0 10px rgb(from var(--color-gold) r g b / 0.22),

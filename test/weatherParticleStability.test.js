@@ -331,6 +331,17 @@ test('WeatherParticleLayer 跨 DPI scaleRatio 与互动切换不重建粒子层�
     assert.equal(groupB.style.opacity, '1');
     assert.equal(groupB.style.visibility, 'visible');
     assert.equal(getElementByIdCalls, 1);
+
+    // prefers-reduced-motion: reduce 时应短路清空粒子节点
+    const prevWindow = global.window;
+    global.window = { matchMedia: () => ({ matches: true }) };
+    try {
+      layer.sync(state, { visible: true, scaleRatio: 1, pets, isInteracting: false });
+      assert.equal(root.children.length, 0);
+      assert.equal(layer.layer, null);
+    } finally {
+      global.window = prevWindow;
+    }
   } finally {
     teardownGlobalDocument();
   }

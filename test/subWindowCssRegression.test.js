@@ -67,3 +67,102 @@ test('settings.css uses Good Omens Soho bookshop palette without Qijiu celadon l
   assert.match(scaleValueRule, /font-family:\s*['"]Cinzel['"]/);
   assert.doesNotMatch(scaleValueRule, /--font-display/);
 });
+
+function parseCssColor(token) {
+  const hex = token.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    const digits = hex[1].length === 3 ? hex[1].replace(/./g, '$&$&') : hex[1];
+    return [0, 2, 4].map((i) => Number.parseInt(digits.slice(i, i + 2), 16));
+  }
+  const [r, g, b, a = 1] = token.match(/^rgba?\(([^)]+)\)$/)[1].split(',').map(Number);
+  // 半透明色标按最不利的纯白底合成（子窗口面板底色接近白色，白底时白字对比度最低）
+  return [r, g, b].map((c) => c * a + 255 * (1 - a));
+}
+
+function contrastRatio(a, b) {
+  const luminance = (rgb) => {
+    const [r, g, b] = rgb.map((c) => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test('CTA buttons keep the Good Omens gold-to-crimson gradients and reach WCAG AA 4.5:1 at every stop', () => {
+  const settingsGradient = 'linear-gradient(135deg, #7d1b22 0%, #92262b 46%, #966c1b 100%)';
+  const settingsHoverGradient = 'linear-gradient(135deg, #8c2028 0%, #a12c31 44%, #956d1e 100%)';
+  const goldCrimsonGradient = 'linear-gradient(135deg, rgba(137, 108, 27, 0.95), rgba(143, 29, 36, 0.85))';
+  const cases = [
+    { file: 'src/settings.css', selector: '.settings-action-button', text: '#fffaf0', gradient: settingsGradient },
+    { file: 'src/settings.css', selector: '.settings-action-button:hover', text: '#fffaf0', gradient: settingsHoverGradient },
+    { file: 'src/settings.css', selector: '.city-confirm-button', text: '#fffaf0', gradient: settingsGradient },
+    { file: 'src/settings.css', selector: '.city-confirm-button:hover:not(:disabled)', text: '#fffaf0', gradient: settingsHoverGradient },
+    { file: 'src/skin-selector.css', selector: '.skin-selector-btn-confirm', text: '#fff', gradient: goldCrimsonGradient },
+    { file: 'src/pomodoro.css', selector: '.pomodoro-primary-button', text: '#fff', gradient: goldCrimsonGradient },
+  ];
+
+  for (const { file, selector, text, gradient } of cases) {
+    const rule = extractRule(readSource(file), selector);
+    assert.ok(rule.includes(`background: ${gradient};`), `${file} ${selector} background`);
+    if (!selector.includes(':')) {
+      assert.match(rule, new RegExp(`\\bcolor:\\s*${text};`), `${file} ${selector} text color`);
+    }
+    const stops = gradient.match(/#[0-9a-f]{6}|rgba\([^)]+\)/gi);
+    for (const stop of stops) {
+      const ratio = contrastRatio(parseCssColor(text), parseCssColor(stop));
+      assert.ok(ratio >= 4.5, `${file} ${selector}: ${text} on ${stop} is ${ratio.toFixed(2)}:1`);
+    }
+  }
+});
+
+test('sub-window ARIA semantics and the ripple animation follow best practices', () => {
+  const pomodoroCss = readSource('src/pomodoro.css');
+  const rippleKeyframes = pomodoroCss.slice(pomodoroCss.indexOf('@keyframes pomodoroRippleExpand'));
+  const rippleBody = rippleKeyframes.slice(0, rippleKeyframes.indexOf('\n}\n') + 3);
+  assert.doesNotMatch(rippleBody, /\b(width|height|border-width)\s*:/);
+  assert.match(rippleBody, /transform:/);
+  assert.match(rippleBody, /opacity:/);
+
+  assert.equal(readSource('src/pomodoro.html').includes('aria-live="polite"'), false);
+  assert.equal(readSource('src/skin-selector.html').includes('aria-live="polite"'), false);
+
+  const updateHtml = readSource('src/update-progress.html');
+  assert.match(updateHtml, /role="progressbar"\s+aria-labelledby="title"/);
+
+  const vm = require('node:vm');
+  const barAttrs = new Map([['aria-valuenow', '50']]);
+  let onProgressCb = null;
+  const elements = {
+    wrap: { className: '' },
+    title: { textContent: '' },
+    message: { textContent: '' },
+    fill: { style: { width: '' } },
+    bar: {
+      setAttribute: (k, v) => barAttrs.set(k, String(v)),
+      removeAttribute: (k) => barAttrs.delete(k),
+    },
+    meta: { textContent: '' },
+  };
+  vm.runInNewContext(readSource('src/update-progress.js'), {
+    document: {
+      querySelector: (sel) => (sel === '.wrap' ? elements.wrap : sel === '.bar' ? elements.bar : null),
+      getElementById: (id) => elements[id] || null,
+    },
+    window: {
+      updateProgressAPI: { onProgress: (cb) => { onProgressCb = cb; } },
+    },
+  });
+
+  onProgressCb({ mode: 'checking', title: 'Checking', message: 'Please wait', percent: 0 });
+  assert.equal(barAttrs.has('aria-valuenow'), false);
+  assert.equal(elements.meta.textContent, '');
+  assert.equal(elements.fill.style.width, '38%');
+
+  onProgressCb({ mode: 'downloading', title: 'Downloading', message: 'Halfway', percent: 42.6 });
+  assert.equal(barAttrs.get('aria-valuenow'), '43');
+  assert.equal(elements.meta.textContent, '43%');
+  assert.equal(elements.fill.style.width, '42.6%');
+});

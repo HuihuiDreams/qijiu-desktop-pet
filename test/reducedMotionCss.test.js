@@ -58,4 +58,13 @@ test('index.css preserves pet resident animations under reduced motion (locks in
   assert.match(css, /@keyframes workPulse/);
   assert.match(css, /@keyframes interactJoy/);
   assert.match(css, /@keyframes moodFade/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.pet-image[\s\S]*?transition:\s*none;?/);
+});
+
+test('update-progress.css provides reduced-motion coverage for sweep animation and fill transition', () => {
+  const css = readSource('src/update-progress.css');
+  assert.match(
+    css,
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.checking\s+\.fill[\s\S]*?animation:\s*none;?[\s\S]*?\}/,
+  );
 });

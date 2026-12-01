@@ -150,8 +150,14 @@ function formatTime(ms) {
     : `${two(minutes)}:${two(seconds)}`;
 }
 
+let currentViewStatus = null;
+
 function showState(status) {
   const normalizedStatus = status === 'running' || status === 'completed' ? status : 'setup';
+  if (currentViewStatus !== normalizedStatus) {
+    currentViewStatus = normalizedStatus;
+    hideTooltip();
+  }
   Object.entries(stateEls).forEach(([key, el]) => {
     el.classList.toggle('pomodoro-state--hidden', key !== normalizedStatus);
   });
@@ -243,8 +249,13 @@ function changeMinutes(delta) {
 }
 
 async function refreshState() {
-  const result = await window.electronAPI.getPomodoroState();
-  renderState(unwrapResult(result));
+  try {
+    const result = await window.electronAPI?.getPomodoroState?.();
+    if (!result || isIpcFailure(result)) return;
+    renderState(unwrapResult(result));
+  } catch (err) {
+    console.error('Failed to refresh pomodoro state:', err);
+  }
 }
 
 minutesInput.addEventListener('input', () => {
@@ -254,13 +265,23 @@ decreaseBtn.addEventListener('click', () => changeMinutes(-5));
 increaseBtn.addEventListener('click', () => changeMinutes(5));
 
 startBtn.addEventListener('click', async () => {
-  const result = await window.electronAPI.startPomodoro(getInputMinutes());
-  renderState(unwrapResult(result));
+  try {
+    const result = await window.electronAPI?.startPomodoro?.(getInputMinutes());
+    if (!result || isIpcFailure(result)) return;
+    renderState(unwrapResult(result));
+  } catch (err) {
+    console.error('Failed to start pomodoro:', err);
+  }
 });
 
 stopBtn.addEventListener('click', async () => {
-  const result = await window.electronAPI.stopPomodoro();
-  renderState(unwrapResult(result));
+  try {
+    const result = await window.electronAPI?.stopPomodoro?.();
+    if (!result || isIpcFailure(result)) return;
+    renderState(unwrapResult(result));
+  } catch (err) {
+    console.error('Failed to stop pomodoro:', err);
+  }
 });
 
 finishBtn.addEventListener('click', () => {
