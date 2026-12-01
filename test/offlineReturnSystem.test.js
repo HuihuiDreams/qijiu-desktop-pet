@@ -499,3 +499,115 @@ test('fire-and-forget saves on offline return and suspend do not leak rejections
     console.error = originalError;
   }
 });
+
+test('deduplicates overlapping settlement when handleOfflineReturn runs before handleSystemResume', () => {
+  withStubbedSetTimeout((scheduled) => {
+    const twoHoursMs = 7_200_000;
+    let currentNow = 10_000_000;
+    const { deps, decayCalls, saveCalls, dialogBubbleCalls } = makeDeps({
+      now: () => currentNow,
+      initialLastVisibleTime: currentNow - twoHoursMs,
+      isDocumentVisible: () => true,
+      CONFIG: { DECAY_INTERVAL: 60000 },
+    });
+    const system = new OfflineReturnSystem(deps);
+
+    system.handleOfflineReturn(twoHoursMs);
+    currentNow += 20;
+    system.handleSystemResume({ offlineMs: twoHoursMs });
+
+    assert.deepEqual(decayCalls.A, [['yueqi', twoHoursMs]]);
+    assert.deepEqual(decayCalls.B, [['shenjiu', twoHoursMs]]);
+    assert.equal(saveCalls.length, 1);
+    assert.equal(scheduled.length, 2);
+    scheduled.forEach((s) => s.cb());
+    assert.equal(dialogBubbleCalls.length, 2);
+  });
+});
+
+test('deduplicates overlapping settlement when handleSystemResume runs before handleOfflineReturn', () => {
+  withStubbedSetTimeout((scheduled) => {
+    const twoHoursMs = 7_200_000;
+    let currentNow = 10_000_000;
+    const { deps, decayCalls, saveCalls } = makeDeps({
+      now: () => currentNow,
+      initialLastVisibleTime: currentNow - twoHoursMs,
+      isDocumentVisible: () => true,
+      CONFIG: { DECAY_INTERVAL: 60000 },
+    });
+    const system = new OfflineReturnSystem(deps);
+
+    system.handleSystemResume({ offlineMs: twoHoursMs });
+    currentNow += 20;
+    system.handleOfflineReturn(twoHoursMs);
+
+    assert.deepEqual(decayCalls.A, [['yueqi', twoHoursMs]]);
+    assert.deepEqual(decayCalls.B, [['shenjiu', twoHoursMs]]);
+    assert.equal(saveCalls.length, 1);
+    assert.equal(scheduled.length, 2);
+  });
+});
+
+test('settles full decay for two separate sleeps separated by active time', () => {
+  let currentNow = 10_000_000;
+  const twoHoursMs = 7_200_000;
+  const oneHourMs = 3_600_000;
+  const { deps, decayCalls, saveCalls } = makeDeps({
+    now: () => currentNow,
+    initialLastVisibleTime: currentNow - twoHoursMs,
+    CONFIG: { DECAY_INTERVAL: 60000 },
+  });
+  const system = new OfflineReturnSystem(deps);
+
+  system.handleSystemResume({ offlineMs: twoHoursMs });
+
+  // Active for 400_000ms, then sleep 1h and wake at t = 14_000_000
+  currentNow = 14_000_000;
+  system.handleSystemResume({ offlineMs: oneHourMs });
+
+  assert.deepEqual(decayCalls.A, [['yueqi', twoHoursMs], ['yueqi', oneHourMs]]);
+  assert.deepEqual(decayCalls.B, [['shenjiu', twoHoursMs], ['shenjiu', oneHourMs]]);
+  assert.equal(saveCalls.length, 2);
+});
+
+test('macOS Dark Wake settles decay while hidden and shows overdue return greeting once visible', () => {
+  withStubbedSetTimeout((scheduled) => {
+    const eightHoursMs = 8 * 3_600_000;
+    const startTime = 10_000_000;
+    let currentNow = startTime + eightHoursMs;
+    let visible = false;
+    const { deps, decayCalls, saveCalls, dialogBubbleCalls } = makeDeps({
+      now: () => currentNow,
+      initialLastVisibleTime: startTime,
+      isDocumentVisible: () => visible,
+      CONFIG: { DECAY_INTERVAL: 60000 },
+    });
+    const system = new OfflineReturnSystem(deps);
+
+    // Dark Wake: 8h offline while lid is closed (document hidden)
+    system.handleSystemResume({ offlineMs: eightHoursMs });
+
+    assert.deepEqual(decayCalls.A, [['yueqi', eightHoursMs]]);
+    assert.deepEqual(decayCalls.B, [['shenjiu', eightHoursMs]]);
+    assert.equal(scheduled.length, 0);
+    assert.deepEqual(dialogBubbleCalls, []);
+    assert.equal(system.lastVisibleTime, startTime);
+    assert.equal(saveCalls.length, 1);
+
+    // 2 minutes later, user opens lid (visible = true) with short offlineMs < DECAY_INTERVAL
+    currentNow += 120_000;
+    visible = true;
+    system.handleSystemResume({ offlineMs: 30_000 });
+
+    assert.deepEqual(decayCalls.A, [['yueqi', eightHoursMs]]);
+    assert.deepEqual(decayCalls.B, [['shenjiu', eightHoursMs]]);
+    assert.equal(scheduled.length, 2);
+    scheduled.forEach((s) => s.cb());
+    assert.deepEqual(dialogBubbleCalls, [
+      { pet: 'yueqi', text: '你走了4个时辰…', duration: 4000 },
+      { pet: 'shenjiu', text: '…哼，终于回来了。', duration: 4000 },
+    ]);
+    assert.equal(system.lastVisibleTime, currentNow);
+    assert.equal(saveCalls.length, 2);
+  });
+});

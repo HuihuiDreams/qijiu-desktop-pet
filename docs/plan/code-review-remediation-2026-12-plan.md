@@ -34,13 +34,13 @@
 
 ## Phase 1：P1 核心状态结算、跨端可用性与高频交互修复
 
-- [ ] **Task 1.1：修复系统休眠唤醒双倍离线衰减与 Dark Wake 隔夜问候漏弹**
+- [x] **Task 1.1：修复系统休眠唤醒双倍离线衰减与 Dark Wake 隔夜问候漏弹**
   - **问题根因**：[BreakReminderController.js](../../src/main/services/BreakReminderController.js) 在全平台 `resume` 发送 `system-resumed`，与 [src/app.js](../../src/app.js) `gameLoop` 的 `deltaMs > 60000` 路径之间无去重（无论 `rAF` 还是异步 IPC 先到，Windows 唤醒都会对同一段睡眠执行两次 `handleOfflineReturn`）；此外 macOS 若在开盖前 5 分钟内发生过后台 Dark Wake，开盖时 `offlineMs <= DECAY_INTERVAL` 会跳过隔夜回归问候气泡。
   - **涉及文件**：[src/systems/OfflineReturnSystem.js](../../src/systems/OfflineReturnSystem.js)、[src/app.js](../../src/app.js)、[test/offlineReturnSystem.test.js](../../test/offlineReturnSystem.test.js)、[ADR-019](../decisions/ADR-019-handling-time-jumps-after-system-sleep.md)
   - **实现要点**：
-    - [ ] 在 `OfflineReturnSystem` 维护基于 `this.now()` 的离线衰减结算水位线（如 `lastOfflineSettledAt`），使 `handleSystemResume` 与 `gameLoop` 无论先后到达，对同一睡眠区间只结算一次属性衰减；同时在 `src/app.js` 的 `onSystemResume` 回调中同步刷新 `lastTime = performance.now()`。
-    - [ ] `handleSystemResume` 在 `offlineMs <= DECAY_INTERVAL` 但 `this.isDocumentVisible() && (this.now() - this.lastVisibleTime) >= 7200000` 时，仍补触发回归问候气泡并刷新 `lastVisibleTime`（不重复扣减已结算的衰减）。
-    - [ ] `test/offlineReturnSystem.test.js` 覆盖：① `rAF` 先于 `system-resumed` 不双扣；② `system-resumed` 先于 `rAF` 不双扣；③ 两次独立睡眠仍各自正常结算；④ Dark Wake 碎片唤醒后开盖仍弹出时辰回归问候。
+    - [x] 在 `OfflineReturnSystem` 维护基于 `this.now()` 的离线衰减结算水位线（如 `lastOfflineSettledAt`），使 `handleSystemResume` 与 `gameLoop` 无论先后到达，对同一睡眠区间只结算一次属性衰减；同时在 `src/app.js` 的 `onSystemResume` 回调中同步刷新 `lastTime = performance.now()`。
+    - [x] `handleSystemResume` 在 `offlineMs <= DECAY_INTERVAL` 但 `this.isDocumentVisible() && (this.now() - this.lastVisibleTime) >= 7200000` 时，仍补触发回归问候气泡并刷新 `lastVisibleTime`（不重复扣减已结算的衰减）。
+    - [x] `test/offlineReturnSystem.test.js` 覆盖：① `rAF` 先于 `system-resumed` 不双扣；② `system-resumed` 先于 `rAF` 不双扣；③ 两次独立睡眠仍各自正常结算；④ Dark Wake 碎片唤醒后开盖仍弹出时辰回归问候。
   - **验证命令**：`node --test test/offlineReturnSystem.test.js`
   - [ ] **【Windows 实机待验证 — W1】**：见文末验证清单 W1。
 

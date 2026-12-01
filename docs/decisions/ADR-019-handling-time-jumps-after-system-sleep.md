@@ -62,3 +62,4 @@ Accepted
 - **性能**：由于使用了专门的离线结算函数，即使跳跃时间很长，计算也是瞬间完成的，不会造成掉帧。
 - **稳定性**：通过 `deltaMs` 压制，避免了系统唤醒后桌宠瞬间"飞走"的潜在 Bug。
 - **后续更新 (2026-11-17)**：`OfflineReturnSystem.handleOfflineReturn` 统一把衰减时长夹到 `CONFIG.MAX_OFFLINE_MS`（7 天，与 `TimeSystem.getOfflineTime` 的存档封顶一致）。此前只有存档加载路径封顶，唤醒的墙钟差值与游戏循环帧间隔在系统时钟大幅前跳时不受限。
+- **后续更新 (2026-12-01)**：修复双轨策略在 `performance.now()` 跨睡眠持续计时的平台（如 Windows Modern Standby）上因路径 A（`gameLoop` `deltaMs > 60000`）与路径 B（全平台发送的 `system-resumed` IPC）同时触发而重复结算同一段睡眠衰减的问题。`OfflineReturnSystem` 新增墙钟水位线 `lastOfflineSettledAt`，无论两条路径谁先到达，重叠睡眠区间只结算一次未覆盖时长，且 `src/app.js` 在 `onSystemResume` 回调中同步刷新 `lastTime = performance.now()`；同时 `handleSystemResume` 在末段 `offlineMs <= DECAY_INTERVAL`（如 macOS 开盖前 5 分钟内刚经历过后台 Dark Wake 结算）但用户恢复可见且累计离开满 1 个时辰时，仍补触发回归问候气泡并刷新 `lastVisibleTime`。
