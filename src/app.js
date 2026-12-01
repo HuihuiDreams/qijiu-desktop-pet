@@ -738,6 +738,7 @@
     },
   };
   window.__DEBUG_BREAK_REMINDER = {
+    isActive: () => breakReminderPresenter.isActive(),
     trigger: () => {
       breakReminderPresenter.handleTriggered({ triggeredAt: Date.now(), intervalMinutes: 60 });
     },

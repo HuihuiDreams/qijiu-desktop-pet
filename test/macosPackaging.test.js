@@ -38,3 +38,56 @@ test('macOS manual update text tells users to quit before replacing the app', ()
   assert.match(i18nSource, /Quit the current app/);
   assert.match(i18nSource, /現在のアプリを完全に終了/);
 });
+
+test('rewriteMacExecutableName renames executable, updates CFBundleExecutable, and deep-signs bundle', (t) => {
+  const Module = require('node:module');
+  const os = require('node:os');
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'deskpet-afterpack-mac-'));
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+
+  const productFilename = '七九爱宠';
+  const appOutDir = path.join(tempRoot, 'mac-arm64');
+  const appPath = path.join(appOutDir, `${productFilename}.app`);
+  const macOsDir = path.join(appPath, 'Contents', 'MacOS');
+  const plistPath = path.join(appPath, 'Contents', 'Info.plist');
+  fs.mkdirSync(macOsDir, { recursive: true });
+  fs.writeFileSync(path.join(macOsDir, productFilename), 'binary');
+  fs.writeFileSync(plistPath, '<plist/>');
+
+  const spawnCalls = [];
+  const afterPackPath = require.resolve('../scripts/afterPack');
+  const originalLoad = Module._load;
+  delete require.cache[afterPackPath];
+
+  Module._load = function mockLoader(request, parent, isMain) {
+    if (request === 'child_process') {
+      return {
+        spawnSync: (cmd, args, opts) => {
+          spawnCalls.push({ cmd, args, opts });
+          return { status: 0, stdout: '', stderr: '' };
+        },
+      };
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+
+  try {
+    const { MAC_EXECUTABLE_NAME, rewriteMacExecutableName } = require('../scripts/afterPack');
+    rewriteMacExecutableName({
+      electronPlatformName: 'darwin',
+      appOutDir,
+      packager: { appInfo: { productFilename } },
+    });
+
+    assert.equal(fs.existsSync(path.join(macOsDir, productFilename)), false);
+    assert.equal(fs.existsSync(path.join(macOsDir, MAC_EXECUTABLE_NAME)), true);
+    assert.equal(spawnCalls.length, 2);
+    assert.deepEqual(spawnCalls[0].cmd, '/usr/bin/plutil');
+    assert.deepEqual(spawnCalls[0].args, ['-replace', 'CFBundleExecutable', '-string', MAC_EXECUTABLE_NAME, plistPath]);
+    assert.deepEqual(spawnCalls[1].cmd, '/usr/bin/codesign');
+    assert.deepEqual(spawnCalls[1].args, ['--force', '--deep', '--sign', '-', appPath]);
+  } finally {
+    Module._load = originalLoad;
+    delete require.cache[afterPackPath];
+  }
+});

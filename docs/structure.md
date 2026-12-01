@@ -257,7 +257,7 @@ qijiu-desktop-pet/
 │     ├─ animal_ears/                   # animal_ears 皮肤：兽耳角色皮肤
 │     └─ school_au/                     # school_au 皮肤：校园 AU 角色皮肤
 ├─ test/
-│  ├─ *.test.js                         # Node.js test runner：单元与行为测试 (npm test)
+│  ├─ *.test.js                         # Node.js test runner：单元与行为测试 (npm test)，含 DisplayService 多屏/迁移/拖拽轮询/鉴权行为单测（displayService.behavior.test.js）等
 │  ├─ integration/                      # 跨模块/IPC 轻量级集成测试套件 (npm run test:integration)；通过模拟 IPC 调度、窗口事件记录与 StoreManager 内存存储，验证多窗口状态机、安全拦截与持久化闭环
 │  │  ├─ harness/                       # 集成测试统一环境装配（内存 Store、模拟 WebContents、窗口生命周期与 ipcMain 拦截调度）
 │  │  ├─ harness.integration.test.js    # 环境装配器契约测试（内存 Store、窗口与 webContents 销毁联动、直接/间接 IPC sender 适配）

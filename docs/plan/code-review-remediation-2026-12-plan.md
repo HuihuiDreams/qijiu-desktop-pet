@@ -175,13 +175,13 @@
 
 ## Phase 5：测试盲区补齐、CI/脚本加固与 P3 卫生收口
 
-- [ ] **Task 5.1：补齐 `DisplayService` 与 `afterPack` 行为单测、修复 E2E 恒真断言与测试残留文件**
+- [x] **Task 5.1：补齐 `DisplayService` 与 `afterPack` 行为单测、修复 E2E 恒真断言与测试残留文件**
   - **涉及文件**：新增 `test/displayService.behavior.test.js`、[test/macosPackaging.test.js](../../test/macosPackaging.test.js)、[src/app.js](../../src/app.js)、[test/e2e/breakReminder.spec.js](../../test/e2e/breakReminder.spec.js)、[test/skinAssetPipeline.test.js](../../test/skinAssetPipeline.test.js)、[test/protectedAssetsBuild.test.js](../../test/protectedAssetsBuild.test.js)
   - **实现要点**：
-    - [ ] 新增 `test/displayService.behavior.test.js` 覆盖虚拟桌面锁定、macOS 跨屏迁移、拖拽轮询生命周期与 IPC sender 鉴权。
-    - [ ] 在 `test/macosPackaging.test.js` 用临时 `.app` 目录 + mock `spawnSync` 实调 `rewriteMacExecutableName`。
-    - [ ] `__DEBUG_BREAK_REMINDER` 暴露只读 `isActive()`，将 `breakReminder.spec.js` 的 `._isActive?.() ?? true` 恒真断言改为真实状态断言。
-    - [ ] `skinAssetPipeline.test.js` 改用不写仓库 `.pyc` 的语法校验（消除 `tools/__pycache__` 工作区污染）；`protectedAssetsBuild.test.js` 在 `t.after()` 清理临时目录。
+    - [x] 新增 `test/displayService.behavior.test.js` 覆盖虚拟桌面锁定、macOS 跨屏迁移、拖拽轮询生命周期与 IPC sender 鉴权。
+    - [x] 在 `test/macosPackaging.test.js` 用临时 `.app` 目录 + mock `spawnSync` 实调 `rewriteMacExecutableName`。
+    - [x] `__DEBUG_BREAK_REMINDER` 暴露只读 `isActive()`，将 `breakReminder.spec.js` 的 `._isActive?.() ?? true` 恒真断言改为真实状态断言。
+    - [x] `skinAssetPipeline.test.js` 改用不写仓库 `.pyc` 的语法校验（消除 `tools/__pycache__` 工作区污染）；`protectedAssetsBuild.test.js` 在 `t.after()` 清理临时目录。
   - **验证命令**：`npm test`（确认运行后 `tools/__pycache__` 不再生成）
 
 - [ ] **Task 5.2：CI 工作流凭据隔离与 `push.sh` / `push.ps1` 分支保护（`[skip-cp]`）**
