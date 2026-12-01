@@ -335,8 +335,10 @@
         breakReminderPresenter.dismiss();
         return;
       }
-      if (!pet.isBusy() && !dialogBubble.activeBubbles.has(pet.id)) {
-        if (pet.timePhase === 'night' && pet.state === 'idle') {
+      // 轻点不会打断打坐、休息或进食（ADR-004），但仍回一句话；双人互动和被摸头时已有各自的气泡。
+      const hasOwnBubble = pet.state === 'interacting' || pet.state === 'patted';
+      if (!hasOwnBubble && !dialogBubble.activeBubbles.has(pet.id)) {
+        if (pet.timePhase === 'night') {
           ambientDialogueSystem.showNightDream(pet);
         } else {
           dialogBubble.showIdleChatter(pet);

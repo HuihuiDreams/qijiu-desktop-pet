@@ -62,3 +62,8 @@ if (pet.isDragging || pet.isBusy()) return;
 ## 后续更新 (2026-12-01)
 
 为避免用户原地左键轻点宠物（查看对话气泡或关闭久坐提醒）时被误判为拖拽并立即打断 30 秒打坐回灵或 20 秒休息动作，`PetRenderer` 为左键拖拽引入 `4px` 指针位移阈值（`DRAG_THRESHOLD_PX = 4`）：`mousedown` 仅记录按下起点与 `pendingDrag`（屏保或久坐提醒激活期间通过 `canStartDrag` 直接忽略），待 `mousemove` 位移达到 `4px` 后才真正置 `pet.isDragging = true`、清零被打断定时动作的 `pet.stateTimer = 0`、切换 `idle` 并通知 `notifyDragStarted()`。
+
+阈值带来的配套约定：
+- **轻点仍有回应**：`src/app.js` 的左键 `click` 不再要求宠物空闲。打坐、休息、进食中的宠物被轻点时保持原动作并回一句话（深夜为梦话，否则为闲聊）；双人互动（`interacting`）与被摸头（`patted`）时已有专属气泡，不再叠加。此前 `mousedown` 先把宠物切回 `idle`，轻点总能出气泡，引入阈值后不能因此变成“点了没反应”。
+- **按下期间保持可交互**：`pendingDrag` 期间 `mouseleave` 不恢复点击穿透，否则宠物在按住的指针下走开后，后续 `mousemove` 会落到下层窗口而无法起拖；松手后由 `finishDrag()` 的待定分支在 100ms 后按 `:hover` 决定是否恢复穿透，保证覆盖整个桌面的透明窗口不会继续拦截点击。
+- **起拖时重算偏移**：越过阈值前 `MovementSystem` 仍在运行，`activateDrag()` 按宠物当前位置重算 `dragOffsetX/Y`，避免一开始拖拽就跳回按下时的位置。

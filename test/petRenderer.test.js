@@ -1622,6 +1622,51 @@ test('stationary click does not enter drag mode or interrupt meditating state', 
   }
 });
 
+test('a tap whose pointer leaves the pet during the press restores passthrough after release', () => {
+  const harness = createDragHarness({ hovered: true, startDrag: false });
+  try {
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    // The pet walks out from under the held pointer before the 4px threshold is reached.
+    harness.state.hovered = false;
+    harness.el.listeners.mouseleave();
+    assert.deepEqual(harness.mouseEvents, [], 'a pending press keeps the window interactive so a drag can still start');
+
+    harness.docListeners.mouseup({});
+    harness.runTimer(100);
+    assert.deepEqual(harness.mouseEvents, [[true, { forward: true }]], 'the full-desktop window must stop catching clicks');
+    assert.equal(harness.pet.isDragging, false);
+  } finally {
+    harness.restore();
+  }
+});
+
+test('a tap released over the pet keeps the window interactive until mouseleave', () => {
+  const harness = createDragHarness({ hovered: true, startDrag: false });
+  try {
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    harness.docListeners.mouseup({});
+    harness.runTimer(100);
+    assert.deepEqual(harness.mouseEvents, [[false, undefined]]);
+  } finally {
+    harness.restore();
+  }
+});
+
+test('a drag that starts after the pet walked during the press does not jump back', () => {
+  const harness = createDragHarness({ hovered: true, startDrag: false });
+  try {
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    harness.pet.x = 80; // MovementSystem keeps running until the drag actually starts
+    harness.docListeners.mousemove({ clientX: 65, clientY: 60 });
+
+    assert.equal(harness.pet.isDragging, true);
+    assert.equal(harness.pet.x, 85, 'the pet follows the pointer from where it is now');
+    assert.equal(harness.pet.y, 50);
+  } finally {
+    harness.restore();
+  }
+});
+
 test('moving at least 4px after mousedown activates drag, resets stateTimer, and moves pet', () => {
   const harness = createDragHarness({
     hovered: true,

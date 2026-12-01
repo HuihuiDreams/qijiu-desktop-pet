@@ -254,6 +254,9 @@ class PetRenderer {
     const activateDrag = () => {
       if (pet.isDragging) return;
       pendingDrag = false;
+      // 按下到越过阈值之间宠物可能还在行走；按当前位置重算偏移，避免一开始拖拽就跳回按下时的位置。
+      dragOffsetX = dragStartX - pet.x;
+      dragOffsetY = dragStartY - pet.y;
       pet.isDragging = true;
       pet.stateTimer = 0;
       setWeatherInteractionMuted(true);
@@ -271,8 +274,6 @@ class PetRenderer {
       pendingDrag = true;
       dragStartX = e.clientX;
       dragStartY = e.clientY;
-      dragOffsetX = e.clientX - pet.x;
-      dragOffsetY = e.clientY - pet.y;
     });
 
     document.addEventListener('mousemove', (e) => {
