@@ -20,8 +20,14 @@ test('debug tools expose weather effect console helpers', () => {
   assert.match(debugSource, /window\.testWeatherThunderstorm = function \(intensity = 'heavy'\)/);
   assert.match(debugSource, /window\.testWeatherRainWind = function/);
   assert.match(debugSource, /window\.clearWeatherEffect = function/);
+  assert.match(debugSource, /window\.debugTriggerWeather = function/);
   assert.match(debugSource, /__DEBUG_WEATHER\.set/);
   assert.match(debugSource, /__DEBUG_WEATHER\.force/);
+});
+
+test('app.js delegates debugTriggerWeather to debug.js and does not expose ungated console helpers', () => {
+  const appSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.equal(appSource.includes('window.debugTriggerWeather'), false);
 });
 
 test('debug console helpers are gated by the main-process debug flag, not by the file path', () => {

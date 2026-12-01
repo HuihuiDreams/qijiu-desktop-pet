@@ -8,7 +8,7 @@ This security review audited the runtime application code of **DeskPet (`qijiu-d
 
 The codebase demonstrates a strong security posture and defense-in-depth across its primary trust boundaries:
 
-- **Process Sandboxing & Isolation**: All 6 `BrowserWindow` instances (`src/main/windows/PetWindow.js:230-232`, `src/main/windows/PomodoroWindow.js:126-128`, `src/main/windows/SettingsWindow.js:119-121`, `src/main/windows/SkinSelectorWindow.js:97-99`, `src/main/windows/StatusWindow.js:105-107`, `src/main/windows/UpdateProgressWindow.js:41-43`) enforce `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`. The unified settings window (`SettingsWindow.js`, [ADR-050](decisions/ADR-050-unified-settings-window.md)) replaces the former city-setting and pet-scale windows, which no longer exist.
+- **Process Sandboxing & Isolation**: All 6 `BrowserWindow` instances (`src/main/windows/PetWindow.js:264-266`, `src/main/windows/PomodoroWindow.js:118-120`, `src/main/windows/SettingsWindow.js:115-117`, `src/main/windows/SkinSelectorWindow.js:75-77`, `src/main/windows/StatusWindow.js:116-118`, `src/main/windows/UpdateProgressWindow.js:45-47`) enforce `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`. The unified settings window (`SettingsWindow.js`, [ADR-050](decisions/ADR-050-unified-settings-window.md)) replaces the former city-setting and pet-scale windows, which no longer exist.
 - **Navigation & Window Creation Lockdown**: Every window blocks popup creation via `setWindowOpenHandler(() => ({ action: 'deny' }))` and blocks navigation via `will-navigate` `event.preventDefault()`. The default session denies all permission requests (`src/main/AppLifecycle.js:79-81`).
 - **DOM XSS & Code Execution Sinks**: Renderer scripts (`src/**/*.js`) exclusively construct DOM nodes using `document.createElement`, `textContent`, and `replaceChildren`. Zero occurrences of `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, or `new Function` exist in runtime code.
 - **IPC Authorization & Input Normalization**: Main-process IPC handlers validate sender identity via `src/main/services/IpcSenderAuthorization.js` (`isSenderWindow`, `isSenderMainWindow`, `isSenderAnyWindow`) and normalize untrusted arguments through `ipcContracts.js`.
@@ -19,10 +19,10 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 | ID | Severity | Rule / Category | Location | Summary |
 | :--- | :--- | :--- | :--- | :--- |
 | **SBP-001** | **Medium (Resolved)** | Electron Process Isolation | `src/main/AppLifecycle.js:49-52` | `disable-site-isolation-trials` command-line switch removed to restore Chromium Site Isolation |
-| **SBP-002** | **Low** | IPC Boundary / Input Validation (`TH-05`) | `src/main/services/StorageIpc.js:20-48`, `src/main/windows/StatusWindow.js:14-27` | `save-data` and status window IPC channels lack value schema/size validation and write rate limiting |
+| **SBP-002** | **Low** | IPC Boundary / Input Validation (`TH-05`) | `src/main/services/StorageIpc.js:23-51`, `src/main/windows/StatusWindow.js:14-27` | `save-data` writes narrowed to `petState` (`ALLOWED_SAVE_STORE_KEYS`), while `petState` nested schema/byte ceiling and status window payload normalization remain partial |
 | **SBP-003** | **Low** | Content Security Policy & Trusted Types (`JS-CSP-001`, `JS-TT-001`) | `src/index.html:9` (and 5 sub-window HTML files) | `style-src 'unsafe-inline'` in `src/index.html` and absence of `require-trusted-types-for 'script'` across HTML entrypoints |
-| **SBP-004** | **Low (Resolved)** | Network Response Resource Bounds | `weatherSyncService.js:73-138`, `weatherSyncService.js:140-176` | Unbounded response body accumulation in `requestJsonWithElectronNet` and `requestJsonWithHttps` |
-| **SBP-005** | **Informational** | OS Subprocess Binary Path Consistency (`TH-03`) | `activeWindowProvider.js:573-577` | `pmset` invoked by bare binary name rather than resolved system path `/usr/bin/pmset` |
+| **SBP-004** | **Low (Resolved)** | Network Response Resource Bounds | `weatherSyncService.js:75-140`, `weatherSyncService.js:142-178` | Unbounded response body accumulation in `requestJsonWithElectronNet` and `requestJsonWithHttps` |
+| **SBP-005** | **Informational** | OS Subprocess Binary Path Consistency (`TH-03`) | `activeWindowProvider.js:574-578` | `pmset` invoked by bare binary name rather than resolved system path `/usr/bin/pmset` |
 | **SBP-006** | **Informational** | Documented Project Overrides / Design Trade-offs | `protectedAssetLoader.js:6-8`, `main.js:5-12` | Embedded asset obfuscation key (`deskpet-protected-skin-assets-v1`) and QA `DESKTOP_PET_USER_DATA_DIR` override |
 
 ---
@@ -67,16 +67,16 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 - **Rule ID**: Electron IPC Trust Boundary / `archive/qijiu-desktop-pet-threat-model.md` (`TH-05`)
 - **Severity**: Low (Defense-in-Depth)
 - **Location**:
-  - `src/main/services/StorageIpc.js:20-48` (`init` -> `ipcMain.handle('save-data', ...)`)
+  - `src/main/services/StorageIpc.js:23-51` (`init` -> `ipcMain.handle('save-data', ...)`)
   - `src/main/windows/StatusWindow.js:14-27` (`show-status-window`, `update-status-window`)
   - `src/statusWindow.js:41-52` (`renderPetStats`, `pet.image` branch)
 - **Evidence**:
 
   ```javascript
-  // src/main/services/StorageIpc.js:20-48
+  // src/main/services/StorageIpc.js:23-51
   ipcMain.handle('save-data', async (event, key, value) => {
     if (!isSenderMainWindow(event, windowManager.mainWindow)) return false;
-    if (!ALLOWED_STORE_KEYS.includes(key)) {
+    if (!ALLOWED_SAVE_STORE_KEYS.includes(key)) {
       console.warn(`[Security] 拦截到非法的数据保存请求: ${key}`);
       return false;
     }
@@ -113,10 +113,10 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
   });
   ```
 
-- **Impact**: Although `StorageIpc.js` verifies `isSenderMainWindow`, enforces `ALLOWED_STORE_KEYS` (`['autoLaunch', 'petState', 'locale', 'breakReminderSettings', 'lastPomodoroMinutes']`), rejects `petState` values that are not non-array objects, and overrides `petState.skinId` with the main-process `confirmedSkinId`, it does not validate the nested fields or byte size of `value` before writing to `electron-store`. A compromised or malfunctioning main renderer could persist arbitrarily large objects or malformed state types to `config.json`, causing startup deserialization failures or disk amplification. Similarly, `StatusWindow.js` relays `data` from `mainWindow` to `statusWindow` without normalizing fields such as `pet.image` (consumed by `icon.src = pet.image` in `src/statusWindow.js:51`, mitigated by `src/status.html:7` CSP `img-src 'self' data: pet-asset:`).
-- **Fix**: Add lightweight per-key validators in `ipcContracts.js` (e.g., boolean check for `autoLaunch`, supported locale check for `locale`, finite integer check for `lastPomodoroMinutes`, and a serialized JSON byte ceiling such as 64 KB for `petState` and `breakReminderSettings`) before calling `store.set(key, value)`. Normalize `status-window-data` payloads in `ipcContracts.js` before forwarding to `statusWindow`.
-- **False-Positive / Override Notes**: Exploiting this requires prior code execution inside `mainWindow` (`isSenderMainWindow`), and `petState.skinId` privilege escalation is already blocked at `src/main/services/StorageIpc.js:30-41`.
-- **Status / Resolution**: Partially mitigated. Since commit `8c9c837`, `save-data` rejects `petState` values that are not non-array objects (`src/main/services/StorageIpc.js:31`). Nested field validation, a byte size ceiling, and normalization of status window payloads remain open.
+- **Impact**: Although `StorageIpc.js` verifies `isSenderMainWindow`, restricts `save-data` writes exclusively to `ALLOWED_SAVE_STORE_KEYS` (`['petState']`, while preserving `ALLOWED_STORE_KEYS` for read-only `load-data`), rejects `petState` values that are not non-array objects, and overrides `petState.skinId` with the main-process `confirmedSkinId`, it does not validate the nested fields or byte size of `petState` before writing to `electron-store`. A compromised or malfunctioning main renderer could persist arbitrarily large objects or malformed state types to `config.json`, causing startup deserialization failures or disk amplification. Similarly, `StatusWindow.js` relays `data` from `mainWindow` to `statusWindow` without normalizing fields such as `pet.image` (consumed by `icon.src = pet.image` in `src/statusWindow.js:51`, mitigated by `src/status.html:7` CSP `img-src 'self' data: pet-asset:`).
+- **Fix**: Add lightweight nested field validators and a serialized JSON byte ceiling (such as 64 KB) for `petState` in `ipcContracts.js` before calling `store.set(key, value)`. Normalize `status-window-data` payloads in `ipcContracts.js` before forwarding to `statusWindow`.
+- **False-Positive / Override Notes**: Exploiting this requires prior code execution inside `mainWindow` (`isSenderMainWindow`), and `petState.skinId` privilege escalation is already blocked at `src/main/services/StorageIpc.js:33-44`.
+- **Status / Resolution**: Partially mitigated. `save-data` now restricts writable keys exclusively to `ALLOWED_SAVE_STORE_KEYS` (`['petState']`, protecting `autoLaunch`, `locale`, `breakReminderSettings`, and `lastPomodoroMinutes` from renderer overwrite) and rejects `petState` values that are not non-array objects (`src/main/services/StorageIpc.js:23-35`). Nested field validation for `petState`, a byte size ceiling, and normalization of status window payloads remain open.
 
 ---
 
@@ -159,7 +159,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 
 - **Rule ID**: Network Resource Bounds / Main Process Memory Protection (`TH-02`)
 - **Severity**: Low
-- **Location**: `weatherSyncService.js:73-138` (`requestJsonWithElectronNet`), `weatherSyncService.js:140-176` (`requestJsonWithHttps`)
+- **Location**: `weatherSyncService.js:75-140` (`requestJsonWithElectronNet`), `weatherSyncService.js:142-178` (`requestJsonWithHttps`)
 - **Evidence**:
 
   ```javascript
@@ -221,11 +221,11 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 
 - **Rule ID**: OS Subprocess Execution Hardening (`archive/qijiu-desktop-pet-threat-model.md` `TH-03`)
 - **Severity**: Informational
-- **Location**: `activeWindowProvider.js:573-577` (`createMacActiveWindowProvider`)
+- **Location**: `activeWindowProvider.js:574-578` (`createMacActiveWindowProvider`)
 - **Evidence**:
 
   ```javascript
-  // activeWindowProvider.js:573-577
+  // activeWindowProvider.js:574-578
   execFileImpl(
     'pmset',
     ['-g', 'assertions'],

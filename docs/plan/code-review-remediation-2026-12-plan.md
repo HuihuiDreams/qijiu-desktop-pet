@@ -1,6 +1,6 @@
 # 2026-12 全库审核复核分阶段修复计划
 
-> **状态**：In Progress（执行中）  
+> **状态**：Completed（macOS 已闭环，待 Windows 实机与 CI 验证 W1–W9）  
 > **基线**：`main@7a23961`（v0.12.0，Electron `^45.4.1`）  
 > **范围**：仅包含经对抗式复核后确认成立的 P1 / P2 / P3 事项；已驳回或需实测前置确认的事项列于文末，执行期间严禁触碰已驳回项。
 
@@ -200,11 +200,11 @@
   - **验证命令**：`npm test`
   - [ ] **【Windows 实机待验证 — W9】**：见文末验证清单 W9。
 
-- [ ] **Task 5.3b：P3 死代码清理与文档同步**
+- [x] **Task 5.3b：P3 死代码清理与文档同步**
   - **涉及文件**：[src/main/services/ScreensaverController.js](../../src/main/services/ScreensaverController.js)、[src/main/services/SkinService.js](../../src/main/services/SkinService.js)、[src/main/windows/SkinSelectorWindow.js](../../src/main/windows/SkinSelectorWindow.js)、[src/app.js](../../src/app.js)、[src/index.html](../../src/index.html)、[src/data/dialogues.js](../../src/data/dialogues.js)、[docs/structure.md](../structure.md)、[docs/security_best_practices_report.md](../security_best_practices_report.md)
   - **实现要点**：
-    - [ ] 清理 `ScreensaverController` 不可达的 `exiting` 分支、`SkinService` + `SkinSelectorWindow` 未使用的 `skinSelectorSelectionInProgress`、`src/app.js` 未门控的 `window.debugTriggerWeather` 与未使用的 `getWalkAreaForPoint`、`src/index.html` 多余加载的 `stat-bar.css`；同步 `src/data/dialogues.js` 中文兜底词条。
-    - [ ] 更正 [docs/structure.md](../structure.md) 第 677 行新增皮肤登记说明（指向 `SkinService.js` + `src/data/i18n.js` + `npm run protect:assets`）及 [docs/security_best_practices_report.md](../security_best_practices_report.md) 偏移行号与 SBP-002 状态。
+    - [x] 清理 `ScreensaverController` 不可达的 `exiting` 分支、`SkinService` + `SkinSelectorWindow` 未使用的 `skinSelectorSelectionInProgress`、`src/app.js` 未门控的 `window.debugTriggerWeather` 与未使用的 `getWalkAreaForPoint`、`src/index.html` 多余加载的 `stat-bar.css`；同步 `src/data/dialogues.js` 中文兜底词条。
+    - [x] 更正 [docs/structure.md](../structure.md) 第 677 行新增皮肤登记说明（指向 `SkinService.js` + `src/data/i18n.js` + `npm run protect:assets`）及 [docs/security_best_practices_report.md](../security_best_practices_report.md) 偏移行号与 SBP-002 状态。
   - **验证命令**：`npm test && npm run check:adrs && node --test test/docLinks.test.js`
 
 ---

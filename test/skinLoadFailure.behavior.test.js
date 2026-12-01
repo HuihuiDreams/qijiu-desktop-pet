@@ -83,7 +83,6 @@ function createSkinLoadHarness(t, shouldFail) {
   SkinService.init({
     windowManager: { mainWindow, skinSelectorWindow: selectorWindow },
     skinSelectorWindowModule: {
-      setSkinSelectorSelectionInProgress: () => {},
       setSkinSelectorOriginalSkinId: () => {},
       closeSkinSelectorWindow: () => {},
     },

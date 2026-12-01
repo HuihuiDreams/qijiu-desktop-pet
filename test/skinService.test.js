@@ -37,7 +37,6 @@ const mockSkinSelectorWindow = {
   originalSkinId: null,
   getSkinSelectorOriginalSkinId: () => mockSkinSelectorWindow.originalSkinId,
   setSkinSelectorOriginalSkinId: (val) => { mockSkinSelectorWindow.originalSkinId = val; },
-  setSkinSelectorSelectionInProgress: () => {},
   closeSkinSelectorWindow: () => {}
 };
 
