@@ -437,9 +437,12 @@
 
 
   // === 离线回归结算 / 系统睡眠唤醒 / 存档持久化 ===
-  // 实际逻辑已下沉到 OfflineReturnSystem（见上方实例化），此处只保留一行 IPC 订阅委托。
+  // 实际逻辑已下沉到 OfflineReturnSystem（见上方实例化），此处保留 IPC 订阅委托。
   window.electronAPI.onSystemSuspend?.(() => offlineReturnSystem.handleSystemSuspend());
-  window.electronAPI.onSystemResume?.((data) => offlineReturnSystem.handleSystemResume(data));
+  window.electronAPI.onSystemResume?.((data) => {
+    lastTime = performance.now();
+    offlineReturnSystem.handleSystemResume(data);
+  });
 
   // === 加载保存的状态 ===
   if (typeof window.electronAPI?.getPetScale === 'function') {

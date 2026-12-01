@@ -45,6 +45,7 @@ class OfflineReturnSystem {
       : () => false;
     this.pendingReturnBubble = null;
     this.returnBubbleSequenceId = 0;
+    this.lastOfflineSettledAt = null;
   }
 
   /**
@@ -66,52 +67,85 @@ class OfflineReturnSystem {
       });
   }
 
-  /**
-   * 离线回归结算（统一入口）。
-   * 系统唤醒、保存恢复、游戏循环时间跳跃均复用此函数。
-   * 负责：属性衰减 → 时辰计算 → 回归气泡 → 即时存档。
-   */
-  handleOfflineReturn(offlineMs) {
-    const [yueqi, shenjiu] = this.getPets();
-    // 唤醒的墙钟差值与游戏循环的帧间隔都没经过存档加载路径的 7 天封顶，这里统一夹紧，
-    // 防止系统时钟大幅前跳时衰减循环空转。
-    const maxOfflineMs = this.CONFIG.MAX_OFFLINE_MS;
-    const decayMs = Number.isFinite(maxOfflineMs) ? Math.min(offlineMs, maxOfflineMs) : offlineMs;
-    this.nurtureSystemA.applyOfflineDecay(yueqi, decayMs);
-    this.nurtureSystemB.applyOfflineDecay(shenjiu, decayMs);
-
-    // 用“距离用户上次可见”的真实时长计算小时，而不是本次碎片化的 offlineMs。
-    // 这避免了 macOS Dark Wake 将完整睡眠切割成碎片导致对白少报。
-    const realAwayMs = this.now() - this.lastVisibleTime;
-    const shichensAway = Math.floor(realAwayMs / 7200000); // 7200000ms = 2小时 = 1时辰
-    const hoursAway = Math.floor(realAwayMs / 3600000);
-    const isUserPresent = this.isDocumentVisible();
-
-    if (shichensAway >= 1 && isUserPresent) {
-      const i18nUi = this.getI18nUi();
-      const returnMsgYueqi = i18nUi?.returnYueqi
-        ? (typeof i18nUi.returnYueqi === 'function'
-          ? i18nUi.returnYueqi(hoursAway)
-          : i18nUi.returnYueqi)
-        : `你走了${hoursAway}个小时…`;
-      const returnMsgShenjiu = i18nUi?.returnShenjiu ?? '…哼，终于回来了。';
-
-      const pending = {
-        yueqi,
-        shenjiu,
-        returnMsgYueqi,
-        returnMsgShenjiu,
-      };
-      this.pendingReturnBubble = pending;
-      if (!this.isScreensaverActive()) {
-        this.scheduleReturnBubbles(pending);
-      }
-    }
-
+  _saveOfflineReturnState() {
     // saveCurrentState 内部刷新 lastVisibleTime（用户在场时）；这里不等待结果，需自行兜住 rejection。
     this.saveCurrentState().catch((error) => {
       console.error('Offline return save failed:', error);
     });
+  }
+
+  /**
+   * 距离用户上次可见至少 2 小时且文档当前可见时，生成并调度回归问候气泡。
+   * 返回 true 表示触发了问候（含屏保暂存），调用方需同步存档刷新 lastVisibleTime。
+   */
+  _presentReturnGreetingIfDue(currentNow = this.now()) {
+    // 用“距离用户上次可见”的真实时长计算小时，而不是本次碎片化的 offlineMs。
+    // 这避免了 macOS Dark Wake 将完整睡眠切割成碎片导致对白少报。
+    const realAwayMs = currentNow - this.lastVisibleTime;
+    const shichensAway = Math.floor(realAwayMs / 7200000); // 7200000ms = 2小时 = 1时辰
+    const hoursAway = Math.floor(realAwayMs / 3600000);
+    if (shichensAway < 1 || !this.isDocumentVisible()) {
+      return false;
+    }
+
+    const [yueqi, shenjiu] = this.getPets();
+    const i18nUi = this.getI18nUi();
+    const returnMsgYueqi = i18nUi?.returnYueqi
+      ? (typeof i18nUi.returnYueqi === 'function'
+        ? i18nUi.returnYueqi(hoursAway)
+        : i18nUi.returnYueqi)
+      : `你走了${hoursAway}个小时…`;
+    const returnMsgShenjiu = i18nUi?.returnShenjiu ?? '…哼，终于回来了。';
+
+    const pending = {
+      yueqi,
+      shenjiu,
+      returnMsgYueqi,
+      returnMsgShenjiu,
+    };
+    this.pendingReturnBubble = pending;
+    if (!this.isScreensaverActive()) {
+      this.scheduleReturnBubbles(pending);
+    }
+    return true;
+  }
+
+  /**
+   * 离线回归结算（统一入口）。
+   * 系统唤醒、保存恢复、游戏循环时间跳跃均复用此函数。
+   * 负责：去重/夹紧 → 属性衰减 → 时辰计算 → 回归气泡 → 即时存档。
+   */
+  handleOfflineReturn(offlineMs) {
+    const currentNow = this.now();
+    let effectiveOfflineMs = offlineMs;
+
+    if (this.lastOfflineSettledAt !== null) {
+      const elapsedSinceLast = currentNow - this.lastOfflineSettledAt;
+      if (elapsedSinceLast >= 0) {
+        effectiveOfflineMs = Math.min(offlineMs, elapsedSinceLast);
+        if (effectiveOfflineMs <= (this.CONFIG?.DECAY_INTERVAL ?? 0)) {
+          // 同一次睡眠周期的重叠触发：跳过重复衰减，仅在 Dark Wake 后刚恢复可见时补发问候并存档。
+          if (this._presentReturnGreetingIfDue(currentNow)) {
+            this._saveOfflineReturnState();
+          }
+          return;
+        }
+      }
+    }
+
+    const [yueqi, shenjiu] = this.getPets();
+    // 唤醒的墙钟差值与游戏循环的帧间隔都没经过存档加载路径的 7 天封顶，这里统一夹紧，
+    // 防止系统时钟大幅前跳时衰减循环空转。
+    const maxOfflineMs = this.CONFIG?.MAX_OFFLINE_MS;
+    const decayMs = Number.isFinite(maxOfflineMs)
+      ? Math.min(effectiveOfflineMs, maxOfflineMs)
+      : effectiveOfflineMs;
+    this.nurtureSystemA.applyOfflineDecay(yueqi, decayMs);
+    this.nurtureSystemB.applyOfflineDecay(shenjiu, decayMs);
+
+    this.lastOfflineSettledAt = currentNow;
+    this._presentReturnGreetingIfDue(currentNow);
+    this._saveOfflineReturnState();
   }
 
   /**
@@ -179,6 +213,10 @@ class OfflineReturnSystem {
     const offlineMs = data?.offlineMs ?? 0;
     if (offlineMs > this.CONFIG.DECAY_INTERVAL) {
       this.handleOfflineReturn(offlineMs);
+      return;
+    }
+    if (this._presentReturnGreetingIfDue(this.now())) {
+      this._saveOfflineReturnState();
     }
   }
 
