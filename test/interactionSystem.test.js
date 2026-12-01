@@ -277,3 +277,18 @@ test('InteractionSystem - visualScale scales getDistance, trigger threshold, and
     96 * 1.5,
   );
 });
+
+test('InteractionSystem.interrupt() keeps a cooldown instead of clearing it', () => {
+  const system = new InteractionSystem();
+  system.isInteracting = true;
+  system.interactionTimer = 1500;
+  system.currentInteraction = { key: 'greet' };
+  system.interrupt();
+  assert.strictEqual(system.isInteracting, false);
+  assert.strictEqual(system.currentInteraction, null);
+  assert.strictEqual(system.cooldownTimer, CONFIG.INTERACTION_COOLDOWN, 'an interrupted interaction starts a full cooldown');
+
+  system.cooldownTimer = 1234;
+  system.interrupt();
+  assert.strictEqual(system.cooldownTimer, 1234, 'an idle system keeps its remaining cooldown');
+});

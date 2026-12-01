@@ -37,6 +37,18 @@ class InteractionSystem {
     this.currentInteraction = null;
     this.cooldownTimer = 0;
   }
+  /**
+   * 外部事件（跨屏迁移、重置位置）打断互动时调用。与 cancel() 不同，这里保留冷却：
+   * 正在互动时补满一个完整冷却，否则保留剩余冷却，避免两只宠物仍然靠近时
+   * 下一帧立刻重新触发互动并再次结算属性。
+   */
+  interrupt() {
+    const cooldown = this.isInteracting ? Number(CONFIG.INTERACTION_COOLDOWN) : this.cooldownTimer;
+    this.cancel();
+    if (Number.isFinite(cooldown) && cooldown > 0) {
+      this.cooldownTimer = cooldown;
+    }
+  }
 
   /**
    * 计算两只宠物之间的距离 (中心点到中心点)。
