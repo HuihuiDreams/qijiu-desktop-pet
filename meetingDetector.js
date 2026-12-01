@@ -22,7 +22,7 @@ const MEETING_APPS = [
   {
     name: 'Webex',
     win32: ['CiscoCollabHost.exe'],
-    darwin: ['Cisco Webex Meetings'],
+    darwin: ['Webex', 'Cisco Webex Meetings'],
   },
   {
     name: 'Slack',
@@ -102,7 +102,7 @@ function getSafeChildProcessEnv() {
 function runExecFile(execFileImpl, command, args, timeoutMs) {
   const actualCommand = resolveSystemCommand(command, execFileImpl);
   return new Promise((resolve, reject) => {
-    execFileImpl(actualCommand, args, { timeout: timeoutMs, env: getSafeChildProcessEnv() }, (error, stdout, stderr) => {
+    execFileImpl(actualCommand, args, { timeout: timeoutMs, windowsHide: true, env: getSafeChildProcessEnv() }, (error, stdout, stderr) => {
       if (error) {
         reject(error);
         return;
@@ -319,9 +319,25 @@ async function collectWindowsSnapshot(options) {
   };
 }
 
-async function collectMacProcessInfo(execFileImpl, processName, commandTimeoutMs) {
-  const { stdout } = await runExecFile(execFileImpl, 'pgrep', ['-x', processName], commandTimeoutMs);
-  const pids = stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^\d+$/.test(line));
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function collectMacProcessInfo(execFileImpl, processName, commandTimeoutMs, seenPids = null) {
+  const pgrepArgs = Buffer.byteLength(processName, 'utf8') > 19
+    ? ['-f', `/(?:MacOS/)?${escapeRegExp(processName)}(?:$|\\s)`]
+    : ['-x', processName];
+  const { stdout } = await runExecFile(execFileImpl, 'pgrep', pgrepArgs, commandTimeoutMs);
+  const pids = stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^\d+$/.test(line))
+    .filter((pid) => {
+      if (!seenPids) return true;
+      if (seenPids.has(pid)) return false;
+      seenPids.add(pid);
+      return true;
+    });
 
   return Promise.all(pids.map(async (pid) => {
     try {
@@ -341,12 +357,14 @@ async function collectMacProcessInfo(execFileImpl, processName, commandTimeoutMs
         udpCount: udpEndpoints.length,
         udpEndpoints,
       };
-    } catch {
+    } catch (error) {
+      const timedOut = Boolean(error?.killed || error?.signal);
       return {
         processName,
         pid,
         udpCount: 0,
         udpEndpoints: [],
+        ...(timedOut ? { timedOut: true } : {}),
       };
     }
   }));
@@ -360,32 +378,42 @@ async function collectMacSnapshot(options) {
     udpThreshold = DEFAULT_UDP_THRESHOLD,
   } = options;
 
-  const appResults = await Promise.all(meetingApps.map(async (appInfo) => {
+  const appEntries = await Promise.all(meetingApps.map(async (appInfo) => {
     const processNames = getProcessNamesForPlatform(appInfo, 'darwin');
+    const seenPids = new Set();
     const processes = [];
     for (const processName of processNames) {
       try {
-        processes.push(...await collectMacProcessInfo(execFileImpl, processName, commandTimeoutMs));
+        processes.push(...await collectMacProcessInfo(execFileImpl, processName, commandTimeoutMs, seenPids));
       } catch {
         // pgrep returns a non-zero exit code when the process is absent.
       }
     }
     if (processes.length > 0) {
+      const timedOut = processes.some((processInfo) => processInfo.timedOut);
+      const publicProcesses = processes.map(({ timedOut: _timedOut, ...processInfo }) => processInfo);
       return {
-        name: appInfo.name,
-        processNames,
-        active: processes.some((processInfo) => processInfo.udpCount >= udpThreshold),
-        processes,
+        app: {
+          name: appInfo.name,
+          processNames,
+          active: publicProcesses.some((processInfo) => processInfo.udpCount >= udpThreshold),
+          processes: publicProcesses,
+        },
+        timedOut,
       };
     }
     return null;
   }));
 
-  const apps = appResults.filter(Boolean);
+  const validEntries = appEntries.filter(Boolean);
+  const apps = validEntries.map((entry) => entry.app);
+  const isActive = apps.some((appInfo) => appInfo.active);
+  const hasTimedOutProbe = validEntries.some((entry) => entry.timedOut);
 
   return {
     platform: 'darwin',
-    isActive: apps.some((appInfo) => appInfo.active),
+    isActive,
+    ...(!isActive && hasTimedOutProbe ? { isUnknown: true } : {}),
     detectedApps: apps.filter((appInfo) => appInfo.active).map((appInfo) => appInfo.name),
     apps,
   };
@@ -413,6 +441,7 @@ function createMeetingDetector(options = {}) {
   const getSnapshot = options.getSnapshot || (() => collectMeetingUdpSnapshot(options));
   let timer = null;
   let sampling = false;
+  let generation = 0;
   let consecutiveActiveSamples = 0;
   let lastMeetingDetectedAt = 0;
   let state = {
@@ -428,8 +457,12 @@ function createMeetingDetector(options = {}) {
   async function sampleOnce() {
     if (sampling) return getState();
     sampling = true;
+    const sampleGeneration = generation;
     try {
       const snapshot = await getSnapshot();
+      if (sampleGeneration !== generation) {
+        return getState();
+      }
       const currentTime = now();
       if (snapshot?.isUnknown) {
         return getState();
@@ -448,6 +481,13 @@ function createMeetingDetector(options = {}) {
         }
       } else {
         consecutiveActiveSamples = 0;
+        if (state.isInMeeting && currentTime < lastMeetingDetectedAt) {
+          lastMeetingDetectedAt = currentTime;
+          state = {
+            ...state,
+            lastMeetingDetectedAt,
+          };
+        }
         if (state.isInMeeting && currentTime - lastMeetingDetectedAt >= endGraceMs) {
           state = {
             isInMeeting: false,
@@ -465,6 +505,9 @@ function createMeetingDetector(options = {}) {
       }
       return getState();
     } catch (error) {
+      if (sampleGeneration !== generation) {
+        return getState();
+      }
       options.onError?.(error);
       return getState();
     } finally {
@@ -481,6 +524,7 @@ function createMeetingDetector(options = {}) {
   }
 
   function stop() {
+    generation += 1;
     if (!timer) return;
     clearIntervalImpl(timer);
     timer = null;

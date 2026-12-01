@@ -742,3 +742,205 @@ test('macOS snapshot probes multiple PIDs of the same app in parallel via lsof',
   );
 });
 
+test('runExecFile passes windowsHide: true for Windows commands including PowerShell fallback', async () => {
+  const seenOptions = [];
+  const execFile = (command, args, options, callback) => {
+    seenOptions.push({ command, args, options });
+    if (command === 'tasklist') {
+      callback(new Error('tasklist denied'));
+      return;
+    }
+    if (command === 'powershell.exe') {
+      callback(null, '"ImageName","PID"\r\n"ms-teams.exe","4100"', '');
+      return;
+    }
+    if (command === 'netstat') {
+      callback(null, '', '');
+      return;
+    }
+    callback(new Error(`unexpected command: ${command}`));
+  };
+
+  await collectMeetingUdpSnapshot({
+    platform: 'win32',
+    execFile,
+  });
+
+  assert.equal(seenOptions.length, 3);
+  for (const call of seenOptions) {
+    assert.equal(call.options.windowsHide, true, `${call.command} should receive windowsHide: true`);
+  }
+});
+
+test('macOS Webex detection matches both Webex and long Cisco Webex Meetings and deduplicates PIDs', async () => {
+  const pgrepCalls = [];
+  const lsofCalls = [];
+  const execFile = (command, args, _options, callback) => {
+    if (command === 'pgrep') {
+      pgrepCalls.push(args);
+      if (args[0] === '-x' && args[1] === 'Webex') {
+        callback(null, '3001\n', '');
+        return;
+      }
+      if (args[0] === '-f' && args[1] === '/(?:MacOS/)?Cisco Webex Meetings(?:$|\\s)') {
+        callback(null, '3001\n3002\n', '');
+        return;
+      }
+      callback(new Error('not running'));
+      return;
+    }
+    if (command === 'lsof') {
+      const pid = args[args.indexOf('-p') + 1];
+      lsofCalls.push(pid);
+      if (pid === '3002') {
+        callback(null, 'n*:50000\nn*:50001\nn*:50002\nn*:50003\nn*:50004\n', '');
+      } else {
+        callback(null, '', '');
+      }
+      return;
+    }
+    callback(new Error(`unexpected command: ${command}`));
+  };
+
+  const snapshot = await collectMeetingUdpSnapshot({
+    platform: 'darwin',
+    execFile,
+    udpThreshold: 5,
+  });
+
+  assert.equal(
+    pgrepCalls.some((args) => args[0] === '-x' && args[1] === 'Webex'),
+    true,
+  );
+  assert.equal(
+    pgrepCalls.some((args) => args[0] === '-f' && args[1] === '/(?:MacOS/)?Cisco Webex Meetings(?:$|\\s)'),
+    true,
+  );
+  assert.deepEqual(lsofCalls, ['3001', '3002'], 'duplicate PID across processNames should only be queried once');
+  assert.equal(snapshot.isActive, true);
+  assert.deepEqual(snapshot.detectedApps, ['Webex']);
+  const webexApp = snapshot.apps.find((app) => app.name === 'Webex');
+  assert.deepEqual(webexApp.processes.map((p) => p.pid), ['3001', '3002']);
+});
+
+test('macOS lsof timeout marks snapshot isUnknown and preserves an active meeting', async () => {
+  let lsofTimedOut = false;
+  const execFile = (command, args, _options, callback) => {
+    if (command === 'pgrep' && args[0] === '-x' && args[1] === 'zoom.us') {
+      callback(null, '4242\n', '');
+      return;
+    }
+    if (command === 'lsof') {
+      if (lsofTimedOut) {
+        const timeoutErr = new Error('lsof timed out');
+        timeoutErr.killed = true;
+        callback(timeoutErr);
+      } else {
+        callback(null, 'n*:50000\nn*:50001\nn*:50002\nn*:50003\nn*:50004\n', '');
+      }
+      return;
+    }
+    callback(new Error('not running'));
+  };
+
+  let now = 0;
+  const ends = [];
+  const detector = createMeetingDetector({
+    platform: 'darwin',
+    execFile,
+    now: () => now,
+    startConfirmations: 1,
+    endGraceMs: 15000,
+    onMeetingEnd: (payload) => ends.push(payload),
+  });
+
+  await detector.sampleOnce();
+  assert.equal(detector.getState().isInMeeting, true);
+
+  lsofTimedOut = true;
+  now = 20000;
+  const timedOutSnapshot = await collectMeetingUdpSnapshot({
+    platform: 'darwin',
+    execFile,
+    udpThreshold: 5,
+  });
+  assert.equal(timedOutSnapshot.isActive, false);
+  assert.equal(timedOutSnapshot.isUnknown, true);
+  assert.equal('timedOut' in timedOutSnapshot.apps[0].processes[0], false);
+
+  await detector.sampleOnce();
+  assert.equal(detector.getState().isInMeeting, true);
+  assert.equal(ends.length, 0);
+});
+
+test('meeting detector stop() cancels in-flight sampleOnce() resolution and rejection', async () => {
+  let resolvePendingSnapshot;
+  let rejectPendingSnapshot;
+  let callIndex = 0;
+  const starts = [];
+  const errors = [];
+
+  const detector = createMeetingDetector({
+    startConfirmations: 1,
+    onMeetingStart: (payload) => starts.push(payload),
+    onError: (err) => errors.push(err),
+    getSnapshot: () => new Promise((resolve, reject) => {
+      callIndex += 1;
+      if (callIndex === 1) {
+        resolvePendingSnapshot = resolve;
+      } else {
+        rejectPendingSnapshot = reject;
+      }
+    }),
+  });
+
+  const firstSample = detector.sampleOnce();
+  detector.stop();
+  resolvePendingSnapshot({ isActive: true, detectedApps: ['Teams'], apps: [] });
+  const stateAfterResolve = await firstSample;
+
+  assert.equal(stateAfterResolve.isInMeeting, false);
+  assert.equal(starts.length, 0);
+
+  const secondSample = detector.sampleOnce();
+  detector.stop();
+  rejectPendingSnapshot(new Error('late error'));
+  const stateAfterReject = await secondSample;
+
+  assert.equal(stateAfterReject.isInMeeting, false);
+  assert.equal(errors.length, 0);
+});
+
+test('meeting detector clamps lastMeetingDetectedAt on backward wall-clock jump so meetings still end', async () => {
+  let now = 100000;
+  let active = true;
+  const ends = [];
+
+  const detector = createMeetingDetector({
+    getSnapshot: async () => ({
+      isActive: active,
+      detectedApps: active ? ['Teams'] : [],
+      apps: [],
+    }),
+    now: () => now,
+    startConfirmations: 1,
+    endGraceMs: 15000,
+    onMeetingEnd: (payload) => ends.push(payload),
+  });
+
+  await detector.sampleOnce();
+  assert.equal(detector.getState().isInMeeting, true);
+
+  active = false;
+  now = 50000; // wall clock jumped backward by 50s
+  await detector.sampleOnce();
+  assert.equal(detector.getState().isInMeeting, true);
+  assert.equal(detector.getState().lastMeetingDetectedAt, 50000);
+  assert.equal(ends.length, 0);
+
+  now = 65000; // endGraceMs elapsed from clamped timestamp
+  await detector.sampleOnce();
+  assert.equal(detector.getState().isInMeeting, false);
+  assert.equal(ends.length, 1);
+});
+

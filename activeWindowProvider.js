@@ -98,6 +98,9 @@ function createWindowsActiveWindowProvider(options = {}) {
   const spawnImpl = options.spawn || spawn;
   const powershellPath = options.powershellPath || getSystemPowerShellPath(options.execFile || options.spawn);
   const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : 5000;
+  const startupTimeoutMs = Number.isFinite(options.startupTimeoutMs)
+    ? options.startupTimeoutMs
+    : (Number.isFinite(options.timeoutMs) ? options.timeoutMs : 15000);
   const currentPid = Number.isFinite(options.currentPid) ? options.currentPid : process.pid;
 
   const baseScript = `
@@ -402,10 +405,12 @@ while ($true) {
 
   let child = null;
   let rl = null;
+  let childReady = false;
   let pendingQueue = [];
   let stderrBuffer = '';
 
   function cleanupChild(reason = 'cleanup') {
+    childReady = false;
     if (child) {
       const proc = child;
       child = null;
@@ -430,6 +435,7 @@ while ($true) {
     if (child && !child.killed && child.exitCode === null && (child.signalCode === null || child.signalCode === undefined)) {
       return child;
     }
+    childReady = false;
     stderrBuffer = '';
     child = spawnImpl(
       powershellPath,
@@ -454,6 +460,8 @@ while ($true) {
         const parsed = parseWindowsProviderOutput(text, item.sampledAt);
         if (parsed.reason === 'parse-failed') {
           cleanupChild('parse-failed');
+        } else {
+          childReady = true;
         }
         item.resolve(parsed);
       }
@@ -500,7 +508,8 @@ while ($true) {
         timer: null,
       };
 
-      if (timeoutMs > 0 && Number.isFinite(timeoutMs)) {
+      const effectiveTimeoutMs = childReady ? timeoutMs : startupTimeoutMs;
+      if (effectiveTimeoutMs > 0 && Number.isFinite(effectiveTimeoutMs)) {
         item.timer = setTimeout(() => {
           const idx = pendingQueue.indexOf(item);
           if (idx !== -1) {
@@ -508,7 +517,7 @@ while ($true) {
             cleanupChild('timeout');
             resolve(unavailableActiveWindowInfo('timeout', sampledAt));
           }
-        }, timeoutMs);
+        }, effectiveTimeoutMs);
       }
 
       pendingQueue.push(item);

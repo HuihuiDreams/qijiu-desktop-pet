@@ -541,3 +541,60 @@ test('mac provider returns unavailable fallback on pmset failure', async () => {
   assert.equal(info.active, false);
   assert.equal(info.reason, 'provider-failed');
 });
+
+test('Windows persistent provider uses 15000ms cold-start timeout, 5000ms warm timeout, and resets on respawn', async (t) => {
+  const { EventEmitter } = require('node:events');
+  const { PassThrough } = require('node:stream');
+
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  const children = [];
+  const provider = createWindowsActiveWindowProvider({
+    spawn() {
+      const child = new EventEmitter();
+      child.stdin = new PassThrough();
+      child.stdout = new PassThrough();
+      child.stderr = new PassThrough();
+      child.killed = false;
+      child.exitCode = null;
+      child.kill = () => { child.killed = true; };
+      children.push(child);
+      return child;
+    },
+  });
+
+  try {
+    // 1. Cold start: survives past 5000ms, receives valid line at 10000ms (< 15000ms).
+    const firstPromise = provider.getActiveWindowInfo();
+    t.mock.timers.tick(6000);
+    assert.equal(children[0].killed, false, 'cold start should not time out at warm 5000ms');
+
+    children[0].stdout.write(JSON.stringify({
+      active: true,
+      id: '1',
+      title: 'Warm',
+      ownerName: 'Code',
+      bounds: { x: 0, y: 0, width: 800, height: 600 },
+    }) + '\n');
+    const firstInfo = await firstPromise;
+    assert.equal(firstInfo.active, true);
+
+    // 2. Warm child: times out at 5000ms.
+    const secondPromise = provider.getActiveWindowInfo();
+    t.mock.timers.tick(5000);
+    const secondInfo = await secondPromise;
+    assert.equal(secondInfo.reason, 'timeout');
+    assert.equal(children[0].killed, true);
+
+    // 3. Respawned child: resets back to 15000ms cold-start timeout.
+    const thirdPromise = provider.getActiveWindowInfo();
+    t.mock.timers.tick(6000);
+    assert.equal(children[1].killed, false, 'respawned child should reset to 15000ms startup timeout');
+    t.mock.timers.tick(9000);
+    const thirdInfo = await thirdPromise;
+    assert.equal(thirdInfo.reason, 'timeout');
+    assert.equal(children[1].killed, true);
+  } finally {
+    provider.dispose();
+  }
+});
