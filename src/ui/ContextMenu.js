@@ -16,11 +16,13 @@ class ContextMenu {
 
     // 当鼠标悬停在菜单上时，保持禁用点击穿透
     this.menuEl.addEventListener('mouseenter', () => {
-      window.electronAPI.setIgnoreMouseEvents(false, { leaseMs: 10000 });
+      if (this.isOpen()) {
+        window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
+      }
     });
     this.menuEl.addEventListener('mousemove', () => {
-      if (!this.menuEl.classList.contains('hidden')) {
-        window.electronAPI.setIgnoreMouseEvents(false, { leaseMs: 10000 });
+      if (this.isOpen()) {
+        window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
       }
     });
   }
@@ -88,8 +90,20 @@ class ContextMenu {
   }
 
   measureMenuSize(visualScale) {
-    const fallbackWidth = 170 * visualScale;
-    const fallbackHeight = 220 * visualScale;
+    const scale = Number.isFinite(visualScale) && visualScale > 0 ? visualScale : 1;
+    const fallbackWidth = 170 * scale;
+    const fallbackHeight = 220 * scale;
+    if (
+      Number.isFinite(this.menuEl?.offsetWidth)
+      && this.menuEl.offsetWidth > 0
+      && Number.isFinite(this.menuEl?.offsetHeight)
+      && this.menuEl.offsetHeight > 0
+    ) {
+      return {
+        width: this.menuEl.offsetWidth * scale,
+        height: this.menuEl.offsetHeight * scale,
+      };
+    }
     if (!this.menuEl || typeof this.menuEl.getBoundingClientRect !== 'function') {
       return { width: fallbackWidth, height: fallbackHeight };
     }
@@ -270,7 +284,7 @@ class ContextMenu {
     const posX = position.x;
     const posY = position.y;
 
-    this.menuEl.style.transformOrigin = position.opensAbove ? 'bottom left' : 'top left';
+    this.menuEl.style.transformOrigin = 'top left';
     this.menuEl.style.left = `${posX}px`;
     this.menuEl.style.top = `${posY}px`;
 

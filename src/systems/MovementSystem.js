@@ -282,7 +282,7 @@ class MovementSystem {
   getReachableTargetRange(area, pet, margin) {
     if (!this.isSurfacePlatform(area)) return this.getTargetRange(area, pet, margin);
 
-    // 活动窗口平台不携带 DPI；平台与可行走区域必须使用同一屏幕的视觉尺寸。
+    // 平台（含活动窗口与任务栏）需与对应可行走区域使用同一屏幕的视觉尺寸进行交集判定。
     let bestRange = null;
     let bestArea = -1;
     for (const walkArea of this.getWalkAreas()) {
@@ -568,7 +568,9 @@ class MovementSystem {
       area = this.pickWalkArea(pet, margin, { excludeActiveWindowPlatform: Boolean(activeRange) });
     }
 
-    const range = this.getReachableTargetRange(area, pet, margin);
+    const range = this.getReachableTargetRange(area, pet, margin)
+      || this.getReachableTargetRange(area, pet, 0);
+    if (!range) return;
     pet.targetArea = area;
 
     pet.targetX = this.clampToRange(

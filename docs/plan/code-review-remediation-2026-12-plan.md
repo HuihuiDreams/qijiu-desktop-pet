@@ -62,20 +62,20 @@
   - **验证命令**：`node --test test/petRenderer.test.js test/mainMousePassthrough.test.js`
   - [ ] **【Windows 实机待验证 — W2】**：见文末验证清单 W2。
 
-- [ ] **Task 1.4：修复混合 DPI 副屏右键菜单向上弹出错位与活动窗口顶边平台 `scaleRatio` 换算**
+- [x] **Task 1.4：修复混合 DPI 副屏右键菜单向上弹出错位与活动窗口顶边平台 `scaleRatio` 换算**
   - **问题根因**：
     1. [src/ui/ContextMenu.js](../../src/ui/ContextMenu.js) 在 `opensAbove && visualScale !== 1` 时混用 `top: posY` 与 `transform-origin: bottom left`，产生 `H*(s - 1)` 纵向偏移，且 `@starting-style` `0.92` 初始缩放使首帧测量偏小 ~8%；退场动画期间 `mouseenter` 缺少 `isOpen()` 守卫。
     2. [displayBounds.js](../../displayBounds.js) 的 `getActiveWindowPlatformRelativeToBounds` 未像 `walkAreas`/`taskbarPlatforms` 那样将副屏 DIP 按 `scaleRatio` 换算为主窗口 CSS 坐标，导致混合 DPI 副屏窗口平台错位并可在副屏右缘诱发 `MovementSystem.randomTarget()` 的 `range === null` 异常。
   - **涉及文件**：[src/ui/ContextMenu.js](../../src/ui/ContextMenu.js)、[src/context-menu.css](../../src/context-menu.css)、[displayBounds.js](../../displayBounds.js)、[activeWindowAwareness.js](../../activeWindowAwareness.js)、[src/main/services/WindowAwarenessService.js](../../src/main/services/WindowAwarenessService.js)、[src/systems/MovementSystem.js](../../src/systems/MovementSystem.js)、[test/contextMenuPosition.test.js](../../test/contextMenuPosition.test.js)、[test/contextMenuBehavior.test.js](../../test/contextMenuBehavior.test.js)、[test/displayBounds.test.js](../../test/displayBounds.test.js)、[test/activeWindowAwareness.test.js](../../test/activeWindowAwareness.test.js)、[test/movementSystem.test.js](../../test/movementSystem.test.js)、[ADR-022](../decisions/ADR-022-multi-display-support-boundary.md)、[ADR-030](../decisions/ADR-030-window-awareness.md)
   - **实现要点**：
-    - [ ] `ContextMenu`：`measureMenuSize(visualScale)` 优先使用未受动画缩放影响的 `offsetWidth * visualScale` / `offsetHeight * visualScale`；统一使用 `transform-origin: top left`；`mouseenter` 增加 `if (!this.isOpen()) return;` 与 `window.electronAPI?.` 可选链，`.context-menu.hidden` 补 `pointer-events: none`。
-    - [ ] `displayBounds.getActiveWindowPlatformRelativeToBounds`：支持传入 `windowScaleFactor`（由主进程按当前主窗基准缩放因子提供），定位所属显示器后按 `scaleRatio` 换算相对主窗的平台 `x`/`y`/`width` 并携带 `scaleRatio`（保持 `info.window.bounds` 仍为纯 DIP 供 `PresentationGuard` 使用）；`MovementSystem.randomTarget()` 补 `|| this.getReachableTargetRange(area, pet, 0)` 与 `if (!range) return;` 防御兜底。
-    - [ ] 单测覆盖 `visualScale = 1.5` 与 `0.67` 下 `opensAbove` 视觉上下界对齐、混合 DPI 副屏活动窗口平台坐标换算，以及越界窄平台下 `randomTarget()` 不抛错。
+    - [x] `ContextMenu`：`measureMenuSize(visualScale)` 优先使用未受动画缩放影响的 `offsetWidth * visualScale` / `offsetHeight * visualScale`；统一使用 `transform-origin: top left`；`mouseenter` 增加 `if (!this.isOpen()) return;` 与 `window.electronAPI?.` 可选链，`.context-menu.hidden` 补 `pointer-events: none`。
+    - [x] `displayBounds.getActiveWindowPlatformRelativeToBounds`：支持传入 `windowScaleFactor`（由主进程按当前主窗基准缩放因子提供），定位所属显示器后按 `scaleRatio` 换算相对主窗的平台 `x`/`y`/`width` 并携带 `scaleRatio`（保持 `info.window.bounds` 仍为纯 DIP 供 `PresentationGuard` 使用）；`MovementSystem.randomTarget()` 补 `|| this.getReachableTargetRange(area, pet, 0)` 与 `if (!range) return;` 防御兜底。
+    - [x] 单测覆盖 `visualScale = 1.5` 与 `0.67` 下 `opensAbove` 视觉上下界对齐、混合 DPI 副屏活动窗口平台坐标换算，以及越界窄平台下 `randomTarget()` 不抛错。
   - **验证命令**：`node --test test/contextMenuPosition.test.js test/contextMenuBehavior.test.js test/displayBounds.test.js test/activeWindowAwareness.test.js test/movementSystem.test.js`
   - [ ] **【Windows 实机待验证 — W3】**：见文末验证清单 W3。
 
 ### Checkpoint 1（Phase 1 完成门禁）
-- [ ] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过，4 个 Task 均已独立提交并同步文档。
+- [x] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过，4 个 Task 均已独立提交并同步文档。
 
 ---
 

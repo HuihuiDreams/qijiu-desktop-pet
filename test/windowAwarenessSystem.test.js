@@ -163,3 +163,20 @@ test('WindowAwarenessSystem subscribes to push updates and requests an initial v
   system.stop();
   assert.equal(removed, true);
 });
+
+test('WindowAwarenessSystem preserves positive scaleRatio on active-window platforms', () => {
+  const system = new WindowAwarenessSystem(null, { ttlMs: 2500, now: () => 1000 });
+  const info = activeInfo(1000);
+  info.platform.scaleRatio = 1.5;
+
+  system.setActiveWindowInfo(info);
+
+  assert.deepEqual(system.getCurrentPlatform(1500), {
+    x: 100,
+    y: 76,
+    width: 800,
+    height: 48,
+    scaleRatio: 1.5,
+    source: 'active-window-top',
+  });
+});

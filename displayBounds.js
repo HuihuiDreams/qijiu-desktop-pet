@@ -159,6 +159,8 @@ function getActiveWindowPlatformRelativeToBounds(activeWindowInfo, windowBounds,
     return null;
   }
 
+  const hasWindowScaleFactor = Number.isFinite(options.windowScaleFactor) && options.windowScaleFactor > 0;
+  const baseScaleFactor = hasWindowScaleFactor ? options.windowScaleFactor : 1;
   const platformHeight = Number.isFinite(options.platformHeight) ? options.platformHeight : 48;
   const petFootOffset = Number.isFinite(options.petFootOffset) ? options.petFootOffset : 24;
   const minPlatformWidth = Number.isFinite(options.minPlatformWidth) ? options.minPlatformWidth : 120;
@@ -170,22 +172,50 @@ function getActiveWindowPlatformRelativeToBounds(activeWindowInfo, windowBounds,
   };
 
   const displayList = Array.isArray(displays) ? displays : [];
-  const clipped = displayList
+  const matchedDisplay = displayList
     .map((display) => {
       const displayBounds = display?.bounds;
       if (!isValidRect(displayBounds)) return null;
       const rawArea = isValidRect(display?.workArea) ? display.workArea : displayBounds;
       const usableDisplay = intersectRects(rawArea, displayBounds);
-      return usableDisplay ? intersectRects(absolutePlatform, usableDisplay) : null;
+      const clippedDip = usableDisplay ? intersectRects(absolutePlatform, usableDisplay) : null;
+      return clippedDip ? { display, displayBounds, usableDisplay, clippedDip } : null;
     })
     .filter(Boolean)
-    .sort((a, b) => (b.width * b.height) - (a.width * a.height))[0]
-    || intersectRects(absolutePlatform, windowBounds);
+    .sort((a, b) => (b.clippedDip.width * b.clippedDip.height) - (a.clippedDip.width * a.clippedDip.height))[0];
 
+  if (matchedDisplay) {
+    const { display, displayBounds, usableDisplay } = matchedDisplay;
+    const scaleRatio = hasWindowScaleFactor ? getScaleFactor(display, baseScaleFactor) / baseScaleFactor : 1;
+    const usableCss = {
+      x: displayBounds.x - windowBounds.x + (usableDisplay.x - displayBounds.x) * scaleRatio,
+      y: displayBounds.y - windowBounds.y + (usableDisplay.y - displayBounds.y) * scaleRatio,
+      width: usableDisplay.width * scaleRatio,
+      height: usableDisplay.height * scaleRatio,
+    };
+    const activeXCss = displayBounds.x - windowBounds.x + (activeBounds.x - displayBounds.x) * scaleRatio;
+    const activeTopCss = displayBounds.y - windowBounds.y + (activeBounds.y - displayBounds.y) * scaleRatio;
+    const platformCss = {
+      x: activeXCss,
+      y: activeTopCss - petFootOffset,
+      width: activeBounds.width * scaleRatio,
+      height: platformHeight,
+    };
+    const clippedCss = intersectRects(platformCss, usableCss);
+    if (!clippedCss || clippedCss.width < minPlatformWidth * scaleRatio || clippedCss.height <= 0) return null;
+    return {
+      ...clippedCss,
+      ...(hasWindowScaleFactor ? { scaleRatio } : {}),
+      source: 'active-window-top',
+    };
+  }
+
+  const clipped = intersectRects(absolutePlatform, windowBounds);
   if (!clipped || clipped.width < minPlatformWidth || clipped.height <= 0) return null;
 
   return {
     ...rectRelativeToBounds(clipped, windowBounds),
+    ...(hasWindowScaleFactor ? { scaleRatio: 1 } : {}),
     source: 'active-window-top',
   };
 }

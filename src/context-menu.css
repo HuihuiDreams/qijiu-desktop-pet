@@ -50,6 +50,7 @@
 
 .context-menu.hidden {
   display: none;
+  pointer-events: none;
 }
 
 /* Background ink watermark spine (Vertical names: 岳清源 / 沈清秋) */

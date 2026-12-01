@@ -1383,3 +1383,50 @@ test('idle to walking sets initial direction from the first seam detour waypoint
   assert.equal(pet.x, 1504);
   assert.equal(pet.y, 804);
 });
+
+test('randomTarget falls back to margin 0 or returns safely when reachable target range is unavailable', () => {
+  // Case 1: pet on an active-window platform where margin shrinks range to null, but margin = 0 succeeds
+  const narrowWalkAreas = [{ x: 0, y: 0, width: 120, height: 900, scaleRatio: 1 }];
+  const overlappingPlatform = { x: 0, y: 200, width: 300, height: 48, source: 'active-window-top' };
+  const movementA = new MovementSystem(120, 900, narrowWalkAreas);
+  movementA.setSurfacePlatforms([overlappingPlatform]);
+
+  const petA = {
+    x: 10,
+    y: 200 + 24 - 96,
+    targetX: 10,
+    targetY: 200 + 24 - 96,
+    targetArea: overlappingPlatform,
+    size: 96,
+  };
+
+  assert.equal(movementA.getReachableTargetRange(overlappingPlatform, petA, 60), null);
+  assert.ok(movementA.getReachableTargetRange(overlappingPlatform, petA, 0));
+
+  const originalRandom = Math.random;
+  Math.random = () => 0;
+  try {
+    assert.doesNotThrow(() => movementA.randomTarget(petA));
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.deepEqual(petA.targetArea, movementA.activePlatform);
+  assert.equal(petA.targetX, 0);
+  assert.equal(petA.targetY, 128);
+
+  // Case 2: completely unreachable surface platform (both margin and margin = 0 are null) safely no-ops
+  const unreachablePlatform = { x: 0, y: 10, width: 300, height: 48, source: 'active-window-top' };
+  const movementB = new MovementSystem(1200, 900, [{ x: 0, y: 0, width: 1200, height: 900, scaleRatio: 1 }]);
+  movementB.pickWalkArea = () => unreachablePlatform;
+  const petB = {
+    x: 100,
+    y: 500,
+    targetX: 12,
+    targetY: 14,
+    size: 96,
+  };
+  assert.equal(movementB.getReachableTargetRange(unreachablePlatform, petB, 0), null);
+  assert.doesNotThrow(() => movementB.randomTarget(petB));
+  assert.equal(petB.targetX, 12);
+  assert.equal(petB.targetY, 14);
+});

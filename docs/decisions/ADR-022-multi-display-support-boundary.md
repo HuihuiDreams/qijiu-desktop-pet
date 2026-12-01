@@ -62,7 +62,8 @@ Accepted
 - `displayBounds.js` 负责显示器边界转换，保证这部分逻辑可以脱离 Electron 做单元测试。
 - `MovementSystem` 在 `normalizeWalkAreas()` 中保留 `scaleRatio`，因为 UI 视觉缩放依赖和移动系统一致的显示器区域判断。
 - `PetRenderer` 使用 `transform-origin: top left` 缩放小人，因此所有基于小人中心的效果都必须使用缩放后的视觉中心。
-- `ContextMenu` 使用 CSS 变量 `--display-scale`，让菜单常态和 reveal 动画保持同一视觉比例。
+- `ContextMenu` 使用 CSS 变量 `--display-scale`，让菜单常态和 reveal 动画保持同一视觉比例；`measureMenuSize(visualScale)` 优先读取不受 `@starting-style` `0.92` 初始缩放影响的 `offsetWidth * visualScale` / `offsetHeight * visualScale`，且始终固定 `transform-origin: top left`（避免 `opensAbove` 在 `visualScale !== 1` 时混用 `bottom left` 产生纵向偏移）。
+- `displayBounds.getActiveWindowPlatformRelativeToBounds()` 在传入 `windowScaleFactor` 时与 `walkAreas` / `taskbarPlatforms` 一致地将所属显示器的活动窗口顶边平台换算为主窗口 CSS 坐标并携带 `scaleRatio`（同时保持 `window.bounds` 仍为纯 DIP 供 `PresentationGuard` 使用，见 [ADR-030](./ADR-030-window-awareness.md)）。
 
 ## Alternatives Considered
 ### 直接把 Electron DIP 坐标当作 renderer CSS 坐标

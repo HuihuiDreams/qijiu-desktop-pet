@@ -56,3 +56,9 @@ test('button.menu-item has resets, focus-visible outlines, and aria-disabled sup
 test('context menu includes prefers-reduced-motion media query', () => {
   assert.match(contextMenuCss, /@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)/);
 });
+
+test('hidden context menu disables pointer events alongside display none', () => {
+  const hiddenRule = contextMenuCss.match(/\.context-menu\.hidden\s*\{[^}]+\}/s)?.[0] || '';
+  assert.match(hiddenRule, /display:\s*none/);
+  assert.match(hiddenRule, /pointer-events:\s*none/);
+});
