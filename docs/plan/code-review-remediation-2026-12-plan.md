@@ -128,13 +128,13 @@
   - **验证命令**：`node --test test/statusWindowRegression.test.js test/pomodoroWindow.test.js test/updateProgressWindow.behavior.test.js test/petWindow.test.js test/settingsWindow.test.js test/skinSelectorWindow.behavior.test.js`
   - [ ] **【Windows 实机待验证 — W5】**：见文末验证清单 W5。
 
-- [ ] **Task 3.3：自启动状态实时同步、久坐提醒看门狗、`FinalSaveService` 闭包化与退出清理**
+- [x] **Task 3.3：自启动状态实时同步、久坐提醒看门狗、`FinalSaveService` 闭包化与退出清理**
   - **涉及文件**：[src/main/services/AutoLaunchService.js](../../src/main/services/AutoLaunchService.js)、[breakReminderService.js](../../breakReminderService.js)、[src/main/services/BreakReminderController.js](../../src/main/services/BreakReminderController.js)、[src/main/services/FinalSaveService.js](../../src/main/services/FinalSaveService.js)、[src/main/AppLifecycle.js](../../src/main/AppLifecycle.js)、[src/main/TrayManager.js](../../src/main/TrayManager.js)、对应服务单测
   - **实现要点**：
-    - [ ] `AutoLaunchService.getAutoLaunchState()` 用实时 `loginItem` 状态计算并回写 `enabled`（解决系统设置批准或任务管理器禁用后设置界面状态滞后的问题）。
-    - [ ] `breakReminderService` 在 `onLockOrSuspend`/`onUnlockOrResume` 中复位 `reminderShown = false` 且 `deferTimer` 重试前复核系统空闲状态；`BreakReminderController` 增加 30s 安全超时与关闭开关时的租约释放。
-    - [ ] `FinalSaveService` 将 `allowClose`/`finalSaveInProgress` 改为每窗口闭包隔离，捕获 `targetWebContents`，监听 `closed`/`render-process-gone` 立即结算；`AppLifecycle` 在 `whenReady` 失败时调用 `app.quit()`，`before-quit` 补停 `BreakReminderController`/`WeatherSyncController` 并销毁托盘。
-  - **验证命令**：`node --test test/autoLaunch.test.js test/breakReminderService.test.js test/finalSaveService.behavior.test.js test/appLifecycle.behavior.test.js test/trayManager.test.js`
+    - [x] `AutoLaunchService.getAutoLaunchState()` 用实时 `loginItem` 状态计算并回写 `enabled`（解决系统设置批准或任务管理器禁用后设置界面状态滞后的问题）。
+    - [x] `breakReminderService` 在 `onLockOrSuspend`/`onUnlockOrResume` 中复位 `reminderShown = false` 且 `deferTimer` 重试前复核系统空闲状态；`BreakReminderController` 增加 30s 安全超时与关闭开关时的租约释放。
+    - [x] `FinalSaveService` 将 `allowClose`/`finalSaveInProgress` 改为每窗口闭包隔离，捕获 `targetWebContents`，监听 `closed`/`render-process-gone` 立即结算；`AppLifecycle` 在 `whenReady` 失败时调用 `app.quit()`，`before-quit` 补停 `BreakReminderController`/`WeatherSyncController` 并销毁托盘。
+  - **验证命令**：`node --test test/autoLaunchService.test.js test/breakReminderService.test.js test/finalSaveService.behavior.test.js test/appLifecycle.behavior.test.js test/trayManager.test.js`
   - [ ] **【Windows 实机待验证 — W6】**：见文末验证清单 W6。
 
 - [ ] **Task 3.4：`updateManager` 弹窗防重入/空返回复位、`SkinService` 容错与天气定时刷新防抖动命中缓存**

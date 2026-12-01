@@ -106,11 +106,14 @@ function createBreakReminderService(deps) {
   function updateSettings(newSettings) {
     settings = normalizeSettings(newSettings);
     // Do not clear activeMs on settings change — the user has been active this long.
-    // 关闭提醒时取消仍在等待重试的延后定时器，避免它在关闭之后还保持 reminderPending。
-    if (!settings.enabled && deferTimer) {
-      _clearTimeout(deferTimer);
-      deferTimer = null;
-      reminderPending = false;
+    // 关闭提醒时取消仍在等待重试的延后定时器，并复位 reminderShown 状态。
+    if (!settings.enabled) {
+      reminderShown = false;
+      if (deferTimer) {
+        _clearTimeout(deferTimer);
+        deferTimer = null;
+        reminderPending = false;
+      }
     }
   }
 
@@ -180,8 +183,18 @@ function createBreakReminderService(deps) {
           deferTimer = _setTimeout(() => {
             reminderPending = false;
             deferTimer = null;
-            // Re-check if still eligible
+            // Re-check if still eligible and user has not gone idle/locked
             if (settings.enabled && running && !reminderShown) {
+              const idleResetSeconds = settings.idleResetMinutes * 60;
+              const idleSeconds = powerMonitor.getSystemIdleTime();
+              const idleState = powerMonitor.getSystemIdleState(idleResetSeconds);
+              if (idleState === 'locked' || idleState === 'idle' || idleSeconds >= idleResetSeconds) {
+                resetActiveTime();
+                return;
+              }
+              if (idleState === 'unknown') {
+                return;
+              }
               const intervalMs = settings.intervalMinutes * 60 * 1000;
               if (activeMs >= intervalMs) {
                 triggerReminder();
@@ -231,6 +244,7 @@ function createBreakReminderService(deps) {
    * Handle lock-screen or suspend: pause/clear active time.
    */
   function onLockOrSuspend() {
+    reminderShown = false;
     resetActiveTime();
   }
 
@@ -238,6 +252,7 @@ function createBreakReminderService(deps) {
    * Handle unlock-screen or resume: start fresh count.
    */
   function onUnlockOrResume() {
+    reminderShown = false;
     resetActiveTime();
     lastSampleTime = now();
   }

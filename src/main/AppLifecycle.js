@@ -321,10 +321,13 @@ class AppLifecycle {
     app.on('second-instance', petWindowModule.showExistingInstance);
     app.on('before-quit', () => {
       MeetingDetectorController.stopMeetingDetector();
+      BreakReminderController.stopBreakReminder?.();
+      WeatherSyncController.stopWeatherSync?.();
       PomodoroService.stopPomodoroTicker();
       if (screensaverController) {
         screensaverController.dispose();
       }
+      trayManager.destroyTray?.();
     });
 
     app.whenReady().then(async () => {
@@ -335,7 +338,7 @@ class AppLifecycle {
       AppLifecycle.initPetWindow();
       AppLifecycle.initTray();
       AppLifecycle.initSubWindowsAndIpc();
-    }).catch(err => { console.error('WHEN READY ERROR:', err); });
+    }).catch(err => { console.error('WHEN READY ERROR:', err); app.quit(); });
 
     app.on('window-all-closed', () => {
       app.quit();

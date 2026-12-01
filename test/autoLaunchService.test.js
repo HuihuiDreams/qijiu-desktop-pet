@@ -278,3 +278,56 @@ test('AutoLaunchService: macOS setAutoLaunchPreference(false) cancels pending re
   }
 });
 
+test('AutoLaunchService: getAutoLaunchState reflects external OS disable or approval in real time', async () => {
+  const winCtx = createAutoLaunchTestContext({
+    isPackaged: true,
+    platform: 'win32',
+    initialStore: { autoLaunch: true },
+    initialOpenAtLogin: true,
+    initialWillLaunchAtLogin: true,
+  });
+  try {
+    await winCtx.service.syncAutoLaunchPreference();
+    assert.equal(winCtx.service.getAutoLaunchState().enabled, true);
+
+    // Simulate user disabling the startup entry externally in Windows Task Manager
+    const originalGet = winCtx.mockApp.getLoginItemSettings;
+    winCtx.mockApp.getLoginItemSettings = () => ({
+      openAtLogin: true,
+      executableWillLaunchAtLogin: false,
+      status: 'disabled',
+    });
+    assert.equal(winCtx.service.getAutoLaunchState().enabled, false);
+    assert.equal(winCtx.service.isAutoLaunchEnabled(), false);
+    winCtx.mockApp.getLoginItemSettings = originalGet;
+  } finally {
+    winCtx.cleanup();
+  }
+
+  const macCtx = createAutoLaunchTestContext({
+    isPackaged: true,
+    platform: 'darwin',
+    initialStore: { autoLaunch: false },
+    initialOpenAtLogin: false,
+    statusOnEnable: 'requires-approval',
+  });
+  try {
+    await macCtx.service.setAutoLaunchPreference(true);
+    assert.deepEqual(macCtx.service.getAutoLaunchState(), {
+      enabled: false,
+      preference: true,
+      pendingApproval: true,
+    });
+
+    // Simulate user approving login item in macOS System Settings while app stays open
+    macCtx.approveInSystemSettings();
+    assert.deepEqual(macCtx.service.getAutoLaunchState(), {
+      enabled: true,
+      preference: true,
+      pendingApproval: false,
+    });
+  } finally {
+    macCtx.cleanup();
+  }
+});
+

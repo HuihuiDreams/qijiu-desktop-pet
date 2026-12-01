@@ -16,12 +16,28 @@ const { BREAK_REMINDER_STORE_KEY } = require('../constants');
 const { isSenderMainWindow } = require('./IpcSenderAuthorization');
 
 const BREAK_REMINDER_TRAY_INTERVALS = [30, 45, 60, 90, 120];
+const REMINDER_LEASE_WATCHDOG_MS = 30000;
 
 let deps = {};
 let breakReminderService = null;
 let breakReminderEnabled = true;
 let breakReminderIntervalMinutes = 60;
 let suspendTimestamp = 0; // Date.now() recorded at system suspend for sleep-decay calculation
+let reminderLeaseWatchdog = null;
+
+function clearReminderLeaseWatchdog() {
+  if (reminderLeaseWatchdog) {
+    clearTimeout(reminderLeaseWatchdog);
+    reminderLeaseWatchdog = null;
+  }
+}
+
+function releaseReminderLease() {
+  clearReminderLeaseWatchdog();
+  if (deps.interruptionCoordinator && typeof deps.interruptionCoordinator.release === 'function') {
+    deps.interruptionCoordinator.release('break-reminder');
+  }
+}
 
 function init(dependencies) {
   deps = dependencies;
@@ -31,9 +47,7 @@ function init(dependencies) {
 
   ipcMain.on('break-reminder-dismissed', (event) => {
     if (!isSenderMainWindow(event, deps.windowManager.mainWindow)) return;
-    if (deps.interruptionCoordinator && typeof deps.interruptionCoordinator.release === 'function') {
-      deps.interruptionCoordinator.release('break-reminder');
-    }
+    releaseReminderLease();
     if (breakReminderService) breakReminderService.onDismissed();
   });
 
@@ -72,6 +86,14 @@ function init(dependencies) {
         }
       }
       windowManager.mainWindow.webContents.send('break-reminder-triggered', payload);
+      clearReminderLeaseWatchdog();
+      reminderLeaseWatchdog = setTimeout(() => {
+        reminderLeaseWatchdog = null;
+        if (deps.interruptionCoordinator && typeof deps.interruptionCoordinator.release === 'function') {
+          deps.interruptionCoordinator.release('break-reminder');
+        }
+        breakReminderService?.onDismissed?.();
+      }, REMINDER_LEASE_WATCHDOG_MS);
       return true;
     },
   });
@@ -83,15 +105,11 @@ function init(dependencies) {
 
   // 监听系统事件
   powerMonitor.on('lock-screen', () => {
-    if (deps.interruptionCoordinator && typeof deps.interruptionCoordinator.release === 'function') {
-      deps.interruptionCoordinator.release('break-reminder');
-    }
+    releaseReminderLease();
     if (breakReminderService) breakReminderService.onLockOrSuspend();
   });
   powerMonitor.on('suspend', () => {
-    if (deps.interruptionCoordinator && typeof deps.interruptionCoordinator.release === 'function') {
-      deps.interruptionCoordinator.release('break-reminder');
-    }
+    releaseReminderLease();
     if (breakReminderService) breakReminderService.onLockOrSuspend();
     // macOS: performance.now() freezes during sleep, so deltaMs in the
     // renderer game-loop never jumps. Record wall-clock time here and
@@ -154,6 +172,9 @@ function updateBreakReminderSettings(patch = {}) {
   if (breakReminderService && typeof breakReminderService.updateSettings === 'function') {
     breakReminderService.updateSettings(nextSettings);
   }
+  if (!nextEnabled) {
+    releaseReminderLease();
+  }
 
   const store = deps.StoreManager?.getStore?.();
   if (store && typeof store.set === 'function') {
@@ -166,6 +187,11 @@ function updateBreakReminderSettings(patch = {}) {
   return { success: true, settings: nextSettings };
 }
 
+function stopBreakReminder() {
+  releaseReminderLease();
+  breakReminderService?.stop?.();
+}
+
 module.exports = {
   init,
   BREAK_REMINDER_TRAY_INTERVALS,
@@ -173,4 +199,5 @@ module.exports = {
   getBreakReminderIntervalMinutes: () => breakReminderIntervalMinutes,
   getBreakReminderService: () => breakReminderService,
   updateBreakReminderSettings,
+  stopBreakReminder,
 };

@@ -9,9 +9,10 @@ const electronMock = {
   },
   get screen() { return mockScreen; },
   Tray: class {
-    constructor() { mockTrayInstance = this; }
+    constructor() { mockTrayInstance = this; this.destroyed = false; }
     setToolTip(t) { this.tooltip = t; }
     setContextMenu(m) { this.contextMenu = m; }
+    destroy() { this.destroyed = true; }
   }
 };
 
@@ -274,5 +275,17 @@ test('TrayManager - Streamlined Menu Coverage', async (t) => {
     assert.doesNotThrow(() => findItem('trayShowStatusPanel').click());
     assert.doesNotThrow(() => findItem('trayResetPos').click());
     assert.equal(sendCalls, 0);
+  });
+
+  await t.test('destroyTray destroys the native tray instance and clears getTray()', () => {
+    const deps = createMockDeps();
+    TrayManager.init(deps);
+    TrayManager.createTray();
+    const trayRef = TrayManager.getTray();
+    assert.ok(trayRef);
+
+    TrayManager.destroyTray();
+    assert.equal(trayRef.destroyed, true);
+    assert.equal(TrayManager.getTray(), null);
   });
 });
