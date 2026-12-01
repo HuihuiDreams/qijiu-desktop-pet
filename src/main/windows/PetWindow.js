@@ -18,10 +18,14 @@ const { shouldClearStartupCache } = require('../services/StartupCachePolicy');
 
 // 与 preload.js 中的同名字符串保持一致（沙箱 preload 无法 require 本地模块）
 const DEBUG_TOOLS_ARGUMENT = '--deskpet-debug-tools';
+const DARWIN_CURSOR_PROBE_INTERVAL_MS = 100;
 
 let deps = {};
 let keepOnTopTimer = null;     // 置顶守卫计时器
 let mousePassthroughResetTimer = null;
+let isMousePassthroughActive = true;
+let cursorProbeTimer = null;
+let lastProbedCursor = null;
 let fullscreenRdpSuppressed = false;
 let restorePetWindowAfterRdp = false;
 const restoreSubWindowsAfterRdp = new Set();
@@ -179,6 +183,13 @@ function keepPetWindowOnTop() {
   for (const subWin of visibleTopWindows) subWin.moveTop();
 }
 
+function readCurrentCursorPoint() {
+  if (typeof screen?.getCursorScreenPoint !== 'function') return null;
+  const pt = screen.getCursorScreenPoint();
+  if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
+  return { x: pt.x, y: pt.y };
+}
+
 function setPetWindowMousePassthrough(ignore, options = {}) {
   if (!windowManager.mainWindow || windowManager.mainWindow.isDestroyed()) return;
 
@@ -188,6 +199,10 @@ function setPetWindowMousePassthrough(ignore, options = {}) {
   }
 
   const { leaseMs, ...electronOptions } = options || {};
+  isMousePassthroughActive = Boolean(ignore);
+  if (isMousePassthroughActive) {
+    lastProbedCursor = readCurrentCursorPoint();
+  }
   windowManager.mainWindow.setIgnoreMouseEvents(ignore, electronOptions);
 
   if (!ignore && Number.isFinite(leaseMs) && leaseMs > 0) {
@@ -195,10 +210,59 @@ function setPetWindowMousePassthrough(ignore, options = {}) {
     mousePassthroughResetTimer = setTimeout(() => {
       mousePassthroughResetTimer = null;
       if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+        isMousePassthroughActive = true;
+        lastProbedCursor = readCurrentCursorPoint();
         windowManager.mainWindow.setIgnoreMouseEvents(true, { forward: true });
       }
     }, timeoutMs);
   }
+}
+
+function probeCursorPositionForPassthrough() {
+  if (process.platform !== 'darwin') return;
+  if (!isMousePassthroughActive) return;
+  const win = windowManager.mainWindow;
+  if (!win || win.isDestroyed() || !win.webContents || win.webContents.isDestroyed?.()) return;
+  if (typeof screen?.getAllDisplays === 'function' && screen.getAllDisplays().length <= 1) return;
+  if (typeof win.getBounds !== 'function') return;
+
+  const cursor = readCurrentCursorPoint();
+  if (!cursor) return;
+  if (lastProbedCursor && cursor.x === lastProbedCursor.x && cursor.y === lastProbedCursor.y) {
+    return;
+  }
+  lastProbedCursor = cursor;
+
+  const bounds = win.getBounds();
+  if (!bounds || !Number.isFinite(bounds.x) || !Number.isFinite(bounds.y)
+    || !Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) {
+    return;
+  }
+  if (cursor.x < bounds.x || cursor.x >= bounds.x + bounds.width
+    || cursor.y < bounds.y || cursor.y >= bounds.y + bounds.height) {
+    return;
+  }
+
+  win.webContents.send('cursor-position-probe', {
+    x: cursor.x - bounds.x,
+    y: cursor.y - bounds.y,
+  });
+}
+
+function stopDarwinCursorProbeWatcher() {
+  if (cursorProbeTimer) {
+    clearInterval(cursorProbeTimer);
+    cursorProbeTimer = null;
+  }
+  lastProbedCursor = null;
+}
+
+function startDarwinCursorProbeWatcher() {
+  if (process.platform !== 'darwin') return;
+  stopDarwinCursorProbeWatcher();
+  lastProbedCursor = readCurrentCursorPoint();
+  cursorProbeTimer = setInterval(probeCursorPositionForPassthrough, DARWIN_CURSOR_PROBE_INTERVAL_MS);
+  cursorProbeTimer.unref?.();
 }
 
 /**
@@ -306,6 +370,7 @@ function createWindow() {
 
   // 启动置顶守护
   startKeepOnTopWatcher();
+  startDarwinCursorProbeWatcher();
 
   windowManager.mainWindow.webContents.on('did-finish-load', () => {
     console.log('Renderer loaded successfully');
@@ -339,6 +404,8 @@ function createWindow() {
       clearTimeout(mousePassthroughResetTimer);
       mousePassthroughResetTimer = null;
     }
+    stopDarwinCursorProbeWatcher();
+    isMousePassthroughActive = true;
     DisplayService.stopDragPoll();
     DisplayService.displayFitScheduler.clear();
     WindowAwarenessService.stopActiveWindowAwareness();
@@ -380,6 +447,8 @@ module.exports = {
   forgetFullscreenRdpRestore,
   isFullscreenRdpSuppressed,
   setPetWindowMousePassthrough,
+  probeCursorPositionForPassthrough,
+  stopDarwinCursorProbeWatcher,
   startKeepOnTopWatcher,
   showExistingInstance,
 };

@@ -1566,3 +1566,388 @@ test('window blur during a drag restores passthrough only when the pointer left 
     away.restore();
   }
 });
+
+function createPointerHarness({ hovered = false, menuClasses = ['hidden'] } = {}) {
+  const mouseEvents = [];
+  const windowListeners = {};
+  const docListeners = {};
+  const dispatchedEvents = [];
+  const dragCalls = { started: 0, ended: 0 };
+  const timers = [];
+  const clearedIds = new Set();
+  const bodyClassList = createFakeClassList();
+  const originals = {
+    setTimeout: global.setTimeout,
+    clearTimeout: global.clearTimeout,
+    MouseEvent: global.MouseEvent,
+  };
+  const state = { hovered, menuClasses };
+  const pet = {
+    id: 'penpet',
+    x: 50,
+    y: 50,
+    size: 96,
+    isDragging: false,
+    setState(s) { this.state = s; },
+  };
+
+  global.MouseEvent = class FakeMouseEvent {
+    constructor(type, init = {}) {
+      this.type = type;
+      Object.assign(this, init);
+    }
+  };
+  global.window = {
+    innerWidth: 800,
+    innerHeight: 600,
+    electronAPI: {
+      setIgnoreMouseEvents(ignore, options) {
+        mouseEvents.push([ignore, options]);
+      },
+      notifyDragStarted() {
+        dragCalls.started += 1;
+      },
+      notifyDragEnded() {
+        dragCalls.ended += 1;
+      },
+    },
+    addEventListener(type, callback) {
+      windowListeners[type] = callback;
+    },
+  };
+  global.document = {
+    body: { classList: bodyClassList },
+    createElement() {
+      const element = createFakeDomElement();
+      element.matches = (selector) => selector === ':hover' && state.hovered;
+      element.dispatchEvent = (event) => {
+        dispatchedEvents.push(event);
+        return true;
+      };
+      return element;
+    },
+    addEventListener(type, callback) {
+      docListeners[type] = callback;
+    },
+    getElementById(id) {
+      return id === 'context-menu' && state.menuClasses ? createFakeElement(state.menuClasses) : null;
+    },
+  };
+  let nextTimerId = 1;
+  global.setTimeout = (callback, delay) => {
+    const id = nextTimerId++;
+    timers.push({ id, callback, delay });
+    return id;
+  };
+  global.clearTimeout = (id) => {
+    clearedIds.add(id);
+  };
+
+  const renderer = new PetRenderer({ appendChild() {} });
+  const el = renderer.createPetElement(pet);
+
+  return {
+    el,
+    pet,
+    state,
+    mouseEvents,
+    bodyClassList,
+    windowListeners,
+    docListeners,
+    dispatchedEvents,
+    dragCalls,
+    hasPendingTimer(delay) {
+      return timers.some((t) => t.delay === delay && !clearedIds.has(t.id));
+    },
+    runTimer(delay) {
+      const index = timers.findIndex((t) => t.delay === delay && !clearedIds.has(t.id));
+      assert.notEqual(index, -1, `active timer with delay ${delay} must exist`);
+      const timer = timers.splice(index, 1)[0];
+      timer.callback();
+    },
+    restore() {
+      global.setTimeout = originals.setTimeout;
+      global.clearTimeout = originals.clearTimeout;
+      if (originals.MouseEvent === undefined) {
+        delete global.MouseEvent;
+      } else {
+        global.MouseEvent = originals.MouseEvent;
+      }
+      delete global.window;
+      delete global.document;
+    },
+  };
+}
+
+test('pen drag absorbs <= 8px jitter, moves past 8px, and restores click-through on pointerup and pointercancel', () => {
+  const harness = createPointerHarness({ hovered: true });
+  try {
+    harness.el.listeners.pointerdown({
+      button: 0,
+      pointerId: 7,
+      pointerType: 'pen',
+      clientX: 60,
+      clientY: 60,
+      preventDefault() {},
+    });
+    assert.equal(harness.pet.isDragging, true);
+    assert.equal(harness.hasPendingTimer(500), true);
+
+    // <= 8px hand tremor should neither move pet nor cancel long-press timer
+    harness.docListeners.pointermove({
+      pointerId: 7,
+      pointerType: 'pen',
+      clientX: 65,
+      clientY: 65,
+    });
+    assert.equal(harness.pet.x, 50);
+    assert.equal(harness.pet.y, 50);
+    assert.equal(harness.hasPendingTimer(500), true);
+
+    // Moving past 8px cancels long-press and starts moving pet
+    harness.docListeners.pointermove({
+      pointerId: 7,
+      pointerType: 'pen',
+      clientX: 80,
+      clientY: 90,
+    });
+    assert.equal(harness.hasPendingTimer(500), false);
+    assert.equal(harness.pet.x, 70);
+    assert.equal(harness.pet.y, 80);
+
+    harness.mouseEvents.length = 0;
+    harness.docListeners.pointerup({ pointerId: 7, pointerType: 'pen' });
+    assert.equal(harness.pet.isDragging, false);
+    harness.runTimer(100);
+    // Even with hovered: true, pen release must restore passthrough
+    assert.deepEqual(harness.mouseEvents.at(-1), [true, { forward: true }]);
+    assert.equal(harness.bodyClassList.contains('weather-interaction-muted'), false);
+
+    // pointercancel restores passthrough immediately
+    harness.el.listeners.pointerdown({
+      button: 0,
+      pointerId: 8,
+      pointerType: 'pen',
+      clientX: 80,
+      clientY: 80,
+      preventDefault() {},
+    });
+    harness.mouseEvents.length = 0;
+    harness.docListeners.pointercancel({ pointerId: 8, pointerType: 'pen' });
+    assert.equal(harness.pet.isDragging, false);
+    assert.deepEqual(harness.mouseEvents.at(-1), [true, { forward: true }]);
+  } finally {
+    harness.restore();
+  }
+});
+
+test('pen long-press dispatches contextmenu, keeps interactive, ignores pointerup, and suppresses trailing click', () => {
+  const harness = createPointerHarness({ hovered: true });
+  try {
+    harness.el.listeners.pointerdown({
+      button: 0,
+      pointerId: 11,
+      pointerType: 'pen',
+      clientX: 120,
+      clientY: 140,
+      preventDefault() {},
+    });
+    harness.mouseEvents.length = 0;
+
+    harness.runTimer(500);
+
+    assert.equal(harness.pet.isDragging, false);
+    assert.equal(harness.dragCalls.ended, 1);
+    assert.equal(harness.dispatchedEvents.length, 1);
+    assert.equal(harness.dispatchedEvents[0].type, 'contextmenu');
+    assert.equal(harness.dispatchedEvents[0].clientX, 120);
+    assert.equal(harness.dispatchedEvents[0].clientY, 140);
+    assert.equal(harness.dispatchedEvents[0].button, 2);
+    // Must not restore passthrough when menu opens
+    assert.deepEqual(harness.mouseEvents, []);
+
+    // Trailing pointerup after long-press is a no-op
+    harness.docListeners.pointerup({ pointerId: 11, pointerType: 'pen' });
+    assert.equal(harness.hasPendingTimer(100), false);
+
+    // Trailing click is suppressed
+    let prevented = false;
+    let stoppedImmediate = false;
+    harness.el.listeners.click({
+      preventDefault() { prevented = true; },
+      stopImmediatePropagation() { stoppedImmediate = true; },
+    });
+    assert.equal(prevented, true);
+    assert.equal(stoppedImmediate, true);
+
+    // Second click is not suppressed
+    let secondPrevented = false;
+    harness.el.listeners.click({
+      preventDefault() { secondPrevented = true; },
+      stopImmediatePropagation() {},
+    });
+    assert.equal(secondPrevented, false);
+  } finally {
+    harness.restore();
+  }
+});
+
+test('hover re-arm re-enables mouse events on pointermove and mousemove only when not already muted', () => {
+  const harness = createPointerHarness();
+  try {
+    // Initially unmuted: pointermove re-arms
+    harness.el.listeners.pointermove();
+    assert.deepEqual(harness.mouseEvents, [[false, undefined]]);
+    assert.equal(harness.bodyClassList.contains('weather-interaction-muted'), true);
+
+    // Already muted: mousemove does nothing
+    harness.mouseEvents.length = 0;
+    harness.el.listeners.mousemove();
+    assert.deepEqual(harness.mouseEvents, []);
+
+    // After unmuting: mousemove re-arms
+    harness.bodyClassList.remove('weather-interaction-muted');
+    harness.el.listeners.mousemove();
+    assert.deepEqual(harness.mouseEvents, [[false, undefined]]);
+    assert.equal(harness.bodyClassList.contains('weather-interaction-muted'), true);
+  } finally {
+    harness.restore();
+  }
+});
+
+test('pointerdown deduplicates compatibility mouse events and ignores mismatched pointerIds', () => {
+  const harness = createPointerHarness();
+  try {
+    harness.el.listeners.pointerdown({
+      button: 0,
+      pointerId: 3,
+      pointerType: 'pen',
+      clientX: 60,
+      clientY: 60,
+      preventDefault() {},
+    });
+    // Compatibility mousedown should be ignored without double notifyDragStarted
+    harness.el.listeners.mousedown({
+      button: 0,
+      clientX: 60,
+      clientY: 60,
+      preventDefault() {},
+    });
+    assert.equal(harness.dragCalls.started, 1);
+
+    // Mismatched pointerId and compatibility mousemove/mouseup should be ignored
+    harness.docListeners.pointermove({ pointerId: 99, pointerType: 'pen', clientX: 200, clientY: 200 });
+    harness.docListeners.mousemove({ clientX: 200, clientY: 200 });
+    assert.equal(harness.pet.x, 50);
+
+    harness.docListeners.pointerup({ pointerId: 99, pointerType: 'pen' });
+    harness.docListeners.mouseup({});
+    assert.equal(harness.pet.isDragging, true);
+
+    // Matching pointerId ends drag cleanly
+    harness.docListeners.pointerup({ pointerId: 3, pointerType: 'pen' });
+    assert.equal(harness.pet.isDragging, false);
+    assert.equal(harness.dragCalls.ended, 1);
+  } finally {
+    harness.restore();
+  }
+});
+
+test('handleCursorPositionProbe wakes passthrough on scaled pet hit, guards busy/miss, and coordinates release', () => {
+  const mouseEvents = [];
+  const bodyClassList = createFakeClassList();
+  const originalWindow = global.window;
+  const originalDocument = global.document;
+  const originalSetTimeout = global.setTimeout;
+  const originalClearTimeout = global.clearTimeout;
+  const timers = [];
+
+  global.window = {
+    innerWidth: 800,
+    innerHeight: 600,
+    electronAPI: {
+      setIgnoreMouseEvents(ignore, options) {
+        mouseEvents.push([ignore, options]);
+      },
+      notifyDragStarted() {},
+      notifyDragEnded() {},
+    },
+    addEventListener() {},
+  };
+  global.document = {
+    body: { classList: bodyClassList },
+    createElement() {
+      const element = createFakeDomElement();
+      element.matches = () => true;
+      return element;
+    },
+    addEventListener() {},
+    getElementById() {
+      return createFakeElement(['hidden']);
+    },
+  };
+  const docListeners = {};
+  global.document.addEventListener = (type, cb) => {
+    docListeners[type] = cb;
+  };
+  global.setTimeout = (cb, delay) => {
+    timers.push({ cb, delay });
+    return timers.length;
+  };
+  global.clearTimeout = () => {};
+
+  try {
+    const renderer = new PetRenderer({ appendChild() {} }, null, () => 0.5);
+    const pet = {
+      id: 'probepet',
+      x: 100,
+      y: 200,
+      size: 100, // visual span = 100 * 0.5 = 50 -> [100..150, 200..250]
+      isDragging: false,
+      setState() {},
+    };
+    const el = renderer.createPetElement(pet);
+
+    // Miss outside scaled span
+    assert.equal(renderer.handleCursorPositionProbe({ x: 160, y: 220 }, [pet]), false);
+    assert.equal(renderer._wokenByCursorProbe, false);
+    assert.deepEqual(mouseEvents, []);
+
+    // Open menu blocks probe
+    assert.equal(renderer.handleCursorPositionProbe({ x: 120, y: 220 }, [pet], () => true), false);
+    assert.equal(renderer._wokenByCursorProbe, false);
+
+    // Hit inside scaled span wakes with 3000ms lease
+    assert.equal(renderer.handleCursorPositionProbe({ x: 120, y: 220 }, [pet], () => false), true);
+    assert.equal(renderer._wokenByCursorProbe, true);
+    assert.equal(bodyClassList.contains('weather-interaction-muted'), true);
+    assert.deepEqual(mouseEvents.at(-1), [false, { leaseMs: 3000 }]);
+
+    // Drag end with mouse pointerType while woken by probe renews 3000ms lease instead of infinite false
+    mouseEvents.length = 0;
+    el.listeners.mousedown({ button: 0, clientX: 120, clientY: 220, preventDefault() {} });
+    docListeners.mouseup({});
+    const restoreTimer = timers.find((t) => t.delay === 100);
+    assert.ok(restoreTimer);
+    restoreTimer.cb();
+    assert.deepEqual(mouseEvents.at(-1), [false, { leaseMs: 3000 }]);
+
+    // releaseCursorProbeWake restores passthrough immediately
+    mouseEvents.length = 0;
+    renderer.releaseCursorProbeWake();
+    assert.equal(renderer._wokenByCursorProbe, false);
+    assert.equal(bodyClassList.contains('weather-interaction-muted'), false);
+    assert.deepEqual(mouseEvents.at(-1), [true, { forward: true }]);
+
+    // Re-wake, then real mouseenter clears _wokenByCursorProbe
+    renderer.handleCursorPositionProbe({ x: 120, y: 220 }, [pet]);
+    assert.equal(renderer._wokenByCursorProbe, true);
+    el.listeners.mouseenter();
+    assert.equal(renderer._wokenByCursorProbe, false);
+  } finally {
+    global.window = originalWindow;
+    global.document = originalDocument;
+    global.setTimeout = originalSetTimeout;
+    global.clearTimeout = originalClearTimeout;
+  }
+});

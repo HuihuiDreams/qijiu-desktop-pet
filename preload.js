@@ -14,6 +14,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setIgnoreMouseEvents: (ignore, options) => {
     ipcRenderer.send('set-ignore-mouse-events', ignore, options);
   },
+  onCursorPositionProbe: (callback) => {
+    return subscribeIpc('cursor-position-probe', (_event, point) => callback(point));
+  },
 
   // 数据持久化
   saveData: (key, value) => ipcRenderer.invoke('save-data', key, value),

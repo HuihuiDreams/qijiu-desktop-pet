@@ -8,6 +8,9 @@ const INTERACTION_BUBBLE_HEAD_X = {
   shenjiu: 0.1,
   yueqi: 0.9,
 };
+const LONG_PRESS_MENU_DELAY_MS = 500;
+const LONG_PRESS_MOVE_TOLERANCE_PX = 8;
+const CURSOR_PROBE_WAKE_LEASE_MS = 3000;
 
 /**
  * PetRenderer — 为每个宠物创建和更新 DOM 元素。
@@ -22,6 +25,47 @@ class PetRenderer {
     this.skinPrefix = 'pet-asset://skin/default/';
     /** @type {number[]} 活跃的覆盖层气泡定时器 ID */
     this._overlayBubbleTimers = [];
+    this._wokenByCursorProbe = false;
+  }
+
+  handleCursorPositionProbe(point, pets, isContextMenuOpenFn = null) {
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)
+      || !Array.isArray(pets) || pets.length === 0) {
+      return false;
+    }
+    if (pets.some((p) => p?.isDragging) || isContextMenuOpenFn?.()) {
+      return false;
+    }
+
+    const hit = pets.some((pet) => {
+      if (!pet || !Number.isFinite(pet.x) || !Number.isFinite(pet.y)) return false;
+      const baseSize = Number.isFinite(pet.size) && pet.size > 0 ? pet.size : 96;
+      const span = baseSize * this.getPetVisualScale(pet);
+      return point.x >= pet.x
+        && point.x <= pet.x + span
+        && point.y >= pet.y
+        && point.y <= pet.y + span;
+    });
+
+    if (hit) {
+      this._wokenByCursorProbe = true;
+      document.body?.classList?.add('weather-interaction-muted');
+      window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: CURSOR_PROBE_WAKE_LEASE_MS });
+      return true;
+    }
+
+    if (this._wokenByCursorProbe) {
+      this._wokenByCursorProbe = false;
+      document.body?.classList?.remove('weather-interaction-muted');
+    }
+    return false;
+  }
+
+  releaseCursorProbeWake() {
+    if (!this._wokenByCursorProbe) return;
+    this._wokenByCursorProbe = false;
+    document.body?.classList?.remove('weather-interaction-muted');
+    window.electronAPI?.setIgnoreMouseEvents?.(true, { forward: true });
   }
 
   /**
@@ -160,6 +204,7 @@ class PetRenderer {
 
     // 鼠标事件：切换点击穿透 (防止遮挡后方窗口)
     el.addEventListener('mouseenter', () => {
+      this._wokenByCursorProbe = false;
       setWeatherInteractionMuted(true);
       window.electronAPI.setIgnoreMouseEvents(false);
     });
@@ -177,21 +222,94 @@ class PetRenderer {
       }
     });
 
-    // === 拖拽支持 ===
+    // 当笔/触控抬起或菜单关闭后，指针仍停留在宠物上并恢复了穿透时，
+    // 下一次在宠物上方移动（如 Pencil 悬停或再次轻移）需主动重激活交互，无需先移出再移入。
+    const ensureInteractiveOnHover = () => {
+      if (pet.isDragging || isContextMenuOpen()) return;
+      if (document.body?.classList?.contains?.('weather-interaction-muted')) return;
+      setWeatherInteractionMuted(true);
+      window.electronAPI.setIgnoreMouseEvents(false);
+    };
+    el.addEventListener('pointermove', ensureInteractiveOnHover);
+    el.addEventListener('mousemove', ensureInteractiveOnHover);
+
+    // === 拖拽与触控笔长按右键支持 ===
     let dragOffsetX = 0;
     let dragOffsetY = 0;
     let dragWatchdogTimer = null;
+    let activePointerId = null;
+    let activePointerType = 'mouse';
+    let lastEndedPointerType = 'mouse';
+    let pressStartX = 0;
+    let pressStartY = 0;
+    let hasDraggedPastThreshold = false;
+    let longPressTimer = null;
+    let suppressNextClick = false;
+    let suppressClickTimer = null;
+
+    const isNonHoverPointerType = (pointerType) => pointerType === 'pen' || pointerType === 'touch';
+
+    const clearLongPressTimer = () => {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    };
+    const clearSuppressNextClick = () => {
+      suppressNextClick = false;
+      if (suppressClickTimer) {
+        clearTimeout(suppressClickTimer);
+        suppressClickTimer = null;
+      }
+    };
+    const armSuppressNextClick = () => {
+      clearSuppressNextClick();
+      suppressNextClick = true;
+      suppressClickTimer = setTimeout(clearSuppressNextClick, 1000);
+    };
+    const dispatchLongPressContextMenu = (clientX, clientY) => {
+      if (typeof el.dispatchEvent !== 'function') return;
+      const event = typeof MouseEvent === 'function'
+        ? new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY,
+          button: 2,
+        })
+        : {
+          type: 'contextmenu',
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY,
+          button: 2,
+          preventDefault() {},
+          stopPropagation() {},
+        };
+      el.dispatchEvent(event);
+    };
+
     const restoreMousePassthrough = () => {
       setWeatherInteractionMuted(false);
       window.electronAPI.setIgnoreMouseEvents(true, { forward: true });
     };
-    // 拖拽结束时指针几乎总停在宠物上，此时不会再触发 mouseenter。
-    // 若这里直接恢复穿透，下一次点击会落到宠物下方的应用，
-    // 所以指针仍在宠物上或菜单已打开时保持可交互，交给 mouseleave 恢复穿透。
+    // 拖拽结束时鼠标指针几乎总停在宠物上，此时不会再触发 mouseenter。
+    // 若直接恢复穿透，下一次点击会落到下方的应用，所以鼠标悬停时保持可交互，交给 mouseleave 恢复。
+    // 但笔/触控抬起后没有可靠的悬停离开事件，必须恢复穿透以免截走 iPad 上其他应用的点击。
     const restoreMousePassthroughIfIdle = () => {
       if (pet.isDragging) return;
       // 菜单打开时由 ContextMenu 的租约续期负责，这里不去取消它
       if (isContextMenuOpen()) return;
+      if (isNonHoverPointerType(lastEndedPointerType)) {
+        restoreMousePassthrough();
+        return;
+      }
+      if (this._wokenByCursorProbe) {
+        // 无悬停的随航笔/触控通过光标轮询唤醒时往往报告为 mouse；续约有限租期，既支持连续点按/长按，又会在超时后自动恢复穿透。
+        window.electronAPI.setIgnoreMouseEvents(false, { leaseMs: CURSOR_PROBE_WAKE_LEASE_MS });
+        return;
+      }
       if (el.matches?.(':hover')) {
         // 拖拽期间下发的 1000ms 租约仍在主进程计时，到期会把窗口改回穿透；
         // 发送不带 leaseMs 的调用来取消它，保持可交互直到 mouseleave。
@@ -217,9 +335,13 @@ class PetRenderer {
       }
     };
     const finishDrag = (restoreImmediately = false) => {
+      clearLongPressTimer();
       if (!pet.isDragging) return;
 
       clearDragWatchdog();
+      lastEndedPointerType = activePointerType;
+      activePointerId = null;
+      activePointerType = 'mouse';
       pet.isDragging = false;
       pet.idleTimer = 2000 + Math.random() * 3000;
       keepPetReachable();
@@ -236,33 +358,92 @@ class PetRenderer {
       clearDragWatchdog();
       dragWatchdogTimer = setTimeout(() => finishDrag(true), 1200);
     };
+    const triggerLongPressContextMenu = () => {
+      if (!pet.isDragging || hasDraggedPastThreshold) return;
 
-    el.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return; // 仅支持左键拖拽
-      e.preventDefault();
+      clearLongPressTimer();
+      clearDragWatchdog();
+      lastEndedPointerType = activePointerType;
+      activePointerId = null;
+      activePointerType = 'mouse';
+      pet.isDragging = false;
+      armSuppressNextClick();
+      if (window.electronAPI.notifyDragEnded) window.electronAPI.notifyDragEnded();
+      dispatchLongPressContextMenu(pressStartX, pressStartY);
+    };
+
+    const handlePressStart = (e, isPointerEvent) => {
+      if (e.button !== 0) return; // 仅支持主键/笔尖按下
+      if (!isPointerEvent && (pet.isDragging || activePointerId !== null)) return;
+      if (isPointerEvent && pet.isDragging) return;
+
+      e.preventDefault?.();
+      clearSuppressNextClick();
+      activePointerId = isPointerEvent && e.pointerId !== undefined ? e.pointerId : null;
+      activePointerType = isPointerEvent && typeof e.pointerType === 'string' ? e.pointerType : 'mouse';
+      pressStartX = Number.isFinite(e.clientX) ? e.clientX : 0;
+      pressStartY = Number.isFinite(e.clientY) ? e.clientY : 0;
+      hasDraggedPastThreshold = false;
+
       pet.isDragging = true;
       setWeatherInteractionMuted(true);
       pet.setState('idle');
       pet.idleTimer = 3000; // 拖拽放下后暂停行走一段时间
-      dragOffsetX = e.clientX - pet.x;
-      dragOffsetY = e.clientY - pet.y;
+      dragOffsetX = pressStartX - pet.x;
+      dragOffsetY = pressStartY - pet.y;
       window.electronAPI.setIgnoreMouseEvents(false, { leaseMs: 1000 });
       if (window.electronAPI.notifyDragStarted) window.electronAPI.notifyDragStarted();
       refreshDragWatchdog();
-    });
+      clearLongPressTimer();
+      longPressTimer = setTimeout(triggerLongPressContextMenu, LONG_PRESS_MENU_DELAY_MS);
+    };
 
-    document.addEventListener('mousemove', (e) => {
+    const handlePressMove = (e, isPointerEvent) => {
       if (!pet.isDragging) return;
-      pet.x = e.clientX - dragOffsetX;
-      pet.y = e.clientY - dragOffsetY;
+      if (isPointerEvent && activePointerId !== null && e.pointerId !== activePointerId) return;
+      if (!isPointerEvent && activePointerId !== null) return;
+
+      const moveX = Number.isFinite(e.clientX) ? e.clientX : pressStartX;
+      const moveY = Number.isFinite(e.clientY) ? e.clientY : pressStartY;
+      if (!hasDraggedPastThreshold && Math.hypot(moveX - pressStartX, moveY - pressStartY) > LONG_PRESS_MOVE_TOLERANCE_PX) {
+        hasDraggedPastThreshold = true;
+        clearLongPressTimer();
+      }
+
+      if (!isNonHoverPointerType(activePointerType) || hasDraggedPastThreshold) {
+        pet.x = moveX - dragOffsetX;
+        pet.y = moveY - dragOffsetY;
+      }
       window.electronAPI.setIgnoreMouseEvents(false, { leaseMs: 1000 });
       refreshDragWatchdog();
+    };
+
+    const handlePressEnd = (e, isPointerEvent, restoreImmediately = false) => {
+      if (isPointerEvent && activePointerId !== null && e.pointerId !== activePointerId) return;
+      if (!isPointerEvent && activePointerId !== null) return;
+
+      if (!pet.isDragging) {
+        activePointerId = null;
+        activePointerType = 'mouse';
+        return;
+      }
+      finishDrag(restoreImmediately);
+    };
+
+    el.addEventListener('pointerdown', (e) => handlePressStart(e, true));
+    el.addEventListener('mousedown', (e) => handlePressStart(e, false));
+    el.addEventListener('click', (e) => {
+      if (!suppressNextClick) return;
+      clearSuppressNextClick();
+      e.preventDefault?.();
+      e.stopImmediatePropagation?.();
     });
 
-    document.addEventListener('mouseup', (e) => {
-      finishDrag();
-      // 在短暂延迟后恢复点击穿透 (让 mouseleave 能够正常触发)
-    });
+    document.addEventListener('pointermove', (e) => handlePressMove(e, true));
+    document.addEventListener('mousemove', (e) => handlePressMove(e, false));
+    document.addEventListener('pointerup', (e) => handlePressEnd(e, true, false));
+    document.addEventListener('pointercancel', (e) => handlePressEnd(e, true, true));
+    document.addEventListener('mouseup', (e) => handlePressEnd(e, false, false));
 
     window.addEventListener('blur', () => finishDrag(true));
 

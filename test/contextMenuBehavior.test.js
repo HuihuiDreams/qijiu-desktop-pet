@@ -503,3 +503,47 @@ test('src/index.html context menu uses popover="manual" and semantic button item
     assert.doesNotMatch(item, /role="menuitem"/);
   }
 });
+
+test('ContextMenu action tap with pen pointerType restores click-through even when .pet:hover is active', () => withContextMenuHarness(({ menu, items, mouseCalls, bodyClassList }) => {
+  global.document.querySelector = (selector) => (selector === '.pet:hover' ? {} : null);
+  const contextMenu = new ContextMenu({
+    feed() { return true; },
+  });
+  contextMenu.show(createPet(), 100, 100);
+  mouseCalls.length = 0;
+
+  const feedItem = items.find((item) => item.dataset.action === 'feed');
+  feedItem.listeners.pointerdown({
+    button: 0,
+    pointerType: 'pen',
+    currentTarget: feedItem,
+  });
+
+  assert.equal(menu.classList.contains('hidden'), true);
+  assert.equal(bodyClassList.contains('weather-interaction-muted'), false);
+  assert.deepEqual(mouseCalls.at(-1), [true, { forward: true }]);
+}));
+
+test('ContextMenu outside pointerdown with pen restores click-through on background and preserves interaction on pet', () => withContextMenuHarness(({ menu, mouseCalls, bodyClassList }) => {
+  const contextMenu = new ContextMenu({});
+  contextMenu.show(createPet(), 100, 100);
+  mouseCalls.length = 0;
+
+  // Background tap restores click-through
+  const bgTarget = createElement();
+  bgTarget.closest = () => null;
+  global.document.listeners.pointerdown({ pointerType: 'pen', target: bgTarget });
+  assert.equal(menu.classList.contains('hidden'), true);
+  assert.equal(bodyClassList.contains('weather-interaction-muted'), false);
+  assert.deepEqual(mouseCalls.at(-1), [true, { forward: true }]);
+
+  // Reopen menu, then tap on a pet target: closes menu without restoring passthrough
+  contextMenu.show(createPet(), 100, 100);
+  mouseCalls.length = 0;
+  const petTarget = createElement();
+  petTarget.closest = (selector) => (selector === '.pet' ? petTarget : null);
+  global.document.listeners.pointerdown({ pointerType: 'pen', target: petTarget });
+  assert.equal(menu.classList.contains('hidden'), true);
+  assert.equal(bodyClassList.contains('weather-interaction-muted'), true);
+  assert.deepEqual(mouseCalls, []);
+}));

@@ -707,4 +707,93 @@ test('PetWindow - Lifecycle and Methods', async (t) => {
       Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
     }
   });
+
+  await t.test('darwin multi-display cursor probe detects cursor jumps over bounds without looping', () => {
+    const originalPlatform = process.platform;
+    const origGetAllDisplays = electronMock.screen.getAllDisplays;
+    const origGetCursorScreenPoint = electronMock.screen.getCursorScreenPoint;
+    const origSetTimeout = global.setTimeout;
+    const origClearTimeout = global.clearTimeout;
+
+    let cursor = { x: 0, y: 0 };
+    let displays = [{ id: 1 }, { id: 2 }];
+    const sentProbes = [];
+    const scheduledTimeouts = [];
+
+    try {
+      Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+      electronMock.screen.getAllDisplays = () => displays;
+      electronMock.screen.getCursorScreenPoint = () => ({ ...cursor });
+      global.setTimeout = (cb, ms) => {
+        scheduledTimeouts.push({ cb, ms });
+        return scheduledTimeouts.length;
+      };
+      global.clearTimeout = () => {};
+
+      PetWindow.init(createMockDeps());
+      PetWindow.createWindow();
+      const win = windowManager.mainWindow;
+      win.getBounds = () => ({ x: 1000, y: 100, width: 800, height: 600 });
+      win.webContents.send = (channel, payload) => {
+        if (channel === 'cursor-position-probe') {
+          sentProbes.push(payload);
+        }
+      };
+
+      // Move cursor outside bounds -> ignored
+      cursor = { x: 200, y: 200 };
+      PetWindow.probeCursorPositionForPassthrough();
+      assert.deepEqual(sentProbes, []);
+
+      // Move cursor inside bounds -> emits relative coordinates
+      cursor = { x: 1250, y: 340 };
+      PetWindow.probeCursorPositionForPassthrough();
+      assert.deepEqual(sentProbes, [{ x: 250, y: 240 }]);
+
+      // Stationary cursor -> does not re-emit
+      PetWindow.probeCursorPositionForPassthrough();
+      assert.equal(sentProbes.length, 1);
+
+      // Single-display mode -> ignored
+      displays = [{ id: 1 }];
+      cursor = { x: 1300, y: 360 };
+      PetWindow.probeCursorPositionForPassthrough();
+      assert.equal(sentProbes.length, 1);
+      displays = [{ id: 1 }, { id: 2 }];
+
+      // Non-passthrough state -> ignored
+      PetWindow.setPetWindowMousePassthrough(false, { leaseMs: 3000 });
+      cursor = { x: 1350, y: 380 };
+      PetWindow.probeCursorPositionForPassthrough();
+      assert.equal(sentProbes.length, 1);
+
+      // Lease expires -> restores passthrough, seeds lastProbedCursor so stationary cursor does NOT loop
+      assert.equal(scheduledTimeouts.length, 1);
+      scheduledTimeouts[0].cb();
+      PetWindow.probeCursorPositionForPassthrough();
+      assert.equal(sentProbes.length, 1);
+
+      // Moving to new point inside bounds after expiry probes again
+      cursor = { x: 1400, y: 400 };
+      PetWindow.probeCursorPositionForPassthrough();
+      assert.deepEqual(sentProbes, [{ x: 250, y: 240 }, { x: 400, y: 300 }]);
+
+      // Windows platform -> ignored
+      Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+      cursor = { x: 1420, y: 420 };
+      PetWindow.probeCursorPositionForPassthrough();
+      assert.equal(sentProbes.length, 2);
+
+      win.trigger('closed');
+    } finally {
+      PetWindow.stopDarwinCursorProbeWatcher();
+      Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
+      if (origGetAllDisplays === undefined) delete electronMock.screen.getAllDisplays;
+      else electronMock.screen.getAllDisplays = origGetAllDisplays;
+      if (origGetCursorScreenPoint === undefined) delete electronMock.screen.getCursorScreenPoint;
+      else electronMock.screen.getCursorScreenPoint = origGetCursorScreenPoint;
+      global.setTimeout = origSetTimeout;
+      global.clearTimeout = origClearTimeout;
+    }
+  });
 });

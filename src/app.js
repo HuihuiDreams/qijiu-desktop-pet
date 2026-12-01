@@ -377,6 +377,21 @@
     shenjiu.idleTimer = 2000;
   });
 
+  // macOS 多屏无悬停随航笔/触控兜底：主进程光标坐标变化命中宠物时暂时解除穿透
+  window.electronAPI.onCursorPositionProbe?.((point) => {
+    if (!isVisible || screensaverSystem.isActive()) return;
+    renderer.handleCursorPositionProbe(point, pets, () => contextMenu.isOpen());
+  });
+
+  const handleBackgroundTapDuringProbeWake = (e) => {
+    if (!renderer._wokenByCursorProbe) return;
+    if (contextMenu.isOpen()) return;
+    if (e?.target?.closest?.('.pet, #context-menu')) return;
+    renderer.releaseCursorProbeWake();
+  };
+  document.addEventListener('pointerdown', handleBackgroundTapDuringProbeWake);
+  document.addEventListener('mousedown', handleBackgroundTapDuringProbeWake);
+
   // 隐藏/显示桌宠（来自系统托盘菜单）
   window.electronAPI.onTogglePetVisibility((visible, state) => {
     setDebugVisibility(visible, state);

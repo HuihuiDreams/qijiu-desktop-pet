@@ -123,7 +123,7 @@ qijiu-desktop-pet/
 ├─ src/main/DisplayService.js           # 多屏几何服务 init(deps) 模块：虚拟桌面边界、屏幕信息广播、窗口锁定/适配/跨屏迁移、拖拽轮询、活动窗口 bounds/displays 查询（与 displayFitScheduler 同归本模块以消除循环依赖）
 ├─ src/main/TrayManager.js              # 系统托盘管理：精简托盘菜单（实时行为控制、状态/静修/选肤/统一设置入口、更新与退出）
 ├─ src/main/windows/WindowManager.js    # 窗口实例中心：统一持有和管理所有 BrowserWindow (主窗口、状态窗、番茄钟、选肤窗、统一设置窗、更新进度窗)
-├─ src/main/windows/PetWindow.js        # 主宠物透明窗口 init(deps) 模块：createWindow/置顶守卫/鼠标穿透/二次启动唤回，deps 注入 app/StoreManager（调试参数与启动缓存清理）及 DisplayService/WindowAwarenessService/PetVisibilityService/MeetingDetectorController/WeatherSyncController；did-finish-load/closed 是全应用集成点；主窗口 `closed` 时一并关闭状态、番茄钟、选肤、统一设置与更新进度窗口；持有 Windows 全屏 RDP 抑制状态（由 `onActiveWindowChanged` 采样驱动，任一桌宠子窗口持有焦点时解除，导出 `isFullscreenRdpSuppressed` / `isHiddenForFullscreenRdp` / `forgetFullscreenRdpRestore` 供久坐提醒、屏保、托盘与状态窗使用）
+├─ src/main/windows/PetWindow.js        # 主宠物透明窗口 init(deps) 模块：createWindow/置顶守卫/鼠标穿透（含 macOS 多屏 `cursor-position-probe` 100ms 光标变化唤醒兜底）/二次启动唤回，deps 注入 app/StoreManager（调试参数与启动缓存清理）及 DisplayService/WindowAwarenessService/PetVisibilityService/MeetingDetectorController/WeatherSyncController；did-finish-load/closed 是全应用集成点；主窗口 `closed` 时一并关闭状态、番茄钟、选肤、统一设置与更新进度窗口；持有 Windows 全屏 RDP 抑制状态（由 `onActiveWindowChanged` 采样驱动，任一桌宠子窗口持有焦点时解除，导出 `isFullscreenRdpSuppressed` / `isHiddenForFullscreenRdp` / `forgetFullscreenRdpRestore` 供久坐提醒、屏保、托盘与状态窗使用）
 ├─ src/main/services/FinalSaveService.js # 退出前最终保存协议：requestRendererFinalSave/installFinalSaveBeforeClose，向渲染进程请求最后一次保存并等待 ack 或超时后放行窗口关闭
 ├─ src/main/windows/StatusWindow.js     # 独立状态窗口 init(deps) 模块：创建/显示/永久 pop-up-menu 置顶（低于主宠 screen-saver 层）与跨 Space 支持/打开、聚焦及 Windows 下移动/点击时重申主窗置顶/隐藏/更新/尺寸调整 + 对应 IPC，内部持有 lastStatusWindowData
 ├─ src/main/windows/SkinSelectorWindow.js # 选肤画廊窗口 init(deps) 模块：默认 800×520 并按 display.workArea 安全夹紧初始宽高与位置、普通层级与 180ms 置顶脉冲、预览/确认/取消会话状态机与关闭防重入回滚
@@ -222,7 +222,7 @@ qijiu-desktop-pet/
 │  │  └─ i18n.js                        # zh / en / ja 多语言字典
 │  ├─ pet/
 │  │  ├─ Pet.js                         # 宠物实体状态：位置、方向、数值、动作状态；applyScale 接收当前显示器 scaleRatio，按视觉尺寸差锚定脚底并同步移动目标
-│  │  ├─ PetRenderer.js                 # 宠物 DOM 渲染、交互事件绑定、拖拽入口；体型预览/回滚时复用现有互动叠加图和气泡更新几何位置，保留动画与气泡到期时间
+│  │  ├─ PetRenderer.js                 # 宠物 DOM 渲染、交互事件绑定（鼠标 + Pointer Events 触控笔/长按右键 + `cursor-position-probe` 唤醒命中检测）、拖拽入口；体型预览/回滚时复用现有互动叠加图和气泡更新几何位置，保留动画与气泡到期时间
 │  │  └─ SpriteView.js                  # 基于状态的图片帧播放、预加载和切换稳定性处理
 │  ├─ systems/
 │  │  ├─ AmbientDialogueSystem.js       # 闲聊/状态警告/深夜梦话节奏调度：update(deltaMs) 每帧推进两个计时器（app.js 拆分 Phase R3）

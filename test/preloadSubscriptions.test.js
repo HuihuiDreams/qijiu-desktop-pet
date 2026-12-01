@@ -21,6 +21,7 @@ test('preload subscriptions are centralized through subscribeIpc cleanup helper'
 test('preload on* APIs return cleanup functions from subscribeIpc', () => {
   const expectedChannels = [
     'save-before-quit',
+    'cursor-position-probe',
     'screen-info',
     'active-window-info',
     'toggle-status-panel',

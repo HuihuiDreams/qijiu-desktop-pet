@@ -116,7 +116,7 @@ class ContextMenu {
       const action = item.dataset?.action;
       if (action) {
         this.handleAction(action);
-        this.hide();
+        this.hide({ pointerType: e?.pointerType });
       }
     };
 
@@ -151,7 +151,8 @@ class ContextMenu {
     // 点击其他地方时关闭菜单（支持 pointerdown 与 mousedown）
     const handleOutsideDismiss = (e) => {
       if (this.isOpen() && !this.menuEl.contains(e.target)) {
-        this.hide();
+        const preserveInteraction = Boolean(e?.target?.closest?.('.pet'));
+        this.hide({ pointerType: e?.pointerType, preserveInteraction });
       }
     };
     document.addEventListener('pointerdown', handleOutsideDismiss);
@@ -278,7 +279,7 @@ class ContextMenu {
     window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
   }
 
-  hide() {
+  hide(options = {}) {
     try {
       this.menuEl.hidePopover?.();
     } catch (_) {}
@@ -289,6 +290,16 @@ class ContextMenu {
     this.menuEl.classList.remove('context-menu--yueqi', 'context-menu--shenjiu');
     delete this.menuEl.dataset.petId;
     this.currentPet = null;
+
+    const isNonHoverPointer = options?.pointerType === 'pen' || options?.pointerType === 'touch';
+    if (isNonHoverPointer) {
+      if (options?.preserveInteraction) {
+        return;
+      }
+      document.body?.classList?.remove('weather-interaction-muted');
+      window.electronAPI?.setIgnoreMouseEvents?.(true, { forward: true });
+      return;
+    }
 
     // ESC 等方式关闭菜单时指针可能仍停在宠物上，此时不会再触发宠物的 mouseenter；
     // 若直接恢复穿透，下一次点击会落到宠物下方的应用。保持可交互（不带 leaseMs，
