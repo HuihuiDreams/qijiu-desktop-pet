@@ -90,7 +90,7 @@ Stylus & iPad Sidecar Compatibility:
 - Supported:
   - Mac trackpad or a mouse connected directly to your Mac (move the cursor onto the iPad display to click, drag, and right-click, or use "🖥️ Switch Screen" in the tray menu to move pets back to the Mac).
   - Official Apple Pencil on iPad models with Apple Pencil Hover (e.g. M2/M4 iPad Pro, M2/M3 iPad Air): hovering near the screen wakes pet interaction and supports tapping, dragging, and pressing for 0.5s to open the menu.
-  - Windows touchscreens and standard styluses (e.g. Surface Pen, Wacom; not individually verified on every model—if the first tap passes through, tap once more in place).
+  - Windows touchscreens and standard styluses (e.g. Surface Pen, Wacom; not individually verified on every model—if the first tap passes through, try tapping once more in place).
 - Not Supported (macOS Sidecar system limitations):
   - Passive uncharged capacitive styluses (rubber-tip / disc-tip pens emulating finger touch) and single-finger touch.
   - Apple Pencils or third-party active styluses without Hover that do not move the macOS system cursor on tap (while the transparent overlay is click-through, macOS does not notify DeskPet before delivering the tap to underlying apps).
