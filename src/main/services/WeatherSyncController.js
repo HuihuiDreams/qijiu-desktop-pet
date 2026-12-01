@@ -152,8 +152,8 @@ async function startWeatherSync() {
       weatherSyncTimer = null;
       let nextPayload = null;
       try {
-        // 退避定时器到期时重置服务层失败缓存，避免因时钟微弱抖动再次命中 FALLBACK_TTL_MS 跳过请求
-        nextPayload = await doFetch({ bypassFallbackCache: isFallback });
+        // 定时唤醒统一重置服务层失败缓存，避免因边界时钟抖动命中 FALLBACK_TTL_MS 跳过请求
+        nextPayload = await doFetch({ bypassFallbackCache: true });
       } catch (err) {
         console.error('Scheduled weather fetch failed:', err);
         nextPayload = { fallback: true };

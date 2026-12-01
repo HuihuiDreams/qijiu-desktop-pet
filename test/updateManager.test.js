@@ -971,3 +971,96 @@ test('isNewerVersion compares semver versions with prefix and pre-release suppor
   assert.equal(isNewerVersion(null, '0.11.2'), false);
 });
 
+test('checkForUpdatesFromTray ignores re-entry while an update dialog is still open', async () => {
+  let dialogCount = 0;
+  let fetchCount = 0;
+  let resolveDialog = null;
+
+  const manager = createUpdateManager({
+    isMac: true,
+    fetchImpl: async () => {
+      fetchCount += 1;
+      return {
+        ok: true,
+        async json() {
+          return { tag_name: 'v2.0.0' };
+        },
+      };
+    },
+  });
+
+  manager.initUpdateManager({
+    app: {
+      isPackaged: true,
+      getVersion: () => '1.0.0',
+    },
+    dialog: {
+      showMessageBox: () => {
+        dialogCount += 1;
+        return new Promise((resolve) => {
+          resolveDialog = resolve;
+        });
+      },
+    },
+    t: (k) => k,
+  });
+
+  const firstRun = manager.checkForUpdatesFromTray();
+  // Yield until fetchImpl resolves and showMessageBox is opened
+  for (let i = 0; i < 5 && !resolveDialog; i += 1) {
+    await new Promise((r) => setImmediate(r));
+  }
+  assert.equal(dialogCount, 1);
+
+  await manager.checkForUpdatesFromTray();
+  assert.equal(dialogCount, 1, 'second tray click must not stack another dialog while dialog is open');
+  assert.equal(fetchCount, 1);
+
+  resolveDialog({ response: 1 });
+  await firstRun;
+});
+
+test('checkForUpdatesFromTray resets checking state and closes progress UI when autoUpdater returns null', async () => {
+  const progressValues = [];
+  let progressUiClosed = 0;
+  let showCheckingCalls = 0;
+
+  const manager = createUpdateManager({
+    isMac: false,
+    getAutoUpdater: () => ({
+      autoDownload: true,
+      autoInstallOnAppQuit: true,
+      on() {},
+      async checkForUpdates() {
+        return null;
+      },
+    }),
+    getLog: () => ({ error() {} }),
+  });
+
+  manager.initUpdateManager({
+    app: {
+      isPackaged: true,
+      getVersion: () => '1.0.0',
+    },
+    dialog: {
+      showMessageBox: async () => ({ response: 0 }),
+    },
+    getMainWindow: () => ({
+      isDestroyed: () => false,
+      setProgressBar: (value) => progressValues.push(value),
+    }),
+    updateProgressUi: {
+      showChecking: () => { showCheckingCalls += 1; },
+      close: () => { progressUiClosed += 1; },
+    },
+  });
+
+  await manager.checkForUpdatesFromTray();
+
+  assert.equal(showCheckingCalls, 1);
+  assert.equal(manager._getState().checking, false);
+  assert.deepEqual(progressValues, [-1]);
+  assert.equal(progressUiClosed, 1);
+});
+

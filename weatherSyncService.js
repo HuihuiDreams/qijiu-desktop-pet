@@ -330,12 +330,14 @@ async function fetchWeather(settings, provider = defaultProvider) {
 
   const now = Date.now();
   const ttlMs = settings.refreshIntervalMinutes * 60 * 1000;
+  const ageMs = now - lastWeatherFetchTime;
 
   if (
     currentWeatherData &&
     currentWeatherCoords?.lat === settings.lat &&
     currentWeatherCoords?.lon === settings.lon &&
-    (now - lastWeatherFetchTime) < ttlMs
+    ageMs >= 0 &&
+    ageMs < ttlMs
   ) {
     return currentWeatherData;
   }

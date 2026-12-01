@@ -355,4 +355,50 @@ test('SkinService - Utility Functions', async (t) => {
     const keys = SkinService.getAvailableOverlayKeys('default');
     assert.ok(Array.isArray(keys));
   });
+
+  await t.test('report-skin-loaded tolerates null result without throwing', async () => {
+    const deps = createMockDeps();
+    SkinService.init(deps);
+
+    const res = await mockIpcHandlers['report-skin-loaded'](
+      { sender: mockMainWindow.webContents },
+      'default',
+      null,
+    );
+    assert.deepEqual(res, { success: true, data: { skinId: 'default', success: true } });
+  });
+
+  await t.test('resolvePomodoroAsset forwards appPath and falls back to default when asset inspection throws', () => {
+    const originalLoad = Module._load;
+    const originalGetAppPath = mockApp.getAppPath;
+    const servicePath = require.resolve('../src/main/services/SkinService');
+    const seenOptions = [];
+    delete require.cache[servicePath];
+    mockApp.getAppPath = () => '/mock/app/path';
+
+    Module._load = function patchedLoad(request, parent, isMain) {
+      if (request === '../../../protectedAssetLoader') {
+        return {
+          createAssetUrl: (id) => `pet-asset://${id}`,
+          listAvailableSkinIds: () => ['default', 'birds'],
+          hasProtectedAsset: (_assetId, opts) => {
+            seenOptions.push(opts);
+            throw new Error('corrupt manifest');
+          },
+        };
+      }
+      return originalLoad.apply(this, arguments);
+    };
+
+    try {
+      const freshSkinService = require('../src/main/services/SkinService');
+      const url = freshSkinService.resolvePomodoroAsset('birds', 'meditate.webp');
+      assert.equal(url, 'pet-asset://skin/default/meditate.webp');
+      assert.ok(seenOptions.some((opts) => opts && opts.appPath === '/mock/app/path'));
+    } finally {
+      mockApp.getAppPath = originalGetAppPath;
+      Module._load = originalLoad;
+      delete require.cache[servicePath];
+    }
+  });
 });

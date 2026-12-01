@@ -137,16 +137,16 @@
   - **验证命令**：`node --test test/autoLaunchService.test.js test/breakReminderService.test.js test/finalSaveService.behavior.test.js test/appLifecycle.behavior.test.js test/trayManager.test.js`
   - [ ] **【Windows 实机待验证 — W6】**：见文末验证清单 W6。
 
-- [ ] **Task 3.4：`updateManager` 弹窗防重入/空返回复位、`SkinService` 容错与天气定时刷新防抖动命中缓存**
+- [x] **Task 3.4：`updateManager` 弹窗防重入/空返回复位、`SkinService` 容错与天气定时刷新防抖动命中缓存**
   - **涉及文件**：[updateManager.js](../../updateManager.js)、[src/main/services/SkinService.js](../../src/main/services/SkinService.js)、[weatherSyncService.js](../../weatherSyncService.js)、[src/main/services/WeatherSyncController.js](../../src/main/services/WeatherSyncController.js)、[src/systems/PomodoroSystem.js](../../src/systems/PomodoroSystem.js)、对应单测
   - **实现要点**：
-    - [ ] `updateManager.js`：弹窗显示期间互斥阻止托盘重复检查；`autoUpdater.checkForUpdates()` 返回 `null` 时复位 `checking: false` 并关闭进度窗。
-    - [ ] `SkinService.js`：`hasSkinAsset`/`resolvePomodoroAsset` 统一传入 `appPath` 并为 `resolvePomodoroAsset` 包裹 `try/catch`（防损坏 `manifest.json` 破坏托盘菜单构建），`report-skin-loaded` 防 `result === null`。
-    - [ ] `WeatherSyncController` 周期刷新显式强制绕过内存缓存，`weatherSyncService` 校验 `age >= 0 && age < ttlMs`；`PomodoroSystem.getSnapshot()` 已完成会话固定返回 `remainingMs: 0, progress: 1`，运行中钳制 `remainingMs <= durationMs`。
+    - [x] `updateManager.js`：弹窗显示期间互斥阻止托盘重复检查；`autoUpdater.checkForUpdates()` 返回 `null` 时复位 `checking: false` 并关闭进度窗。
+    - [x] `SkinService.js`：`hasSkinAsset`/`resolvePomodoroAsset` 统一传入 `appPath` 并为 `resolvePomodoroAsset` 包裹 `try/catch`（防损坏 `manifest.json` 破坏托盘菜单构建），`report-skin-loaded` 防 `result === null`。
+    - [x] `WeatherSyncController` 周期刷新显式强制绕过内存缓存，`weatherSyncService` 校验 `age >= 0 && age < ttlMs`；`PomodoroSystem.getSnapshot()` 已完成会话固定返回 `remainingMs: 0, progress: 1`，运行中钳制 `remainingMs <= durationMs`。
   - **验证命令**：`node --test test/updateManager.test.js test/skinService.test.js test/weatherSyncService.test.js test/weatherSyncController.behavior.test.js test/pomodoroSystem.test.js`
 
 ### Checkpoint 3（Phase 3 完成门禁）
-- [ ] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过。
+- [x] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过。
 
 ---
 

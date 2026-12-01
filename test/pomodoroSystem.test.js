@@ -58,3 +58,23 @@ test('PomodoroSystem normalizes unsafe durations to the default', () => {
   assert.equal(snapshot.durationMinutes, 25);
   assert.equal(snapshot.durationMs, 25 * 60 * 1000);
 });
+
+test('PomodoroSystem clamps remainingMs on backward clock jump and keeps completed state terminal', () => {
+  const system = new PomodoroSystem();
+  system.start(10, 10_000);
+
+  const backwardWhileRunning = system.getSnapshot(2_000);
+  assert.equal(backwardWhileRunning.status, 'running');
+  assert.equal(backwardWhileRunning.remainingMs, 10 * 60 * 1000);
+  assert.equal(backwardWhileRunning.progress, 0);
+
+  const completed = system.getSnapshot(10_000 + 10 * 60 * 1000 + 500);
+  assert.equal(completed.status, 'completed');
+  assert.equal(completed.remainingMs, 0);
+  assert.equal(completed.progress, 1);
+
+  const backwardAfterCompleted = system.getSnapshot(10_500);
+  assert.equal(backwardAfterCompleted.status, 'completed');
+  assert.equal(backwardAfterCompleted.remainingMs, 0);
+  assert.equal(backwardAfterCompleted.progress, 1);
+});

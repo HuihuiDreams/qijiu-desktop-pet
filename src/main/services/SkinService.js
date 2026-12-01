@@ -62,8 +62,9 @@ function init(dependencies) {
     if (!isSenderMainWindow(event, deps.windowManager?.mainWindow)) {
       return createIpcFailure('FORBIDDEN', 'Skin report access denied');
     }
-    const success = result.success !== false;
-    recordSkinLoadResult(skinId, success, result.error || null, result.requestId);
+    const safeResult = result && typeof result === 'object' ? result : {};
+    const success = safeResult.success !== false;
+    recordSkinLoadResult(skinId, success, safeResult.error || null, safeResult.requestId);
     return createIpcSuccess({ skinId, success });
   });
 
@@ -263,15 +264,19 @@ let cachedAvailableSkins = null;
 let cachedAvailableSkinsTimestamp = 0;
 const SKINS_CACHE_TTL_MS = 2000;
 
+function getProtectedAssetOptions() {
+  return {
+    resourcesPath: process.resourcesPath,
+    appPath: typeof app?.getAppPath === 'function' ? app.getAppPath() : null,
+  };
+}
+
 function scanAvailableSkins(forceRefresh = false) {
   if (!forceRefresh && cachedAvailableSkins && Date.now() - cachedAvailableSkinsTimestamp < SKINS_CACHE_TTL_MS) {
     return cachedAvailableSkins;
   }
   try {
-    const protectedSkinIds = listAvailableSkinIds({
-      resourcesPath: process.resourcesPath,
-      appPath: typeof app?.getAppPath === 'function' ? app.getAppPath() : null,
-    });
+    const protectedSkinIds = listAvailableSkinIds(getProtectedAssetOptions());
     if (protectedSkinIds.length > 0) {
       cachedAvailableSkins = protectedSkinIds.sort(sortSkinIds);
       cachedAvailableSkinsTimestamp = Date.now();
@@ -314,7 +319,7 @@ function sortSkinIds(a, b) {
 function hasSkinAsset(skinId, filename) {
   const assetId = `skin/${skinId}/${filename}`;
   try {
-    if (hasProtectedAsset(assetId, { resourcesPath: process.resourcesPath })) {
+    if (hasProtectedAsset(assetId, getProtectedAssetOptions())) {
       return true;
     }
   } catch (error) {
@@ -422,13 +427,17 @@ function hideSkinSelector() {
 function resolvePomodoroAsset(skinId, filename) {
   const safeSkinId = isAllowedSkinId(skinId, scanAvailableSkins()) ? skinId : 'default';
   const protectedAssetId = `skin/${safeSkinId}/${filename}`;
-  if (hasProtectedAsset(protectedAssetId, { resourcesPath: process.resourcesPath })) {
-    return createAssetUrl(protectedAssetId);
-  }
+  try {
+    if (hasProtectedAsset(protectedAssetId, getProtectedAssetOptions())) {
+      return createAssetUrl(protectedAssetId);
+    }
 
-  const candidatePath = path.join(__dirname, '..', '..', '..', 'src', 'assets', safeSkinId, filename);
-  if (fs.existsSync(candidatePath)) {
-    return createAssetUrl(protectedAssetId);
+    const candidatePath = path.join(__dirname, '..', '..', '..', 'src', 'assets', safeSkinId, filename);
+    if (fs.existsSync(candidatePath)) {
+      return createAssetUrl(protectedAssetId);
+    }
+  } catch (error) {
+    console.warn(`Failed to resolve pomodoro asset ${protectedAssetId}:`, error);
   }
   return createAssetUrl(`skin/default/${filename}`);
 }
