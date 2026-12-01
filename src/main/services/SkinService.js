@@ -80,7 +80,6 @@ function init(dependencies) {
     }
 
     try {
-      skinSelectorWindowModule.setSkinSelectorSelectionInProgress();
       selectSkin(skinId, { isPreview: true });
       return createIpcSuccess({ skinId });
     } catch (error) {

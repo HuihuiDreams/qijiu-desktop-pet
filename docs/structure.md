@@ -146,7 +146,7 @@ GoodOmensDeskPet / good-omens-desktop-pet（DeskPet 好兆头分支）/
 ├─ src/main/services/ScreensaverController.js # CP 屏保主进程控制器与会话状态机管理 (inactive -> eligible -> active(sessionId) -> exiting -> inactive / blocked；渲染进程发出 `screensaver-finished` 时经 finishSession 回到 inactive)、双频轮询、系统 lock/suspend 生命周期、start/stop/dispose 监听器解绑与 1s 轮询中主窗口/可见性/Guard 状态中途校验（Windows 全屏 RDP 隐藏主窗口期间经 `AppLifecycle` 包装的 `eligibilityGuard` 返回 `fullscreen-rdp` 拦截触发并纳入 `DEFINITIVE_ELIGIBILITY_LOSS_REASONS` 中途取消）；触发等待档位由共享 screensaverAllowedMinutes.js 白名单 [1,3,5,10,15,30] 校验，旧持久化值 60 在首次读取时迁移为 30 并回写 store
 ├─ src/main/services/screensaverAllowedMinutes.js # CP 屏保触发等待档位的唯一来源 [1,3,5,10,15,30] 分钟与 60→30 旧值迁移规则，供 ScreensaverController 与 SettingsService 共用
 ├─ src/main/services/StartupCachePolicy.js # 启动缓存清理策略：隔离开发模式、手动强制清理与版本升级判断纯函数（ADR-043）
-├─ src/main/services/StorageIpc.js      # 存储 IPC 模块：electron-store key 安全白名单、save-data/load-data（save-data 仅接受普通对象写入 petState 并强制钳制 petState.skinId 为已确认皮肤以防试穿泄漏）、set/get-auto-launch
+├─ src/main/services/StorageIpc.js      # 存储 IPC 模块：electron-store 读写白名单与隔离（save-data 仅允许以普通对象写入 petState 并强制钳制 petState.skinId 为已确认皮肤以防试穿泄漏；load-data 允许按白名单读取配置）、set/get-auto-launch
 ├─ src/main/services/AutoLaunchService.js # 开机自启服务：基于 electron.app.setLoginItemSettings 的状态读写（含 macOS 待批准状态 `getAutoLaunchState()`）与统一结果包装
 ├─ src/main/services/StoreManager.js    # electron-store 统一初始化与单例管理器
 ├─ src/main/services/IpcSenderAuthorization.js # IPC 调用方安全鉴权：严格校验 event.sender 是否匹配目标 BrowserWindow，防止跨窗口或伪造调用
@@ -196,7 +196,7 @@ GoodOmensDeskPet / good-omens-desktop-pet（DeskPet 好兆头分支）/
 │  ├─ screensaver.css                   # CP 屏保渲染视觉层：叠加图、暖光与心形粒子动画及减少动态效果回退
 │  ├─ context-menu.css                  # 右键菜单样式；中/日文书法标题保留仅视觉隐藏的文字姓名供读屏访问
 │  ├─ dialog-bubble.css                 # 对话气泡样式
-│  ├─ stat-bar.css                      # 状态进度条独立样式组件，供主窗口与状态窗口复用
+│  ├─ stat-bar.css                      # 状态进度条独立样式组件，供状态窗口（status.html）使用
 │  ├─ app.js                            # 渲染进程组合根：初始化、game loop、保存、皮肤切换、状态同步；渲染进程巨石文件拆分（ADR-042 Phase R1 起）逐步收敛为薄编排层
 │  ├─ i18nHelpers.js                    # 渲染进程 i18n 纯函数辅助：getI18nDictionaries/translateUi/getI18nUi/applyI18n，locale → zh → key 回退链，无可变状态
 │  ├─ debug.js                          # 开发调试入口：测试交互、屏幕信息等；仅当 `window.electronAPI.debugToolsEnabled` 为真时定义控制台辅助函数。该开关由 `PetWindow` 在未打包运行时通过 `additionalArguments` 下发、`preload.js` 读取；`app.js` 挂载的 `window.__DEBUG_*` 数据对象不受影响，打包版性能基线（`tools/performance`）依赖它们
@@ -670,7 +670,7 @@ npm run qa:electron:performance -- --scenarios idle,walking,rain,wind,heat,thund
 - 遵循 `AGENTS.md` 与 `.geminirules` 的工程规范：多步骤重构或修复任务 (`/goal`) 必须遵循“改一题 -> 跑回归 -> 更新对应文档”的闭环验证链路，禁止无测试批量攒改。
 - 新增或调整跨系统平台行为（如窗口置顶、多桌面切换、休眠唤醒时间计算等）时，务必考虑 macOS Space 隔离与 Dark Wake 时间突增校验逻辑。
 - 新增跨模块行为时，优先更新对应 ADR 或在 `docs/plan/` 留下计划。
-- 新增或更新皮肤时，严格遵守 `docs/skin-pipeline-guide.md`，同步维护 `skinGallery.js`、`protectedAssetLoader.js` 与中/英/日三语 README。
+- 新增或更新皮肤时，严格遵守 `docs/skin-pipeline-guide.md`，同步登记 `src/main/services/SkinService.js`（`SKIN_NAME_KEYS` / `SKIN_LABEL_KEYS` / `SKIN_ARTIST_KEYS`）、`src/data/i18n.js` 三语词条、按需调整 `SkinManager.SKIN_IMAGE_SCALES`，重新运行 `npm run protect:assets` 并同步更新中/英/日三语 README。
 - 新增 IPC 时，同步检查 `preload.js` 暴露面、主进程 handler 权限校验和测试覆盖。
 - 修改 game loop、移动、多屏或保存逻辑后，至少运行 `npm test`。
 - 修改发布、更新或打包逻辑后，构建后额外运行 `npm run verify:package` 和需要的平台签名校验。
@@ -678,7 +678,7 @@ npm run qa:electron:performance -- --scenarios idle,walking,rain,wind,heat,thund
 - `fast-uri` 经 `electron-store → conf → ajv` 进入生产依赖树，并与构建工具共享；锁文件采用 `fast-uri@3.1.9` 与 `undici@7.30.2` 安全补丁，`test/dependencyUriSecurity.test.js` 覆盖 Ajv URI 解析器的主机名规范化、纯路径 suffix 转义、正常 schema 引用兼容性及锁文件补丁版本防回退断言（[ADR-029](./decisions/ADR-029-security-audit-and-local-hardening.md)）。
 - Windows NSIS 架构配置在 `package.json` 的 `build.win.target` 对象内（`[{ "target": "nsis", "arch": ["x64"] }]`）；`build.win.arch` 不是合法字段，且会阻断双平台构建。`test/platformCompatibility.test.js` 使用 electron-builder 自带验证器检查完整构建配置（[ADR-020](./decisions/ADR-020-windows-release-and-code-signing.md)）。
 - `.codex/tmp-*` 与 `.agents/`（`skills/` 除外，其为项目维护技能，随仓库提交）及 `security-scans/` 属于开发辅助与扫描临时产物，禁止作为源码提交。
-- electron-builder 不读取 `.gitignore`，因此 `build.files` 还显式排除 `.codex/`、`.agents/`、`.claude/`、`.kiro/`、`.skillopt-sleep/`、`.vscode/`、`.geminirules`、`AGENTS.md`、`CLAUDE.md`、`backups/`、`dist-update-test/`、`output/`、`security-scans/`、`test-results/`、`__pycache__/`、`.env*` 与证书/私钥文件（`*.pfx`/`*.p12`/`*.key`/`*.pem`/`*.cer`/`*.crt`/`*.der`）；Windows 和 macOS 构建完成后由 `npm run verify:package` 扫描全部 `app.asar`，若上述禁止文件或皮肤目录明文 WebP 残留，或没有生成可验证的包则立即失败。
+- electron-builder 不读取 `.gitignore`，因此 `build.files` 还显式排除 `.codex/`、`.agents/`、`.claude/`、`.kiro/`、`.skillopt-sleep/`、`.vscode/`、`.geminirules`、`AGENTS.md`、`CLAUDE.md`、`claude.md`、`playwright.config.js`、`backups/`、`dist-update-test/`、`output/`、`security-scans/`、`test-results/`、`__pycache__/`、`.env*`、`*.log`、皮肤目录原始 `.png`/明文 `.webp` 与证书/私钥文件（`*.pfx`/`*.p12`/`*.key`/`*.pem`/`*.cer`/`*.crt`/`*.der`）；Windows 和 macOS 构建完成后由 `npm run verify:package` 扫描全部 `app.asar`，若上述禁止文件、皮肤目录明文 WebP/PNG 残留、缺少 `protected-assets/manifest.json` 或没有生成可验证的包则立即失败。
 
 ## 受保护皮肤资产
 

@@ -8,7 +8,6 @@ const SKIN_SELECTOR_WINDOW_HEIGHT = 520;
 const SKIN_SELECTOR_ALWAYS_ON_TOP_LEVEL = 'screen-saver';
 const SKIN_SELECTOR_TOP_PULSE_MS = 180;
 let skinSelectorTopPulseTimer = null;
-let skinSelectorSelectionInProgress = false;
 let skinSelectorOriginalSkinId = null;
 let skinSelectorCloseInProgress = false;
 let returnFocusToSettings = false;
@@ -101,7 +100,6 @@ function createSkinSelectorWindow() {
     if (skinSelectorCloseInProgress) return;
     skinSelectorCloseInProgress = true;
     cancelSkinSelection();
-    skinSelectorSelectionInProgress = false;
   });
   windowManager.skinSelectorWindow.on('closed', () => {
     if (skinSelectorTopPulseTimer) {
@@ -111,7 +109,6 @@ function createSkinSelectorWindow() {
     const shouldReturnFocus = returnFocusToSettings;
     returnFocusToSettings = false;
     windowManager.skinSelectorWindow = null;
-    skinSelectorSelectionInProgress = false;
     skinSelectorOriginalSkinId = null;
     skinSelectorCloseInProgress = false;
 
@@ -147,7 +144,6 @@ function openSkinSelectorWindow(options = {}) {
   const win = createSkinSelectorWindow();
   if (!preserveSelection) {
     skinSelectorOriginalSkinId = deps.getCurrentSkinId();
-    skinSelectorSelectionInProgress = false;
   }
   if (process.platform === 'darwin' && typeof app?.focus === 'function' && (typeof win.isFocused !== 'function' || !win.isFocused())) {
     app.focus({ steal: true });
@@ -182,16 +178,11 @@ function closeSkinSelectorWindow() {
 
   skinSelectorCloseInProgress = true;
   cancelSkinSelection();
-  skinSelectorSelectionInProgress = false;
   if (windowManager.skinSelectorWindow && !windowManager.skinSelectorWindow.isDestroyed()) {
     windowManager.skinSelectorWindow.close();
   } else {
     skinSelectorCloseInProgress = false;
   }
-}
-
-function isSkinSelectorSelectionInProgress() {
-  return skinSelectorSelectionInProgress;
 }
 
 function getSkinSelectorOriginalSkinId() {
@@ -204,8 +195,6 @@ module.exports = {
   createSkinSelectorWindow,
   openSkinSelectorWindow,
   closeSkinSelectorWindow,
-  isSkinSelectorSelectionInProgress,
-  setSkinSelectorSelectionInProgress: (val) => { skinSelectorSelectionInProgress = val; },
   setSkinSelectorOriginalSkinId: (val) => { skinSelectorOriginalSkinId = val; },
   getSkinSelectorOriginalSkinId,
   sendSkinSelectorData,

@@ -469,6 +469,28 @@ window.clearWeatherEffect = function () {
   return state;
 };
 
+window.debugTriggerWeather = function (petId = 'yueqi') {
+  if (!window.__DEBUG_PETS || !window.__DEBUG_DIALOG) {
+    console.warn('[debug] 调试变量未就绪，请确保应用已完全启动。');
+    return;
+  }
+  const { yueqi, shenjiu } = window.__DEBUG_PETS;
+  const target = petId === 'shenjiu' ? shenjiu : yueqi;
+  if (!target.weatherKind || target.weatherKind === 'unknown') {
+    console.warn(`[Debug] ${target.name} 当前没有有效的天气状态 (weatherKind: ${target.weatherKind})`);
+    return;
+  }
+  const weatherKey = `weather_${target.weatherKind}`;
+  const pool = DIALOGUES[weatherKey]?.[target.id];
+  if (pool && pool.length > 0) {
+    const text = pool[Math.floor(Math.random() * pool.length)];
+    window.__DEBUG_DIALOG.show(target, text, 5000);
+    console.log(`[Debug] 强制触发天气台词: ${text}`);
+  } else {
+    console.warn(`[Debug] 找不到 ${target.name} 在 ${weatherKey} 天气下的台词。`);
+  }
+};
+
 
 console.log('[debug] 调试工具已加载。在 DevTools Console 输入 testGreet(), testKiss(), testHug(), testCultivate(), testShareFood(), testHungry(), testBreakReminder(), testWeatherRain(), testWeatherSnow(), testWeatherWindy(), testWeatherThunderstorm(), debugTaskbarPlatforms() 或 testTaskbarAwareness() 来测试效果。');
 

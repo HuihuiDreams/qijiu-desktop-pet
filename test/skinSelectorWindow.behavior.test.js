@@ -115,14 +115,12 @@ test('retains preview when focus moves to another app or the Windows tray overfl
     revertSkinPreview: () => { rollbackCount++; },
   });
   const win = skinSelectorWindow.openSkinSelectorWindow();
-  skinSelectorWindow.setSkinSelectorSelectionInProgress(true);
   win.blur();
   t.mock.timers.tick(5000);
 
   assert.equal(win.closeCalls, 0);
   assert.equal(rollbackCount, 0);
   assert.equal(skinSelectorWindow.getSkinSelectorOriginalSkinId(), 'default');
-  assert.equal(skinSelectorWindow.isSkinSelectorSelectionInProgress(), true);
   skinSelectorWindow.closeSkinSelectorWindow();
   assert.equal(rollbackCount, 1);
 });
@@ -272,13 +270,7 @@ test('closeSkinSelectorWindow when window is already null/destroyed resets close
 
 test('getter/setter verification', () => {
   const { skinSelectorWindow } = loadFreshSkinSelectorWindow();
-  
-  skinSelectorWindow.setSkinSelectorSelectionInProgress(true);
-  assert.equal(skinSelectorWindow.isSkinSelectorSelectionInProgress(), true);
-  
-  skinSelectorWindow.setSkinSelectorSelectionInProgress(false);
-  assert.equal(skinSelectorWindow.isSkinSelectorSelectionInProgress(), false);
-  
+
   skinSelectorWindow.setSkinSelectorOriginalSkinId('test-skin');
   assert.equal(skinSelectorWindow.getSkinSelectorOriginalSkinId(), 'test-skin');
 });

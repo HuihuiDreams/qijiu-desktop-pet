@@ -62,7 +62,6 @@
     initialHeight: window.innerHeight,
   });
   const keepPetReachable = (pet) => stageGeometry.keepPetReachable(pet);
-  const getWalkAreaForPoint = (x, y) => stageGeometry.getWalkAreaForPoint(x, y);
   const getVisualScaleForPoint = (x, y) => stageGeometry.getVisualScaleForPoint(x, y);
   const getVisualScaleForPet = (pet) => stageGeometry.getVisualScaleForPet(pet);
   const getWeatherEffectScale = () => stageGeometry.getWeatherEffectScale();
@@ -222,24 +221,6 @@
   const statusBar = new StatusBar();
   const dialogBubble = new DialogBubble();
   const weatherParticleLayer = new WeatherParticleLayer(document.body, CONFIG);
-
-  // === 暴露全局调试方法 ===
-  window.debugTriggerWeather = (petId = 'yueqi') => {
-    const target = petId === 'shenjiu' ? shenjiu : yueqi;
-    if (!target.weatherKind || target.weatherKind === 'unknown') {
-      console.warn(`[Debug] ${target.name} 当前没有有效的天气状态 (weatherKind: ${target.weatherKind})`);
-      return;
-    }
-    const weatherKey = `weather_${target.weatherKind}`;
-    const pool = DIALOGUES[weatherKey]?.[target.id];
-    if (pool && pool.length > 0) {
-      const text = pool[Math.floor(Math.random() * pool.length)];
-      dialogBubble.show(target, text, 5000);
-      console.log(`[Debug] 强制触发天气台词: ${text}`);
-    } else {
-      console.warn(`[Debug] 找不到 ${target.name} 在 ${weatherKey} 天气下的台词。`);
-    }
-  };
 
   const skinTargets = {
     petA: yueqi,

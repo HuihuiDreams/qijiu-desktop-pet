@@ -70,7 +70,7 @@ function createScreensaverController(deps = {}) {
   } = deps;
 
   let settings = normalizeScreensaverSettings(deps.settings);
-  let state = 'inactive'; // 'inactive' | 'eligible' | 'active' | 'exiting' | 'blocked'
+  let state = 'inactive'; // 'inactive' | 'eligible' | 'active' | 'blocked'
   let sessionId = 0;
   let pollTimer = null;
   let requiresFreshActiveCycle = false;
@@ -102,7 +102,7 @@ function createScreensaverController(deps = {}) {
         }
       }
     }
-    if (!settings.enabled && (state === 'active' || state === 'exiting')) {
+    if (!settings.enabled && state === 'active') {
       cancelSession('settings-disabled');
     }
   }
@@ -234,7 +234,6 @@ function createScreensaverController(deps = {}) {
   function stopSession(reason = 'input') {
     if (state !== 'active') return;
     const currentSessionId = sessionId;
-    state = 'exiting';
 
     const mainWindow = getMainWindow();
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents?.isDestroyed?.()) {
@@ -252,10 +251,10 @@ function createScreensaverController(deps = {}) {
   }
 
   function cancelSession(reason = 'canceled') {
-    if (state !== 'active' && state !== 'exiting' && state !== 'blocked') return;
+    if (state !== 'active' && state !== 'blocked') return;
     const currentSessionId = sessionId;
 
-    if (state === 'active' || state === 'exiting') {
+    if (state === 'active') {
       const mainWindow = getMainWindow();
       if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents?.isDestroyed?.()) {
         mainWindow.webContents.send('screensaver-cancel', {
@@ -273,7 +272,7 @@ function createScreensaverController(deps = {}) {
   }
 
   function finishSession() {
-    if (state !== 'active' && state !== 'exiting') return;
+    if (state !== 'active') return;
 
     if (interruptionCoordinator && typeof interruptionCoordinator.release === 'function') {
       interruptionCoordinator.release('screensaver');
@@ -323,7 +322,7 @@ function createScreensaverController(deps = {}) {
 
   function lock() {
     requiresFreshActiveCycle = true;
-    if (state === 'active' || state === 'exiting') {
+    if (state === 'active') {
       cancelSession('system-lock');
     } else {
       if (interruptionCoordinator && typeof interruptionCoordinator.release === 'function') {
@@ -335,7 +334,7 @@ function createScreensaverController(deps = {}) {
 
   function suspend() {
     requiresFreshActiveCycle = true;
-    if (state === 'active' || state === 'exiting') {
+    if (state === 'active') {
       cancelSession('system-suspend');
     } else {
       if (interruptionCoordinator && typeof interruptionCoordinator.release === 'function') {
@@ -397,7 +396,7 @@ function createScreensaverController(deps = {}) {
         const mainWindow = getMainWindow();
         if (!isSenderMainWindow(event, mainWindow)) return;
         readyRendererContents = mainWindow.webContents;
-        if (state === 'active' || state === 'exiting') {
+        if (state === 'active') {
           cancelSession('renderer_reload');
         }
       };
@@ -424,7 +423,7 @@ function createScreensaverController(deps = {}) {
       pollTimer = null;
     }
     isStarted = false;
-    if (state === 'active' || state === 'exiting' || state === 'blocked') {
+    if (state === 'active' || state === 'blocked') {
       cancelSession('stopped');
     }
     detachListeners();

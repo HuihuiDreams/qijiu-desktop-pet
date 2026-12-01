@@ -85,7 +85,6 @@ function createSkinLoadHarness(t, shouldFail) {
     availableSkins: ['default', 'birds', 'animal_ears', 'school_au'],
     windowManager: { mainWindow, skinSelectorWindow: selectorWindow },
     skinSelectorWindowModule: {
-      setSkinSelectorSelectionInProgress: () => {},
       setSkinSelectorOriginalSkinId: () => {},
       closeSkinSelectorWindow: () => {},
     },
