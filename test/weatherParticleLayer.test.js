@@ -560,3 +560,64 @@ test('WeatherParticleLayer only writes transform when pet moves without size or 
     delete global.document;
   }
 });
+
+test('WeatherParticleLayer reuses layer and group DOM nodes across scaleRatio and isInteracting changes', () => {
+  const root = createFakeElement();
+  let getElementByIdCalls = 0;
+  global.document = {
+    createElement() {
+      return createFakeElement();
+    },
+    getElementById() {
+      getElementByIdCalls++;
+      return null;
+    },
+  };
+
+  try {
+    const layer = new WeatherParticleLayer(root, { PET_SIZE: 96, WEATHER_RAIN_PARTICLE_MAX: 12 });
+    const pets = [
+      { x: 100, y: 200, size: 96 },
+      { x: 260, y: 200, size: 96 },
+    ];
+
+    layer.sync({ weatherKind: 'rain', intensity: 'normal' }, { visible: true, scaleRatio: 1, pets, isInteracting: false });
+    const initialLayerEl = root.children[0];
+    const groupA = initialLayerEl.children[0];
+    const groupB = initialLayerEl.children[1];
+    assert.equal(getElementByIdCalls, 0, 'getElementById must not be called when not interacting');
+
+    for (const nextScale of [2 / 3, 1.5]) {
+      layer.sync({ weatherKind: 'rain', intensity: 'normal' }, { visible: true, scaleRatio: nextScale, pets, isInteracting: false });
+      assert.equal(root.children[0], initialLayerEl);
+      assert.equal(initialLayerEl.children[0], groupA);
+      assert.equal(initialLayerEl.children[1], groupB);
+      assert.equal(initialLayerEl.style['--weather-effect-scale'], nextScale);
+      assert.equal(groupA.style['--weather-effect-scale'], nextScale);
+      assert.equal(groupB.style['--weather-effect-scale'], nextScale);
+      assert.equal(getElementByIdCalls, 0);
+    }
+
+    layer.sync({ weatherKind: 'rain', intensity: 'normal' }, { visible: true, scaleRatio: 1.5, pets, isInteracting: true });
+    assert.equal(root.children[0], initialLayerEl);
+    assert.equal(initialLayerEl.children[0], groupA);
+    assert.equal(initialLayerEl.children[1], groupB);
+    assert.equal(groupA.style.opacity, '1');
+    assert.equal(groupA.style.visibility, 'visible');
+    assert.equal(groupB.style.opacity, '0');
+    assert.equal(groupB.style.visibility, 'hidden');
+    assert.equal(getElementByIdCalls, 1, 'getElementById should be called when isInteracting is true');
+
+    layer.sync({ weatherKind: 'rain', intensity: 'normal' }, { visible: true, scaleRatio: 1.5, pets, isInteracting: false });
+    assert.equal(root.children[0], initialLayerEl);
+    assert.equal(initialLayerEl.children[0], groupA);
+    assert.equal(initialLayerEl.children[1], groupB);
+    assert.equal(groupA.style.opacity, '1');
+    assert.equal(groupA.style.visibility, 'visible');
+    assert.equal(groupB.style.opacity, '1');
+    assert.equal(groupB.style.visibility, 'visible');
+    assert.equal(getElementByIdCalls, 1, 'getElementById must not be called again after interaction ends');
+  } finally {
+    delete global.document;
+  }
+});

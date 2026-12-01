@@ -53,17 +53,82 @@ class SpriteView {
     return this._preloadPetSpritesAsync(pet, validateRequired);
   }
 
-  _collectPetResources(pet) {
+  _collectResources(petPaths = {}, petImageMap = {}) {
     const resources = new Set();
-    if (pet.image) resources.add(pet.image);
+    if (petPaths?.image) resources.add(petPaths.image);
 
-    Object.values(pet.sprites || {}).forEach((spriteConfig) => {
-      (spriteConfig.frames || []).forEach((frame) => resources.add(frame));
+    Object.values(petPaths?.sprites || {}).forEach((spriteConfig) => {
+      (spriteConfig?.frames || []).forEach((frame) => resources.add(frame));
     });
 
-    Object.values(this.imageMap[pet.id] || {}).forEach((resource) => resources.add(resource));
+    Object.values(petImageMap || {}).forEach((resource) => resources.add(resource));
 
     return Array.from(resources);
+  }
+
+  _collectPetResources(pet) {
+    return this._collectResources(pet, this.imageMap[pet.id]);
+  }
+
+  _clearPreloadedHandlers(images) {
+    if (!Array.isArray(images)) return;
+    images.forEach((img) => {
+      img.onload = null;
+      img.onerror = null;
+    });
+  }
+
+  _preloadResources(petPaths = {}, petImageMap = {}, validateRequired = false) {
+    if (typeof Image === 'undefined') {
+      return { images: [], promise: Promise.resolve({ images: [] }) };
+    }
+
+    const requiredResources = new Set([
+      petPaths?.image,
+      ...Object.values(petPaths?.sprites || {}).flatMap((sprite) => sprite?.frames || []),
+    ].filter(Boolean));
+    const failedResources = [];
+    const images = [];
+    const promises = this._collectResources(petPaths, petImageMap).map((resource) => {
+      return new Promise((resolve) => {
+        const image = new Image();
+        const done = (success) => {
+          image.onload = null;
+          image.onerror = null;
+          if (!success && requiredResources.has(resource)) failedResources.push(resource);
+          resolve();
+        };
+        image.onload = () => done(true);
+        image.onerror = () => done(false);
+        image.src = resource;
+        images.push(image);
+      });
+    });
+
+    const promise = Promise.all(promises).then(() => {
+      if (validateRequired && failedResources.length > 0) {
+        this._clearPreloadedHandlers(images);
+        throw new Error(`Failed to load required skin images: ${failedResources.join(', ')}`);
+      }
+      return { images };
+    });
+
+    return { images, promise };
+  }
+
+  preloadCandidateSkin(pet, candidatePetPaths, candidateImageMap, { validateRequired = true } = {}) {
+    if (typeof Image === 'undefined') return Promise.resolve({ images: [] });
+    return this._preloadResources(candidatePetPaths, candidateImageMap?.[pet?.id], validateRequired).promise;
+  }
+
+  commitPreloadedSkin(pet, preloadedImages = []) {
+    if (!pet) return;
+    this._clearPreloadedHandlers(pet._sv_preloadedImages);
+    pet._sv_preloadedImages = preloadedImages;
+    pet._sv_lastResource = null;
+    pet._sv_frameIndex = 0;
+    pet._sv_frameTimer = 0;
+    pet._sv_lastSpriteKey = null;
   }
 
 
@@ -189,40 +254,10 @@ class SpriteView {
   _preloadPetSpritesAsync(pet, validateRequired) {
     if (typeof Image === 'undefined') return Promise.resolve();
 
-    if (Array.isArray(pet._sv_preloadedImages)) {
-      pet._sv_preloadedImages.forEach((img) => {
-        img.onload = null;
-        img.onerror = null;
-      });
-    }
-
-    const requiredResources = new Set([pet.image, ...Object.values(pet.sprites || {})
-      .flatMap((sprite) => sprite.frames || [])].filter(Boolean));
-    const failedResources = [];
-    const images = [];
-    const promises = this._collectPetResources(pet).map((resource) => {
-      return new Promise((resolve) => {
-        const image = new Image();
-        const done = (success) => {
-          image.onload = null;
-          image.onerror = null;
-          if (!success && requiredResources.has(resource)) failedResources.push(resource);
-          resolve();
-        };
-        image.onload = () => done(true);
-        image.onerror = () => done(false);
-        image.src = resource;
-        images.push(image);
-      });
-    });
-
+    this._clearPreloadedHandlers(pet._sv_preloadedImages);
+    const { images, promise } = this._preloadResources(pet, this.imageMap[pet.id], validateRequired);
     pet._sv_preloadedImages = images;
-
-    return Promise.all(promises).then(() => {
-      if (validateRequired && failedResources.length > 0) {
-        throw new Error(`Failed to load required skin images: ${failedResources.join(', ')}`);
-      }
-    });
+    return promise.then(() => {});
   }
 }
 

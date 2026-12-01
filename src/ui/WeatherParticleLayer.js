@@ -52,8 +52,6 @@ class WeatherParticleLayer {
       && this.intensity === intensity
       && this.windIntensity === windIntensity
       && this.visible === visible
-      && this.scaleRatio === scaleRatio
-      && Boolean(this.isInteracting) === isInteracting
       && this._lastPetCount === pets.length;
 
     let particleCounts;
@@ -290,7 +288,7 @@ class WeatherParticleLayer {
     }
 
     const isInteracting = Boolean(options.isInteracting || options.interactionOverlayActive);
-    const overlayEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+    const overlayEl = (isInteracting && typeof document !== 'undefined' && typeof document.getElementById === 'function')
       ? document.getElementById('interaction-overlay')
       : null;
     const hasOverlay = Boolean(options.interactionOverlayActive || (isInteracting && overlayEl && overlayEl.style && overlayEl.style.opacity !== '0'));

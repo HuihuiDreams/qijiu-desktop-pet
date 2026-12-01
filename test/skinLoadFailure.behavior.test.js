@@ -193,3 +193,107 @@ test('initial SpriteView attachment keeps startup available when default images 
 
   await assert.doesNotReject(new SpriteView().attach(pet));
 });
+
+test('previewing failing birds skin does not mutate live DOM or trigger rollback Image requests', async (t) => {
+  const previousImage = global.Image;
+  const previousDocument = global.document;
+  const imageRequests = [];
+  const pendingImages = [];
+
+  global.Image = class DeferredImage {
+    set src(resource) {
+      this._src = resource;
+      imageRequests.push(resource);
+      pendingImages.push(this);
+    }
+    get src() {
+      return this._src;
+    }
+  };
+
+  const liveImg = {
+    className: 'pet-image',
+    alt: '',
+    _src: '',
+    set src(value) { this._src = value; },
+    get src() { return this._src; },
+    getAttribute(name) { return name === 'src' ? this._src : null; },
+    remove() {
+      const idx = body.children.indexOf(liveImg);
+      if (idx >= 0) body.children.splice(idx, 1);
+    },
+  };
+  const body = {
+    textContent: '',
+    children: [liveImg],
+    appendChild(child) { this.children.push(child); },
+    querySelector(selector) { return selector === '.pet-image' ? this.children[0] || null : null; },
+  };
+  global.document = {
+    createElement() { return liveImg; },
+  };
+  t.after(() => {
+    if (previousImage === undefined) delete global.Image;
+    else global.Image = previousImage;
+    if (previousDocument === undefined) delete global.document;
+    else global.document = previousDocument;
+  });
+
+  const skinManager = new SkinManager();
+  skinManager.setAvailableSkins(['default', 'animal_ears', 'birds']);
+  const spriteView = new SpriteView();
+  const renderer = { skinPrefix: 'pet-asset://skin/default/', setSkinPrefix(v) { this.skinPrefix = v; } };
+  const createPet = (id) => ({
+    id,
+    emoji: id === 'yueqi' ? '🗡️' : '🪭',
+    image: `pet-asset://skin/default/${id === 'yueqi' ? 'left' : 'right'}.webp`,
+    sprites: {},
+    isHungry: () => false,
+    updateSkin(skinPaths) {
+      this.image = skinPaths.image;
+      this.imageScale = skinPaths.imageScale;
+      this.sprites = skinPaths.sprites;
+    },
+  });
+  const petA = createPet('yueqi');
+  const petB = createPet('shenjiu');
+  petA.element = { querySelector: (sel) => (sel === '.pet-body' ? body : null) };
+
+  const settleImages = (failUrl = null) => {
+    while (pendingImages.length > 0) {
+      const img = pendingImages.shift();
+      if (failUrl && img.src === failUrl) img.onerror?.(new Error('fail'));
+      else img.onload?.();
+    }
+  };
+
+  const applyAnimalEars = skinManager.applySkin('animal_ears', { petA, petB, spriteView, renderer });
+  settleImages();
+  await applyAnimalEars;
+  spriteView.update(petA, 16);
+  assert.equal(liveImg.src, 'pet-asset://skin/animal_ears/left.webp');
+
+  imageRequests.length = 0;
+  const applyBirds = skinManager.applySkin('birds', { petA, petB, spriteView, renderer });
+  spriteView.update(petA, 16);
+
+  // Mid-flight: live DOM and skin state remain on animal_ears, with no emoji fallback flash.
+  assert.equal(liveImg.src, 'pet-asset://skin/animal_ears/left.webp');
+  assert.equal(petA.image, 'pet-asset://skin/animal_ears/left.webp');
+  assert.equal(renderer.skinPrefix, 'pet-asset://skin/animal_ears/');
+  assert.equal(body.children.length, 1);
+  assert.equal(body.textContent, '');
+
+  const requestsForBirds = [...imageRequests];
+  assert.ok(requestsForBirds.every((url) => url.startsWith('pet-asset://skin/birds/')));
+
+  settleImages('pet-asset://skin/birds/left.webp');
+  await assert.rejects(applyBirds, /Failed to load required skin images/);
+
+  // No rollback Image() requests should have been issued for animal_ears.
+  assert.deepEqual(imageRequests, requestsForBirds);
+  spriteView.update(petA, 16);
+  assert.equal(liveImg.src, 'pet-asset://skin/animal_ears/left.webp');
+  assert.equal(body.children.length, 1);
+  assert.equal(body.textContent, '');
+});
