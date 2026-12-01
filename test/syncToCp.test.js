@@ -21,6 +21,7 @@ const {
   resolveSyncCliOptions,
   syncCommitsToCp,
   MAIN_ONLY_SYNC_INFRA_FILES,
+  MAIN_ONLY_WORKING_DOC_FILES,
 } = require('../scripts/sync-to-cp.js');
 
 const repoRoot = path.resolve(__dirname, '..');
@@ -410,6 +411,18 @@ test('Sync Main to Good Omens workflow and script suite', async (t) => {
     });
     assert.equal(workingDocOnly.applicable, false);
     assert.equal(workingDocOnly.category, 'sync-infrastructure');
+
+    assert.equal(
+      MAIN_ONLY_WORKING_DOC_FILES.has('docs/plan/code-review-remediation-2026-12-plan.md'),
+      true
+    );
+    const codeReviewPlanOnly = classifyCommitHeuristic({
+      subject: 'docs: update remediation plan',
+      body: '',
+      files: ['docs/plan/code-review-remediation-2026-12-plan.md', 'CHANGELOG.md'],
+    });
+    assert.equal(codeReviewPlanOnly.applicable, false);
+    assert.equal(codeReviewPlanOnly.category, 'sync-infrastructure');
   });
 
   await t.test('createSanitizedChildEnv strips sensitive tokens from child process environments', () => {

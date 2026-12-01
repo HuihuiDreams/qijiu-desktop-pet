@@ -46,6 +46,7 @@ const MAIN_ONLY_SYNC_INFRA_FILES = new Set([
  */
 const MAIN_ONLY_WORKING_DOC_FILES = new Set([
   'docs/plan/audit-verification-remediation-plan.md',
+  'docs/plan/code-review-remediation-2026-12-plan.md',
 ]);
 
 // Conflicts in maintained Markdown docs and the root agent guidance files (which describe each
