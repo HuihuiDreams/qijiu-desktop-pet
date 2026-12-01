@@ -144,6 +144,12 @@ function getActiveWindowMainBounds() {
   return windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() ? windowManager.mainWindow.getBounds() : getDesktopWindowBounds();
 }
 
+function getActiveWindowScaleFactor() {
+  const bounds = getActiveWindowMainBounds();
+  const windowDisplay = bounds ? screen.getDisplayNearestPoint({ x: bounds.x, y: bounds.y }) : null;
+  return Number.isFinite(windowDisplay?.scaleFactor) && windowDisplay.scaleFactor > 0 ? windowDisplay.scaleFactor : 1;
+}
+
 function lockPetWindowToBounds(bounds) {
   const { windowManager } = deps;
   if (!windowManager.mainWindow || windowManager.mainWindow.isDestroyed()) return;
@@ -257,6 +263,7 @@ module.exports = {
   stopDragPoll,
   getActiveWindowDisplays,
   getActiveWindowMainBounds,
+  getActiveWindowScaleFactor,
   getCurrentPetDisplay: () => currentPetDisplay,
   setCurrentPetDisplay: (val) => { currentPetDisplay = val; },
 };

@@ -294,3 +294,70 @@ test('createActiveWindowSampler applies screenToDipRect once per sample and degr
   const fallback = await sampler.sampleOnce();
   assert.deepEqual(fallback.window.bounds, { x: 150, y: 150, width: 1200, height: 900 });
 });
+
+test('createActiveWindowSampler forwards getWindowScaleFactor and keeps payload.window.bounds in pure DIP', async () => {
+  const mixedPrimary150 = [
+    {
+      bounds: { x: 0, y: 0, width: 2560, height: 1440 },
+      workArea: { x: 0, y: 0, width: 2560, height: 1392 },
+      scaleFactor: 1.5,
+    },
+    {
+      bounds: { x: 2560, y: 0, width: 1080, height: 1920 },
+      workArea: { x: 2560, y: 0, width: 1080, height: 1872 },
+      scaleFactor: 1,
+    },
+  ];
+  const mixedPrimary100 = [
+    {
+      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+      scaleFactor: 1,
+    },
+    {
+      bounds: { x: 1920, y: 0, width: 2560, height: 1440 },
+      workArea: { x: 1920, y: 0, width: 2560, height: 1392 },
+      scaleFactor: 1.5,
+    },
+  ];
+  let currentScaleFactor = 1.5;
+  let currentDisplays = mixedPrimary150;
+  let currentWindowBounds = { x: 0, y: 0, width: 3640, height: 1920 };
+  let currentActiveDipBounds = { x: 2660, y: 100, width: 600, height: 500 };
+  const emitted = [];
+
+  const sampler = createActiveWindowSampler({
+    provider: {
+      async getActiveWindowInfo() {
+        return activeInfo(currentActiveDipBounds, '1', 1000);
+      },
+    },
+    getWindowBounds: () => currentWindowBounds,
+    getDisplays: () => currentDisplays,
+    getWindowScaleFactor: () => currentScaleFactor,
+    onChange: (payload) => emitted.push(payload),
+  });
+
+  const payloadA = await sampler.sampleOnce();
+  assert.deepEqual(payloadA.window.bounds, { x: 2660, y: 100, width: 600, height: 500 });
+  assert.ok(Math.abs(payloadA.platform.scaleRatio - 2 / 3) < 1e-9);
+  assert.ok(Math.abs(payloadA.platform.width - 400) < 1e-9);
+  assert.equal(emitted.length, 1);
+
+  currentScaleFactor = 1;
+  currentDisplays = mixedPrimary100;
+  currentWindowBounds = { x: 0, y: 0, width: 4480, height: 1440 };
+  currentActiveDipBounds = { x: 2120, y: 100, width: 800, height: 600 };
+
+  const payloadB = await sampler.sampleOnce();
+  assert.deepEqual(payloadB.window.bounds, { x: 2120, y: 100, width: 800, height: 600 });
+  assert.deepEqual(payloadB.platform, {
+    x: 2220,
+    y: 126,
+    width: 1200,
+    height: 48,
+    scaleRatio: 1.5,
+    source: 'active-window-top',
+  });
+  assert.equal(emitted.length, 2);
+});

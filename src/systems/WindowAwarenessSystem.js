@@ -67,6 +67,10 @@ class WindowAwarenessSystem {
       || area.height <= 0) {
       return null;
     }
+    const scaleRatio = Number(platform.scaleRatio);
+    if (Number.isFinite(scaleRatio) && scaleRatio > 0) {
+      area.scaleRatio = scaleRatio;
+    }
     return area;
   }
 

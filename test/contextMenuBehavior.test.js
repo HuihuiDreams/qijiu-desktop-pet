@@ -305,9 +305,12 @@ test('ContextMenu mouse events keep the menu interactive only while needed', () 
   assert.equal(menu.listeners.mouseleave, undefined);
 
   menu.listeners.mouseenter();
-  assert.deepEqual(mouseCalls.at(-1), [false, { leaseMs: 10000 }]);
+  assert.equal(mouseCalls.length, 0);
 
   menu.classList.remove('hidden');
+  menu.listeners.mouseenter();
+  assert.deepEqual(mouseCalls.at(-1), [false, { leaseMs: 10000 }]);
+
   menu.listeners.mousemove();
   assert.deepEqual(mouseCalls.at(-1), [false, { leaseMs: 10000 }]);
 
@@ -652,3 +655,56 @@ test('ContextMenu.show shows .menu-item-hint only for low stats and hides it oth
     global.window = originalWindow;
   }
 });
+
+test('ContextMenu.show uses offsetWidth/offsetHeight with top-left transformOrigin across mixed DPI when opening above', () => withContextMenuHarness(({ menu }) => {
+  const scenarios = [
+    {
+      label: '1.5x display scale',
+      visualScale: 1.5,
+      bounds: { x: 0, y: 0, width: 1600, height: 900 },
+      viewportWidth: 1600,
+      viewportHeight: 900,
+      pet: createPet({ x: 300, y: 700, size: 96 }),
+      clickX: 350,
+      clickY: 820,
+    },
+    {
+      label: '2/3 display scale',
+      visualScale: 2 / 3,
+      bounds: { x: 1600, y: 0, width: 1200, height: 900 },
+      viewportWidth: 2800,
+      viewportHeight: 900,
+      pet: createPet({ x: 1800, y: 780, size: 96 }),
+      clickX: 1830,
+      clickY: 840,
+    },
+  ];
+
+  menu.offsetWidth = 180;
+  menu.offsetHeight = 240;
+
+  for (const scenario of scenarios) {
+    global.window.innerWidth = scenario.viewportWidth;
+    global.window.innerHeight = scenario.viewportHeight;
+    // Simulate @starting-style transform: scale(calc(var(--display-scale) * 0.92))
+    menu.getBoundingClientRect = () => ({
+      width: menu.offsetWidth * scenario.visualScale * 0.92,
+      height: menu.offsetHeight * scenario.visualScale * 0.92,
+    });
+
+    const contextMenu = new ContextMenu(
+      {},
+      () => scenario.visualScale,
+      () => scenario.bounds,
+    );
+
+    contextMenu.show(scenario.pet, scenario.clickX, scenario.clickY);
+
+    const posY = Number.parseFloat(menu.style.top);
+    const visualBottom = posY + menu.offsetHeight * scenario.visualScale;
+
+    assert.equal(menu.style.transformOrigin, 'top left', scenario.label);
+    assert.ok(Math.abs(visualBottom - (scenario.pet.y - 4)) < 1e-6, scenario.label);
+    assert.ok(visualBottom <= scenario.pet.y, scenario.label);
+  }
+}));

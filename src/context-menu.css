@@ -50,6 +50,7 @@
 
 .context-menu.hidden {
   display: none;
+  pointer-events: none;
 }
 
 .menu-header {

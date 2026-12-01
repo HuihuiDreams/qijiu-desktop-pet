@@ -50,7 +50,8 @@ function buildActiveWindowPayload(activeWindowInfo, windowBounds, displays, opti
 
 function rectKey(rect) {
   if (!rect) return 'null';
-  return `${rect.x},${rect.y},${rect.width},${rect.height},${rect.source || ''}`;
+  const scaleSuffix = Number.isFinite(rect.scaleRatio) ? `,${rect.scaleRatio}` : '';
+  return `${rect.x},${rect.y},${rect.width},${rect.height},${rect.source || ''}${scaleSuffix}`;
 }
 
 function activeWindowPayloadKey(payload) {
@@ -82,6 +83,7 @@ function createActiveWindowSampler(options) {
     provider,
     getWindowBounds,
     getDisplays,
+    getWindowScaleFactor,
     onChange,
     intervalMs = 1000,
     refreshUnchangedIntervalMs = Infinity,
@@ -114,9 +116,13 @@ function createActiveWindowSampler(options) {
     sampling = true;
     try {
       const providerInfo = await provider.getActiveWindowInfo();
-      const buildOptions = typeof screenToDipRect === 'function'
-        ? { ...(platformOptions || {}), screenToDipRect }
-        : platformOptions;
+      const windowScaleFactor = typeof getWindowScaleFactor === 'function' ? getWindowScaleFactor() : undefined;
+      const mergedOptions = {
+        ...(platformOptions || {}),
+        ...(typeof screenToDipRect === 'function' ? { screenToDipRect } : {}),
+        ...(Number.isFinite(windowScaleFactor) && windowScaleFactor > 0 ? { windowScaleFactor } : {}),
+      };
+      const buildOptions = Object.keys(mergedOptions).length > 0 ? mergedOptions : undefined;
       const payload = buildActiveWindowPayload(
         providerInfo,
         getWindowBounds(),

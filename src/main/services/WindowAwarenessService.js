@@ -109,6 +109,7 @@ function startActiveWindowAwareness() {
     provider,
     getWindowBounds: deps.getActiveWindowMainBounds,
     getDisplays: deps.getActiveWindowDisplays,
+    getWindowScaleFactor: deps.getActiveWindowScaleFactor,
     screenToDipRect: resolveScreenToDipRect(),
     onChange: (payload) => {
       deps.onActiveWindowChanged?.();

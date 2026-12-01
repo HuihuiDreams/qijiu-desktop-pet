@@ -182,6 +182,7 @@ class AppLifecycle {
       powerMonitor,
       getActiveWindowDisplays: DisplayService.getActiveWindowDisplays,
       getActiveWindowMainBounds: DisplayService.getActiveWindowMainBounds,
+      getActiveWindowScaleFactor: DisplayService.getActiveWindowScaleFactor,
       onActiveWindowChanged: petWindowModule.onActiveWindowChanged,
       onSettingsChanged: () => SettingsService.notifySettingsUpdated(),
     });
