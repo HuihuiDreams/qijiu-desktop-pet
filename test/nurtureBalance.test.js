@@ -97,6 +97,20 @@ test('solo meditation restores one qi per second', () => {
   assert.equal(pet.stats.qi, 60);
 });
 
+test('meditation qi recovery is capped to remaining stateTimer on stalled final frame', () => {
+  const pet = createPet();
+  const nurtureSystem = new NurtureSystem();
+
+  pet.stats.qi = 50;
+  pet.state = 'meditating';
+  pet.stateTimer = 500;
+  nurtureSystem.update(pet, 5000);
+
+  assert.equal(pet.stats.qi, 50 + CONFIG.MEDITATE_QI_RATE * 0.5);
+  assert.equal(pet.state, 'idle');
+  assert.equal(pet.stateTimer, 0);
+});
+
 test('rest restores mood and a small amount of qi at a hunger cost', () => {
   const pet = createPet();
   const nurtureSystem = new NurtureSystem();

@@ -43,11 +43,21 @@ const WindowI18n = {
 
     const api = window.electronAPI || window.skinSelectorAPI;
     if (api) {
-      if (api.getLocale) {
-        api.getLocale().then(handleLocaleChange);
-      }
+      let hasLiveLocaleUpdate = false;
       if (api.onLocaleChange) {
-        api.onLocaleChange(handleLocaleChange);
+        api.onLocaleChange((locale) => {
+          hasLiveLocaleUpdate = true;
+          handleLocaleChange(locale);
+        });
+      }
+      if (api.getLocale) {
+        Promise.resolve(api.getLocale())
+          .then((locale) => {
+            if (!hasLiveLocaleUpdate && locale) {
+              handleLocaleChange(locale);
+            }
+          })
+          .catch(() => {});
       }
     }
   }

@@ -497,28 +497,69 @@ class ScreensaverSystem {
   /**
    * 将目标坐标夹紧到当前有效 walkArea 中。
    */
-  clampTargetToWalkArea(target) {
-    if (!target || typeof target.x !== 'number' || typeof target.y !== 'number') {
+  clampTargetToWalkArea(target, pet = null) {
+    const rawAreas = (typeof this.stageGeometry?.getWalkAreas === 'function'
+      ? this.stageGeometry.getWalkAreas()
+      : this.stageGeometry?.screenInfo?.walkAreas) || [];
+    const isValidArea = (area) => Boolean(
+      area
+      && Number.isFinite(area.x)
+      && Number.isFinite(area.y)
+      && Number.isFinite(area.width) && area.width > 0
+      && Number.isFinite(area.height) && area.height > 0,
+    );
+    const walkAreas = Array.isArray(rawAreas) ? rawAreas.filter(isValidArea) : [];
+
+    const rawSize = Number(pet?.size);
+    const baseSize = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 96;
+    const clampToArea = (area, x, y) => {
+      const rawScale = Number(area.scaleRatio);
+      const scaleRatio = Number.isFinite(rawScale) && rawScale > 0 ? rawScale : 1;
+      const visualSize = baseSize * scaleRatio;
+      const maxX = Math.max(area.x, area.x + area.width - visualSize);
+      const maxY = Math.max(area.y, area.y + area.height - visualSize);
+      return {
+        x: Math.max(area.x, Math.min(maxX, x)),
+        y: Math.max(area.y, Math.min(maxY, y)),
+      };
+    };
+
+    if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.y)) {
+      if (walkAreas.length > 0) {
+        const primaryArea = walkAreas.find((a) => a.isPrimary) || walkAreas[0];
+        return clampToArea(
+          primaryArea,
+          primaryArea.x + primaryArea.width / 2,
+          primaryArea.y + primaryArea.height / 2,
+        );
+      }
       return { x: 100, y: 100 };
     }
-    let tx = target.x;
-    let ty = target.y;
 
-    if (this.stageGeometry && typeof this.stageGeometry.getWalkAreaForPoint === 'function') {
-      const area = this.stageGeometry.getWalkAreaForPoint(tx, ty);
-      if (!area) {
-        if (typeof this.stageGeometry.clampToWalkAreas === 'function') {
-          const clamped = this.stageGeometry.clampToWalkAreas({ x: tx, y: ty });
-          tx = clamped.x;
-          ty = clamped.y;
-        } else if (this.stageGeometry.screenInfo?.walkAreas?.length > 0) {
-          const first = this.stageGeometry.screenInfo.walkAreas[0];
-          tx = Math.max(first.x, Math.min(first.x + first.width - 100, tx));
-          ty = Math.max(first.y, Math.min(first.y + first.height - 100, ty));
-        }
+    const tx = target.x;
+    const ty = target.y;
+    if (walkAreas.length === 0) {
+      return { x: tx, y: ty };
+    }
+
+    const hitArea = this.stageGeometry?.getWalkAreaForPoint?.(tx, ty);
+    if (isValidArea(hitArea)) {
+      return clampToArea(hitArea, tx, ty);
+    }
+
+    let bestClamped = null;
+    let bestDistSq = Infinity;
+    for (const area of walkAreas) {
+      const candidate = clampToArea(area, tx, ty);
+      const dx = tx - candidate.x;
+      const dy = ty - candidate.y;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        bestClamped = candidate;
       }
     }
-    return { x: tx, y: ty };
+    return bestClamped;
   }
 
   /**
@@ -542,7 +583,7 @@ class ScreensaverSystem {
         const rawTarget = this.startPositions && this.startPositions[index]
           ? this.startPositions[index]
           : { x: p.x, y: p.y };
-        return this.clampTargetToWalkArea(rawTarget);
+        return this.clampTargetToWalkArea(rawTarget, p);
       });
 
       pets.forEach((p, index) => {
@@ -595,7 +636,7 @@ class ScreensaverSystem {
     pets.forEach((pet, index) => {
       const start = this.startPositions[index];
       if (!pet || !start) return;
-      const target = this.clampTargetToWalkArea(start);
+      const target = this.clampTargetToWalkArea(start, pet);
       pet.x = target.x;
       pet.y = target.y;
       pet.targetX = target.x;

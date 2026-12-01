@@ -361,3 +361,64 @@ test('ScreensaverSystem - dispose detaches subscriptions and resets', () => {
   assert.equal(system.isActive(), false);
   assert.equal(electronAPI.listeners.size, 0);
 });
+
+test('ScreensaverSystem - clampTargetToWalkArea handles NaN/Infinity and falls back safely', () => {
+  const withoutAreas = new ScreensaverSystem();
+  assert.deepEqual(withoutAreas.clampTargetToWalkArea({ x: NaN, y: 200 }), { x: 100, y: 100 });
+  assert.deepEqual(withoutAreas.clampTargetToWalkArea({ x: 100, y: Infinity }), { x: 100, y: 100 });
+  assert.deepEqual(withoutAreas.clampTargetToWalkArea(null), { x: 100, y: 100 });
+
+  const secondaryArea = { x: 0, y: 0, width: 800, height: 600, isPrimary: false, scaleRatio: 1 };
+  const primaryArea = { x: 800, y: 0, width: 1000, height: 800, isPrimary: true, scaleRatio: 1 };
+  const withAreas = new ScreensaverSystem({
+    stageGeometry: {
+      getWalkAreas: () => [secondaryArea, primaryArea],
+      getWalkAreaForPoint: () => null,
+    },
+  });
+
+  // Primary area center (1300, 400) clamped with default 96px size => (1300, 400)
+  assert.deepEqual(withAreas.clampTargetToWalkArea({ x: NaN, y: 50 }), { x: 1300, y: 400 });
+  assert.deepEqual(withAreas.clampTargetToWalkArea({ x: 100, y: -Infinity }), { x: 1300, y: 400 });
+});
+
+test('ScreensaverSystem - clampTargetToWalkArea clamps right/bottom edge with pet size and scaleRatio even inside area', () => {
+  const area = { x: 0, y: 0, width: 1000, height: 800, isPrimary: true, scaleRatio: 1.5 };
+  const system = new ScreensaverSystem({
+    stageGeometry: {
+      getWalkAreas: () => [area],
+      getWalkAreaForPoint: (x, y) => (x >= 0 && x <= 1000 && y >= 0 && y <= 800 ? area : null),
+    },
+  });
+
+  const pet = { size: 100 }; // visualSize = 150 => maxX = 850, maxY = 650
+  assert.deepEqual(system.clampTargetToWalkArea({ x: 950, y: 780 }, pet), { x: 850, y: 650 });
+  assert.deepEqual(system.clampTargetToWalkArea({ x: 100, y: 200 }, pet), { x: 100, y: 200 });
+});
+
+test('ScreensaverSystem - clampTargetToWalkArea selects nearest multi-display walkArea without clampToWalkAreas', () => {
+  const primaryArea = { x: 0, y: 0, width: 1000, height: 800, isPrimary: true, scaleRatio: 1 };
+  const secondaryArea = { x: 1000, y: 0, width: 800, height: 600, isPrimary: false, scaleRatio: 1.25 };
+  const pet = { id: 'yueqi', x: 1100, y: 100, size: 96 }; // secondary visualSize = 120 => maxX = 1680, maxY = 480
+
+  const system = new ScreensaverSystem({
+    getPets: () => [pet],
+    stageGeometry: {
+      screenInfo: { walkAreas: [primaryArea, secondaryArea] },
+      getWalkAreaForPoint: (x, y) => (
+        [primaryArea, secondaryArea].find(
+          (a) => x >= a.x && x <= a.x + a.width && y >= a.y && y <= a.y + a.height,
+        ) || null
+      ),
+    },
+  });
+
+  // Below secondary display: nearest clamped box is on secondaryArea (x=1200, y=480)
+  assert.deepEqual(system.clampTargetToWalkArea({ x: 1200, y: 700 }, pet), { x: 1200, y: 480 });
+
+  // restorePetsToStartPositions passes pet so size & scaleRatio apply
+  system.startPositions = [{ x: 1750, y: 550 }];
+  system.restorePetsToStartPositions();
+  assert.equal(pet.x, 1680);
+  assert.equal(pet.y, 480);
+});
