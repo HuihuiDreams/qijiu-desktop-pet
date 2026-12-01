@@ -19,7 +19,7 @@ function createPetScaleService(dependencies = {}, options = {}) {
 
   const broadcast = (percent) => {
     const mainWindow = serviceDeps.windowManager?.mainWindow;
-    if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents?.isDestroyed?.()) {
       mainWindow.webContents.send('pet-scale-changed', percent);
     }
   };

@@ -1,6 +1,7 @@
 const { app, BrowserWindow, screen, ipcMain } = require('electron');
 const path = require('path');
 const windowManager = require('./WindowManager');
+const { getInitialSubWindowBounds } = require('./subWindowBounds');
 const { isSenderMainWindow, isSenderWindow } = require('../services/IpcSenderAuthorization');
 
 const POMODORO_ALWAYS_ON_TOP_LEVEL = 'screen-saver';
@@ -93,16 +94,7 @@ function init(dependencies) {
 function getInitialPomodoroWindowBounds() {
   const width = 360;
   const height = 440;
-  const cursor = screen.getCursorScreenPoint();
-  const display = screen.getDisplayNearestPoint(cursor);
-  const { x, y, width: areaWidth, height: areaHeight } = display.workArea;
-
-  return {
-    width,
-    height,
-    x: Math.round(x + (areaWidth - width) / 2),
-    y: Math.round(y + (areaHeight - height) / 2),
-  };
+  return getInitialSubWindowBounds(screen, width, height);
 }
 
 function createPomodoroWindow() {
@@ -190,6 +182,7 @@ function applyPomodoroWindowPinState(shouldRaise = false) {
 
 module.exports = {
   init,
+  getInitialPomodoroWindowBounds,
   createPomodoroWindow,
   openPomodoroWindow,
   closePomodoroWindow,

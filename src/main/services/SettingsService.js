@@ -107,7 +107,7 @@ function getSnapshot() {
 function sendSettingsUpdated() {
   notifyScheduled = false;
   const settingsWin = deps.windowManager?.settingsWindow;
-  if (!settingsWin || settingsWin.isDestroyed?.() || !settingsWin.webContents || settingsWin.webContents.isDestroyed?.()) {
+  if (!settingsWin || settingsWin.isDestroyed?.() || !settingsWin.webContents || settingsWin.webContents?.isDestroyed?.()) {
     return;
   }
   settingsWin.webContents.send('settings-updated', getSnapshot());

@@ -1,6 +1,7 @@
 const { app, BrowserWindow, screen } = require('electron');
 const path = require('path');
 const windowManager = require('./WindowManager');
+const { getInitialSubWindowBounds } = require('./subWindowBounds');
 const PetScaleService = require('../services/PetScaleService');
 
 const SETTINGS_WINDOW_WIDTH = 520;
@@ -23,30 +24,8 @@ function normalizeSettingsTab(tab) {
   return VALID_SETTINGS_TABS.has(tab) ? tab : 'appearance';
 }
 
-function clampBoundLength(preferred, available) {
-  return Number.isFinite(available) && available > 0
-    ? Math.max(1, Math.min(preferred, Math.floor(available)))
-    : preferred;
-}
-
 function getInitialSettingsWindowBounds() {
-  const cursor = screen.getCursorScreenPoint();
-  const display = screen.getDisplayNearestPoint(cursor);
-  const { x, y, width: areaWidth, height: areaHeight } = display.workArea;
-  const width = clampBoundLength(SETTINGS_WINDOW_WIDTH, areaWidth);
-  const height = clampBoundLength(SETTINGS_WINDOW_HEIGHT, areaHeight);
-
-  const rawX = Math.round(x + (areaWidth - width) / 2);
-  const rawY = Math.round(y + (areaHeight - height) / 2);
-  const maxX = Math.max(x, x + areaWidth - width);
-  const maxY = Math.max(y, y + areaHeight - height);
-
-  return {
-    width,
-    height,
-    x: Math.min(Math.max(rawX, x), maxX),
-    y: Math.min(Math.max(rawY, y), maxY),
-  };
+  return getInitialSubWindowBounds(screen, SETTINGS_WINDOW_WIDTH, SETTINGS_WINDOW_HEIGHT);
 }
 
 function keepPetAboveSettingsWindow() {
@@ -148,7 +127,7 @@ function createSettingsWindow(initialTab = 'appearance') {
   win.loadFile(path.join(__dirname, '..', '..', '..', 'src', 'settings.html'));
 
   win.webContents.on('did-finish-load', () => {
-    if (!win.isDestroyed() && !win.webContents.isDestroyed?.()) {
+    if (!win.isDestroyed() && !win.webContents?.isDestroyed?.()) {
       win.webContents.send('settings-switch-tab', activeInitialTab);
     }
   });
@@ -228,7 +207,7 @@ function openSettingsWindow(initialTab = 'appearance') {
   }
   pulseSettingsWindowTop();
 
-  if (wasAlreadyCreated && win.webContents && !win.webContents.isDestroyed?.()) {
+  if (wasAlreadyCreated && win.webContents && !win.webContents?.isDestroyed?.()) {
     win.webContents.send('settings-switch-tab', targetTab);
   }
   return win;

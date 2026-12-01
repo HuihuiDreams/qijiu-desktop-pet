@@ -67,7 +67,7 @@ function getPomodoroSnapshot(now) {
 
 function sendPomodoroState() {
   const { windowManager } = deps;
-  if (!windowManager.pomodoroWindow || windowManager.pomodoroWindow.isDestroyed()) return;
+  if (!windowManager.pomodoroWindow || windowManager.pomodoroWindow.isDestroyed() || windowManager.pomodoroWindow.webContents?.isDestroyed?.()) return;
   windowManager.pomodoroWindow.webContents.send('pomodoro-state', getPomodoroSnapshot());
 }
 

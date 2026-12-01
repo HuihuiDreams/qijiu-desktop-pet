@@ -2,6 +2,7 @@ const { app, BrowserWindow, screen, ipcMain } = require('electron');
 const path = require('path');
 const { normalizeStatusWindowSize } = require('../../../ipcContracts');
 const windowManager = require('./WindowManager');
+const { getInitialSubWindowBounds } = require('./subWindowBounds');
 const { isSenderMainWindow, isSenderWindow } = require('../services/IpcSenderAuthorization');
 
 const STATUS_WINDOW_ALWAYS_ON_TOP_LEVEL = 'pop-up-menu';
@@ -55,7 +56,7 @@ function init(dependencies = {}) {
 }
 
 function sendStatusWindowData() {
-  if (!windowManager.statusWindow || windowManager.statusWindow.isDestroyed() || !lastStatusWindowData) return;
+  if (!windowManager.statusWindow || windowManager.statusWindow.isDestroyed() || windowManager.statusWindow.webContents?.isDestroyed?.() || !lastStatusWindowData) return;
   windowManager.statusWindow.webContents.send('status-window-data', lastStatusWindowData);
 }
 
@@ -77,7 +78,7 @@ function hideStatusWindow() {
     windowManager.statusWindow.hide();
     deps.refreshTrayMenu();
   }
-  if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+  if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
     windowManager.mainWindow.webContents.send('status-window-closed');
   }
 }
@@ -92,16 +93,7 @@ function resizeStatusWindow(size) {
 function getInitialStatusWindowBounds() {
   const width = 400;
   const height = 460;
-  const cursor = screen.getCursorScreenPoint();
-  const display = screen.getDisplayNearestPoint(cursor);
-  const { x, y, width: areaWidth, height: areaHeight } = display.workArea;
-
-  return {
-    width,
-    height,
-    x: Math.round(x + (areaWidth - width) / 2),
-    y: Math.round(y + (areaHeight - height) / 2),
-  };
+  return getInitialSubWindowBounds(screen, width, height);
 }
 
 function createStatusWindow() {
@@ -110,6 +102,7 @@ function createStatusWindow() {
   const bounds = getInitialStatusWindowBounds();
   windowManager.statusWindow = new BrowserWindow({
     ...bounds,
+    show: false,
     transparent: true,
     frame: false,
     alwaysOnTop: true,
@@ -154,7 +147,7 @@ function createStatusWindow() {
   });
   windowManager.statusWindow.on('closed', () => {
     windowManager.statusWindow = null;
-    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
       windowManager.mainWindow.webContents.send('status-window-closed');
     }
     deps.refreshTrayMenu();
@@ -202,6 +195,7 @@ function closeStatusWindow() {
 
 module.exports = {
   init,
+  getInitialStatusWindowBounds,
   createStatusWindow,
   openStatusWindow,
   closeStatusWindow,

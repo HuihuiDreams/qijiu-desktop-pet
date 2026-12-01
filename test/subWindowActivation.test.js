@@ -4,13 +4,15 @@ const assert = require('node:assert/strict');
 const Module = require('node:module');
 const test = require('node:test');
 
-function createHarness() {
+function createHarness(options = {}) {
   const focusCalls = [];
   const fakeApp = {
-    focus(options) {
-      focusCalls.push(options);
+    focus(opts) {
+      focusCalls.push(opts);
     },
   };
+  const workArea = options.workArea || { x: 0, y: 0, width: 1920, height: 1080 };
+  const cursorPoint = options.cursorPoint || { x: 100, y: 100 };
 
   class FakeBrowserWindow {
     constructor(options = {}) {
@@ -110,9 +112,9 @@ function createHarness() {
   }
 
   const fakeScreen = {
-    getCursorScreenPoint: () => ({ x: 100, y: 100 }),
+    getCursorScreenPoint: () => cursorPoint,
     getDisplayNearestPoint: () => ({
-      workArea: { x: 0, y: 0, width: 1920, height: 1080 },
+      workArea,
     }),
   };
 
@@ -134,11 +136,11 @@ function createHarness() {
   };
 }
 
-function withMockedModule(targetModulePath, testFn) {
+function withMockedModule(targetModulePath, testFn, harnessOptions = {}) {
   const resolvedPath = require.resolve(targetModulePath);
   delete require.cache[resolvedPath];
 
-  const harness = createHarness();
+  const harness = createHarness(harnessOptions);
   const windowManager = {
     skinSelectorWindow: null,
     statusWindow: null,
@@ -567,4 +569,59 @@ test('SubWindow focus theft is platform-gated: darwin steals focus, win32 does n
   } finally {
     Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
   }
+});
+
+test('StatusWindow: creates with show: false, clamps/centers bounds to cursor workArea, and skips send when webContents is destroyed', () => {
+  withMockedModule('../src/main/windows/StatusWindow', ({ mod, windowManager }) => {
+    mod.init({
+      refreshTrayMenu: () => {},
+      keepPetWindowOnTop: () => {},
+    });
+
+    assert.deepEqual(mod.getInitialStatusWindowBounds(), {
+      width: 320,
+      height: 300,
+      x: 1920,
+      y: 120,
+    });
+
+    const win = mod.createStatusWindow();
+    assert.equal(win.options.show, false);
+    assert.equal(win.isVisible(), false);
+    assert.equal(win.options.width, 320);
+    assert.equal(win.options.height, 300);
+    assert.equal(win.options.x, 1920);
+    assert.equal(win.options.y, 120);
+
+    let showCalls = 0;
+    const origShow = win.show.bind(win);
+    win.show = () => {
+      showCalls += 1;
+      origShow();
+    };
+    mod.openStatusWindow();
+    assert.equal(showCalls, 1);
+    assert.equal(win.isVisible(), true);
+
+    let statusSendCalls = 0;
+    win.webContents.isDestroyed = () => true;
+    win.webContents.send = () => { statusSendCalls += 1; };
+    assert.doesNotThrow(() => mod.updateStatusWindow({ pets: [] }));
+    assert.equal(statusSendCalls, 0);
+
+    let mainSendCalls = 0;
+    windowManager.mainWindow = {
+      isDestroyed: () => false,
+      webContents: {
+        isDestroyed: () => true,
+        send: () => { mainSendCalls += 1; },
+      },
+    };
+    win.hide = () => { win.visible = false; };
+    assert.doesNotThrow(() => mod.hideStatusWindow());
+    assert.equal(mainSendCalls, 0);
+  }, {
+    cursorPoint: { x: 2050, y: 200 },
+    workArea: { x: 1920, y: 120, width: 320, height: 300 },
+  });
 });

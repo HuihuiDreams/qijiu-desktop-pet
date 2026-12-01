@@ -254,4 +254,25 @@ test('TrayManager - Streamlined Menu Coverage', async (t) => {
     assert.ok(findLabel('trayShowStatusPanel'));
     assert.equal(findLabel('trayHideStatusPanel'), undefined);
   });
+
+  await t.test('tray actions skip webContents.send when mainWindow.webContents is destroyed', () => {
+    const deps = createMockDeps();
+    let sendCalls = 0;
+    deps.windowManager = {
+      mainWindow: {
+        isDestroyed: () => false,
+        webContents: {
+          isDestroyed: () => true,
+          send: () => { sendCalls += 1; },
+        },
+      },
+    };
+    TrayManager.init(deps);
+    TrayManager.createTray();
+
+    const findItem = (labelFragment) => mockLastMenu.find(i => i.label && i.label.includes(labelFragment));
+    assert.doesNotThrow(() => findItem('trayShowStatusPanel').click());
+    assert.doesNotThrow(() => findItem('trayResetPos').click());
+    assert.equal(sendCalls, 0);
+  });
 });

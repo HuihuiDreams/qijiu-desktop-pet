@@ -48,6 +48,10 @@ class MockBrowserWindow {
   }
 }
 
+let mockAllDisplays = [
+  { id: 'primary', bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 }, scaleFactor: 1 },
+];
+
 const electronMock = {
   BrowserWindow: MockBrowserWindow,
   app: { on: (event, callback) => { mockAppListeners[event] = callback; } },
@@ -57,7 +61,9 @@ const electronMock = {
     }
   },
   screen: {
-    getPrimaryDisplay: () => ({ id: 'primary' }),
+    getAllDisplays: () => mockAllDisplays,
+    getPrimaryDisplay: () => mockAllDisplays[0] || { id: 'primary' },
+    getDisplayNearestPoint: () => mockAllDisplays[0] || { id: 'primary', scaleFactor: 1 },
     on: (evt, cb) => { mockScreenListeners[evt] = cb; },
     removeListener: (evt, cb) => {
       if (mockScreenListeners[evt] === cb) delete mockScreenListeners[evt];
@@ -281,6 +287,53 @@ test('PetWindow - Lifecycle and Methods', async (t) => {
     assert.equal(updateProgressClosed, true, 'the update progress window must not outlive the main window');
     assert.equal(windowManager.updateProgressWindow, null);
     windowManager.settingsWindow = null;
+  });
+
+  await t.test('closed event nulls mainWindow before closing sub-windows and closes settingsWindow before skinSelectorWindow', () => {
+    const deps = createMockDeps();
+    PetWindow.init(deps);
+    PetWindow.createWindow();
+
+    const closeOrder = [];
+    let mainWindowWhenStatusClosed = 'not-checked';
+    let focusRestoreSentToSettings = false;
+
+    windowManager.statusWindow = new MockBrowserWindow({});
+    windowManager.statusWindow.close = () => {
+      mainWindowWhenStatusClosed = windowManager.mainWindow;
+      closeOrder.push('statusWindow');
+    };
+
+    windowManager.settingsWindow = new MockBrowserWindow({});
+    windowManager.settingsWindow.visible = true;
+    windowManager.settingsWindow.webContents.send = (channel) => {
+      if (channel === 'settings-restore-skin-focus') {
+        focusRestoreSentToSettings = true;
+      }
+    };
+    windowManager.settingsWindow.close = () => {
+      closeOrder.push('settingsWindow');
+      windowManager.settingsWindow.destroyed = true;
+      windowManager.settingsWindow = null;
+    };
+
+    windowManager.skinSelectorWindow = new MockBrowserWindow({});
+    windowManager.skinSelectorWindow.close = () => {
+      closeOrder.push('skinSelectorWindow');
+      // Simulate SkinSelectorWindow.closed checking whether settingsWindow is still alive
+      const settingsWin = windowManager.settingsWindow;
+      if (settingsWin && !settingsWin.isDestroyed() && settingsWin.isVisible() && !settingsWin.isMinimized()) {
+        settingsWin.webContents.send('settings-restore-skin-focus');
+      }
+      windowManager.skinSelectorWindow.destroyed = true;
+      windowManager.skinSelectorWindow = null;
+    };
+
+    windowManager.mainWindow.trigger('closed');
+
+    assert.equal(mainWindowWhenStatusClosed, null, 'mainWindow must be cleared before closing sub-windows');
+    assert.deepEqual(closeOrder, ['statusWindow', 'settingsWindow', 'skinSelectorWindow']);
+    assert.equal(focusRestoreSentToSettings, false, 'settingsWindow must be closed before skinSelectorWindow so focus is not restored on teardown');
   });
 
   await t.test('closed event skips destroyed settings and missing update progress windows', () => {
@@ -707,4 +760,67 @@ test('PetWindow - Lifecycle and Methods', async (t) => {
       Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
     }
   });
+});
+
+test('DisplayService.migrateWindowToDisplay re-validates display id, refreshes tray menu, and guards destroyed webContents', () => {
+  const DISPLAY_SERVICE_PATH = require.resolve('../src/main/DisplayService');
+  const prevDisplays = mockAllDisplays;
+  delete require.cache[DISPLAY_SERVICE_PATH];
+
+  const liveDisplays = [
+    { id: 1, bounds: { x: 0, y: 0, width: 1440, height: 900 }, workArea: { x: 0, y: 25, width: 1440, height: 875 }, scaleFactor: 2 },
+    { id: 2, bounds: { x: 1440, y: 0, width: 1920, height: 1080 }, workArea: { x: 1440, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 },
+  ];
+  mockAllDisplays = liveDisplays;
+
+  try {
+    const DisplayService = require(DISPLAY_SERVICE_PATH);
+    let currentBounds = { x: 0, y: 0, width: 1440, height: 900 };
+    const sent = [];
+    let webContentsDestroyed = false;
+    let trayRefreshCalls = 0;
+
+    DisplayService.init({
+      windowManager: {
+        mainWindow: {
+          isDestroyed: () => false,
+          getBounds: () => currentBounds,
+          setMinimumSize: () => {},
+          setMaximumSize: () => {},
+          setBounds: (b) => { currentBounds = b; },
+          webContents: {
+            isDestroyed: () => webContentsDestroyed,
+            send: (channel, payload) => sent.push({ channel, payload }),
+          },
+        },
+      },
+      trayManager: {
+        refreshTrayMenu: () => { trayRefreshCalls += 1; },
+      },
+    });
+    DisplayService.setCurrentPetDisplay(liveDisplays[0]);
+
+    // Stale display no longer present in screen.getAllDisplays() must be ignored
+    assert.equal(DisplayService.migrateWindowToDisplay({ id: 99, bounds: { x: 3000, y: 0, width: 800, height: 600 } }), null);
+    assert.equal(trayRefreshCalls, 0);
+
+    // Valid display uses live bounds from getAllDisplays() and refreshes tray menu
+    const staleArgForLiveDisplay = { id: 2, bounds: { x: 9999, y: 9999, width: 100, height: 100 } };
+    const offset = DisplayService.migrateWindowToDisplay(staleArgForLiveDisplay);
+    assert.deepEqual(offset, { x: -1440, y: 0 });
+    assert.deepEqual(currentBounds, liveDisplays[1].bounds);
+    assert.equal(DisplayService.getCurrentPetDisplay(), liveDisplays[1]);
+    assert.equal(trayRefreshCalls, 1);
+    assert.deepEqual(sent.map((s) => s.channel), ['window-migrated', 'screen-info']);
+
+    // Destroyed webContents skips send without throwing while still refreshing tray
+    sent.length = 0;
+    webContentsDestroyed = true;
+    assert.doesNotThrow(() => DisplayService.migrateWindowToDisplay(liveDisplays[0]));
+    assert.equal(sent.length, 0);
+    assert.equal(trayRefreshCalls, 2);
+  } finally {
+    mockAllDisplays = prevDisplays;
+    delete require.cache[DISPLAY_SERVICE_PATH];
+  }
 });

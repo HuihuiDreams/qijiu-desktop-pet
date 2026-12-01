@@ -78,7 +78,7 @@ function getDesktopWindowBounds() {
 
 function sendScreenInfo() {
   const { windowManager } = deps;
-  if (!windowManager.mainWindow || windowManager.mainWindow.isDestroyed()) return;
+  if (!windowManager.mainWindow || windowManager.mainWindow.isDestroyed() || windowManager.mainWindow.webContents?.isDestroyed?.()) return;
   const bounds = windowManager.mainWindow.getBounds();
   const displays = screen.getAllDisplays();
   const primaryDisplay = screen.getPrimaryDisplay();
@@ -201,30 +201,38 @@ function migrateWindowToDisplay(targetDisplay) {
   const { windowManager } = deps;
   if (!windowManager.mainWindow || windowManager.mainWindow.isDestroyed()) return null;
   if (!targetDisplay || !targetDisplay.bounds) return null;
-  if (currentPetDisplay && currentPetDisplay.id === targetDisplay.id) return null;
+  const allDisplays = typeof screen?.getAllDisplays === 'function' ? screen.getAllDisplays() : null;
+  const liveDisplay = Array.isArray(allDisplays) && allDisplays.length > 0
+    ? allDisplays.find((d) => d && d.id === targetDisplay.id)
+    : targetDisplay;
+  if (!liveDisplay || !liveDisplay.bounds) return null;
+  if (currentPetDisplay && currentPetDisplay.id === liveDisplay.id) return null;
 
   if (typeof deps.cancelScreensaverSession === 'function') {
     deps.cancelScreensaverSession('display-changed');
   }
 
   const oldBounds = windowManager.mainWindow.getBounds();
-  const newBounds = targetDisplay.bounds;
+  const newBounds = liveDisplay.bounds;
 
   const offset = {
     x: oldBounds.x - newBounds.x,
     y: oldBounds.y - newBounds.y,
   };
 
-  currentPetDisplay = targetDisplay;
+  currentPetDisplay = liveDisplay;
   lockPetWindowToBounds(newBounds);
 
-  windowManager.mainWindow.webContents.send('window-migrated', {
-    offset,
-    displayId: targetDisplay.id,
-    displayBounds: newBounds,
-  });
+  if (!windowManager.mainWindow.webContents?.isDestroyed?.()) {
+    windowManager.mainWindow.webContents.send('window-migrated', {
+      offset,
+      displayId: liveDisplay.id,
+      displayBounds: newBounds,
+    });
+  }
 
   sendScreenInfo();
+  deps.trayManager?.refreshTrayMenu?.();
   return offset;
 }
 

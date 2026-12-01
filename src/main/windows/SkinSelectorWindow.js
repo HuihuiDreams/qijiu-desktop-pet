@@ -1,6 +1,7 @@
 const { app, BrowserWindow, screen } = require('electron');
 const path = require('path');
 const windowManager = require('./WindowManager');
+const { getInitialSubWindowBounds } = require('./subWindowBounds');
 
 const SKIN_SELECTOR_WINDOW_WIDTH = 800;
 const SKIN_SELECTOR_WINDOW_HEIGHT = 520;
@@ -40,34 +41,12 @@ function pulseSkinSelectorWindowTop() {
   }, SKIN_SELECTOR_TOP_PULSE_MS);
 }
 
-function clampBoundLength(preferred, available) {
-  return Number.isFinite(available) && available > 0
-    ? Math.max(1, Math.min(preferred, Math.floor(available)))
-    : preferred;
-}
-
 function getInitialSkinSelectorWindowBounds() {
-  const cursor = screen.getCursorScreenPoint();
-  const display = screen.getDisplayNearestPoint(cursor);
-  const { x, y, width: areaWidth, height: areaHeight } = display.workArea;
-  const width = clampBoundLength(SKIN_SELECTOR_WINDOW_WIDTH, areaWidth);
-  const height = clampBoundLength(SKIN_SELECTOR_WINDOW_HEIGHT, areaHeight);
-
-  const rawX = Math.round(x + (areaWidth - width) / 2);
-  const rawY = Math.round(y + (areaHeight - height) / 2);
-  const maxX = Math.max(x, x + areaWidth - width);
-  const maxY = Math.max(y, y + areaHeight - height);
-
-  return {
-    width,
-    height,
-    x: Math.min(Math.max(rawX, x), maxX),
-    y: Math.min(Math.max(rawY, y), maxY),
-  };
+  return getInitialSubWindowBounds(screen, SKIN_SELECTOR_WINDOW_WIDTH, SKIN_SELECTOR_WINDOW_HEIGHT);
 }
 
 function sendSkinSelectorData(sendOptions = {}) {
-  if (!windowManager.skinSelectorWindow || windowManager.skinSelectorWindow.isDestroyed()) return;
+  if (!windowManager.skinSelectorWindow || windowManager.skinSelectorWindow.isDestroyed() || windowManager.skinSelectorWindow.webContents?.isDestroyed?.()) return;
 
   const currentSkinId = deps.getCurrentSkinId();
   const items = deps.getSkinGalleryItems();
@@ -149,7 +128,7 @@ function createSkinSelectorWindow() {
           app.focus({ steal: true });
         }
         settingsWin.focus?.();
-        if (settingsWin.webContents && !settingsWin.webContents.isDestroyed?.()) {
+        if (settingsWin.webContents && !settingsWin.webContents?.isDestroyed?.()) {
           settingsWin.webContents.send('settings-restore-skin-focus');
         }
       }

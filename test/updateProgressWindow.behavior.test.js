@@ -4,23 +4,30 @@ const test = require('node:test');
 
 const WINDOW_MODULE_PATH = require.resolve('../src/main/windows/UpdateProgressWindow');
 
-function loadFreshUpdateProgressWindow() {
-  const windowManager = { updateProgressWindow: null, mainWindow: null };
+function loadFreshUpdateProgressWindow(options = {}) {
+  const windowManager = {
+    updateProgressWindow: null,
+    mainWindow: options.mainWindow || null,
+  };
   const createdWindows = [];
   const originalLoad = Module._load;
   delete require.cache[WINDOW_MODULE_PATH];
 
   class FakeBrowserWindow {
-    constructor(options) {
-      this.options = options;
+    constructor(winOptions) {
+      this.options = winOptions;
       this.listeners = {};
       this.destroyed = false;
+      this.webContentsDestroyed = false;
+      this.showCalls = 0;
+      this.focusCalls = 0;
       this.sent = [];
       this.webContentsListeners = {};
       this.webContents = {
         setWindowOpenHandler: () => {},
         on: () => {},
         once: (event, listener) => { this.webContentsListeners[event] = listener; },
+        isDestroyed: () => this.webContentsDestroyed,
         send: (channel, payload) => { this.sent.push([channel, payload]); },
       };
       createdWindows.push(this);
@@ -30,8 +37,8 @@ function loadFreshUpdateProgressWindow() {
     setMenuBarVisibility() {}
     loadFile() {}
     setTitle() {}
-    show() {}
-    focus() {}
+    show() { this.showCalls += 1; }
+    focus() { this.focusCalls += 1; }
     isDestroyed() { return this.destroyed; }
 
     // 真实 Electron 里 closed 事件晚于 close() 调用异步触发，这里拆开模拟
@@ -42,7 +49,10 @@ function loadFreshUpdateProgressWindow() {
 
   Module._load = function loadUpdateProgressDependencies(request, parent, isMain) {
     if (parent?.filename === WINDOW_MODULE_PATH && request === 'electron') {
-      return { BrowserWindow: FakeBrowserWindow };
+      return {
+        BrowserWindow: FakeBrowserWindow,
+        ...(options.screen ? { screen: options.screen } : {}),
+      };
     }
     if (parent?.filename === WINDOW_MODULE_PATH && request === './WindowManager') {
       return windowManager;
@@ -129,4 +139,44 @@ test('the late closed event of an old window does not clear the reference to a n
   newWindow.close();
   newWindow.emitClosed();
   assert.equal(windowManager.updateProgressWindow, null, 'the window still clears its own reference');
+});
+
+test('creates with show: false and no parent, centers/clamps to cursor workArea, shows on did-finish-load, and skips destroyed webContents', () => {
+  const { updateProgressWindow, createdWindows } = loadFreshUpdateProgressWindow({
+    mainWindow: { isDestroyed: () => false },
+    screen: {
+      getCursorScreenPoint: () => ({ x: 1450, y: 90 }),
+      getDisplayNearestPoint: () => ({ workArea: { x: 1400, y: 20, width: 320, height: 150 } }),
+    },
+  });
+
+  assert.deepEqual(updateProgressWindow.getInitialUpdateProgressWindowBounds(), {
+    width: 320,
+    height: 150,
+    x: 1400,
+    y: 20,
+  });
+
+  updateProgressWindow.showUpdateProgressWindow(checking);
+  const [win] = createdWindows;
+  assert.equal(win.options.show, false);
+  assert.equal(win.options.parent, undefined);
+  assert.equal(win.options.width, 320);
+  assert.equal(win.options.height, 150);
+  assert.equal(win.options.x, 1400);
+  assert.equal(win.options.y, 20);
+  assert.equal(win.showCalls, 0);
+  assert.equal(win.focusCalls, 0);
+
+  win.finishLoad();
+  assert.equal(win.showCalls, 1);
+  assert.equal(win.focusCalls, 1);
+  assert.deepEqual(win.sent, [['update-progress', { ...checking, percent: 0 }]]);
+
+  // Destroyed webContents must safely skip sending without throwing
+  win.sent.length = 0;
+  win.webContentsDestroyed = true;
+  assert.doesNotThrow(() => updateProgressWindow.setUpdateProgress(50));
+  assert.doesNotThrow(() => win.finishLoad());
+  assert.equal(win.sent.length, 0);
 });

@@ -56,7 +56,7 @@ function buildTrayMenu() {
     {
       label: isStatusPanelOpen ? trayMenuLabel('trayHideStatusPanel') : trayMenuLabel('trayShowStatusPanel'),
       click: () => {
-        if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) windowManager.mainWindow.webContents.send('toggle-status-panel');
+        if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) windowManager.mainWindow.webContents.send('toggle-status-panel');
       },
     },
     {
@@ -97,7 +97,7 @@ function buildTrayMenu() {
     {
       label: trayMenuLabel('trayResetPos'),
       click: () => {
-        if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) windowManager.mainWindow.webContents.send('reset-positions');
+        if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) windowManager.mainWindow.webContents.send('reset-positions');
       },
     },
     ...(process.platform === 'darwin' && screen.getAllDisplays().length > 1 ? [{

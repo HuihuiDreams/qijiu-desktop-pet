@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const Module = require('node:module');
 const path = require('node:path');
 const test = require('node:test');
 
@@ -468,4 +469,111 @@ test('pomodoro typed minutes are clamped to the same 1-240 range as the step but
   win.input.value = '   ';
   await win.startBtn.listeners.click();
   assert.equal(Number.isNaN(win.startCalls[2]), true);
+});
+
+test('PomodoroWindow clamps and centers initial bounds on small cursor-display workArea', () => {
+  const POMODORO_WINDOW_PATH = require.resolve('../src/main/windows/PomodoroWindow');
+  const originalLoad = Module._load;
+  delete require.cache[POMODORO_WINDOW_PATH];
+
+  const windowManager = { pomodoroWindow: null, mainWindow: null };
+  let queriedCursor = null;
+
+  class FakeBrowserWindow {
+    constructor(options) {
+      this.options = options;
+      this.webContents = {
+        on: () => {},
+        setWindowOpenHandler: () => {},
+        send: () => {},
+      };
+    }
+    on() {}
+    loadFile() {}
+    isDestroyed() { return false; }
+    setAlwaysOnTop() {}
+    setVisibleOnAllWorkspaces() {}
+  }
+
+  Module._load = function mockLoader(request, parent, isMain) {
+    if (parent?.filename === POMODORO_WINDOW_PATH) {
+      if (request === 'electron') {
+        return {
+          app: { focus: () => {} },
+          BrowserWindow: FakeBrowserWindow,
+          screen: {
+            getCursorScreenPoint: () => ({ x: 1650, y: 120 }),
+            getDisplayNearestPoint: (pt) => {
+              queriedCursor = pt;
+              return { workArea: { x: 1600, y: 40, width: 300, height: 420 } };
+            },
+          },
+          ipcMain: { handle: () => {}, on: () => {} },
+        };
+      }
+      if (request === './WindowManager') return windowManager;
+      if (request === '../services/IpcSenderAuthorization') {
+        return { isSenderMainWindow: () => true, isSenderWindow: () => true };
+      }
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+
+  try {
+    const PomodoroWindow = require(POMODORO_WINDOW_PATH);
+    PomodoroWindow.init({
+      sendPomodoroState: () => {},
+      stopPomodoroSession: () => {},
+      getPomodoroSnapshot: () => ({}),
+    });
+
+    const bounds = PomodoroWindow.getInitialPomodoroWindowBounds();
+    assert.deepEqual(queriedCursor, { x: 1650, y: 120 });
+    // cp 的番茄钟窗口首选尺寸为 360×440，在 300×420 的工作区内两边都会被夹紧
+    assert.deepEqual(bounds, {
+      width: 300,
+      height: 420,
+      x: 1600,
+      y: 40,
+    });
+
+    const win = PomodoroWindow.createPomodoroWindow();
+    assert.equal(win.options.width, 300);
+    assert.equal(win.options.height, 420);
+    assert.equal(win.options.x, 1600);
+    assert.equal(win.options.y, 40);
+    assert.equal(win.options.show, false);
+  } finally {
+    Module._load = originalLoad;
+    delete require.cache[POMODORO_WINDOW_PATH];
+  }
+});
+
+test('PomodoroService.sendPomodoroState skips send when webContents is destroyed', () => {
+  const POMODORO_SERVICE_PATH = require.resolve('../src/main/services/PomodoroService');
+  delete require.cache[POMODORO_SERVICE_PATH];
+  const PomodoroService = require(POMODORO_SERVICE_PATH);
+
+  let sendCalls = 0;
+  PomodoroService.init({
+    windowManager: {
+      pomodoroWindow: {
+        isDestroyed: () => false,
+        webContents: {
+          isDestroyed: () => true,
+          send: () => { sendCalls += 1; },
+        },
+      },
+    },
+    SkinService: {
+      resolvePomodoroAsset: () => '',
+      getCurrentSkinId: () => 'default',
+    },
+    pomodoroWindowModule: { isPomodoroAlwaysOnTop: () => true },
+    StoreManager: { getStore: () => null },
+  });
+
+  assert.doesNotThrow(() => PomodoroService.sendPomodoroState());
+  assert.equal(sendCalls, 0);
+  delete require.cache[POMODORO_SERVICE_PATH];
 });

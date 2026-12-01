@@ -223,7 +223,7 @@ function createScreensaverController(deps = {}) {
     requiresFreshActiveCycle = true;
     resetPollTimer(ACTIVE_POLL_INTERVAL_MS);
 
-    if (mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+    if (mainWindow.webContents && !mainWindow.webContents?.isDestroyed?.()) {
       mainWindow.webContents.send('screensaver-start', {
         sessionId,
         startedAt: now(),
@@ -237,7 +237,7 @@ function createScreensaverController(deps = {}) {
     state = 'exiting';
 
     const mainWindow = getMainWindow();
-    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents?.isDestroyed?.()) {
       mainWindow.webContents.send('screensaver-stop', {
         sessionId: currentSessionId,
         reason,
@@ -257,7 +257,7 @@ function createScreensaverController(deps = {}) {
 
     if (state === 'active' || state === 'exiting') {
       const mainWindow = getMainWindow();
-      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents?.isDestroyed?.()) {
         mainWindow.webContents.send('screensaver-cancel', {
           sessionId: currentSessionId,
           reason,

@@ -11,7 +11,7 @@ let finalSaveRequestId = 0;
 const FINAL_SAVE_TIMEOUT_MS = 2500;
 
 function requestRendererFinalSave(win) {
-  if (!win || win.isDestroyed() || win.webContents.isDestroyed()) {
+  if (!win || win.isDestroyed() || !win.webContents || win.webContents?.isDestroyed?.()) {
     return Promise.resolve(false);
   }
 

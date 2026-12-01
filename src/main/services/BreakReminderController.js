@@ -65,7 +65,7 @@ function init(dependencies) {
     onReminderDue: (payload) => {
       // 桌宠隐藏时不提示
       if (isPetCurrentlyHidden()) return false;
-      if (!windowManager.mainWindow || windowManager.mainWindow.isDestroyed()) return false;
+      if (!windowManager.mainWindow || windowManager.mainWindow.isDestroyed() || windowManager.mainWindow.webContents?.isDestroyed?.()) return false;
       if (deps.interruptionCoordinator && typeof deps.interruptionCoordinator.tryAcquire === 'function') {
         if (!deps.interruptionCoordinator.tryAcquire('break-reminder')) {
           return false;
@@ -97,7 +97,7 @@ function init(dependencies) {
     // renderer game-loop never jumps. Record wall-clock time here and
     // tell the renderer to save immediately so the timestamp is fresh.
     suspendTimestamp = Date.now();
-    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
       windowManager.mainWindow.webContents.send('system-suspended');
     }
   });
@@ -109,7 +109,7 @@ function init(dependencies) {
     // Calculate real wall-clock sleep duration and notify renderer
     const offlineMs = suspendTimestamp > 0 ? Math.max(0, Date.now() - suspendTimestamp) : 0;
     suspendTimestamp = 0;
-    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
       windowManager.mainWindow.webContents.send('system-resumed', { offlineMs });
     }
   });

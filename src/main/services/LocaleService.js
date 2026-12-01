@@ -35,20 +35,20 @@ async function changeLocale(lang) {
   const store = StoreManager.getStore();
   if (store) store.set(LOCALE_KEY, lang);
   trayManager?.refreshTrayMenu?.();
-  if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+  if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
     windowManager.mainWindow.webContents.send('locale-changed', lang);
   }
-  if (windowManager.statusWindow && !windowManager.statusWindow.isDestroyed()) {
+  if (windowManager.statusWindow && !windowManager.statusWindow.isDestroyed() && !windowManager.statusWindow.webContents?.isDestroyed?.()) {
     windowManager.statusWindow.webContents.send('locale-changed', lang);
   }
-  if (windowManager.pomodoroWindow && !windowManager.pomodoroWindow.isDestroyed()) {
+  if (windowManager.pomodoroWindow && !windowManager.pomodoroWindow.isDestroyed() && !windowManager.pomodoroWindow.webContents?.isDestroyed?.()) {
     windowManager.pomodoroWindow.webContents.send('locale-changed', lang);
   }
-  if (windowManager.skinSelectorWindow && !windowManager.skinSelectorWindow.isDestroyed()) {
+  if (windowManager.skinSelectorWindow && !windowManager.skinSelectorWindow.isDestroyed() && !windowManager.skinSelectorWindow.webContents?.isDestroyed?.()) {
     windowManager.skinSelectorWindow.webContents.send('locale-changed', lang);
     skinSelectorWindowModule?.sendSkinSelectorData?.({ resetSelection: false });
   }
-  if (windowManager.settingsWindow && !windowManager.settingsWindow.isDestroyed()) {
+  if (windowManager.settingsWindow && !windowManager.settingsWindow.isDestroyed() && !windowManager.settingsWindow.webContents?.isDestroyed?.()) {
     windowManager.settingsWindow.webContents.send('locale-changed', lang);
   }
   deps.onLocaleChanged?.(lang);
