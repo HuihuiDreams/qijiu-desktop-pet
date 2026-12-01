@@ -269,6 +269,7 @@ function createUpdateManager(options = {}) {
   let t = (k) => k;
   let initialized = false;
   let checkNotFoundHandled = false;
+  let activeDialogPromise = null;
   // electron-updater 失败时既 emit('error') 又 reject 同一个错误对象，
   // 事件回调和调用方 catch 会各调一次 handleError，按对象身份去重。
   let lastHandledError = null;
@@ -287,7 +288,13 @@ function createUpdateManager(options = {}) {
 
   function showMessageBox(options) {
     if (!dialog?.showMessageBox) return Promise.resolve({ response: 0 });
-    return dialog.showMessageBox(options);
+    const pending = Promise.resolve(dialog.showMessageBox(options));
+    activeDialogPromise = pending;
+    return pending.finally(() => {
+      if (activeDialogPromise === pending) {
+        activeDialogPromise = null;
+      }
+    });
   }
 
   function setMainWindowProgress(value) {
@@ -619,6 +626,9 @@ function createUpdateManager(options = {}) {
     if (!initialized) {
       throw new Error('Update manager is not initialized.');
     }
+    if (activeDialogPromise) {
+      return;
+    }
 
     if (state.checking || state.downloading) {
       await showMessageBox({
@@ -657,7 +667,12 @@ function createUpdateManager(options = {}) {
       await checkMacManualUpdates();
     } else {
       try {
-        await autoUpdater.checkForUpdates();
+        const checkResult = await autoUpdater.checkForUpdates();
+        if (!checkResult && state.checking) {
+          setState({ checking: false });
+          setMainWindowProgress(-1);
+          closeProgressUi();
+        }
       } catch (error) {
         await handleError(error);
       }

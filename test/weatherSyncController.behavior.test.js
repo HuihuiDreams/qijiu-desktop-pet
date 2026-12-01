@@ -1194,3 +1194,40 @@ test('WeatherSyncController ignores synchronous store.onDidChange during self-wr
     restoreTimers();
   }
 });
+
+test('WeatherSyncController scheduled periodic wakeup bypasses service cache before fetching', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 3_000_000 });
+
+  const ipcMain = createIpcMain();
+  let fetchCalls = 0;
+  let resetCalls = 0;
+  const Controller = loadFreshController({
+    ipcMain,
+    fetchWeather: async () => {
+      fetchCalls += 1;
+      return { active: true, weatherCode: 0, windSpeed: 5, fallback: false };
+    },
+    processSettingsChange: async (settings) => settings,
+    resetWeatherCache: () => { resetCalls += 1; },
+  });
+
+  const { deps } = createDependencies({
+    ...DEFAULT_SETTINGS,
+    enabled: true,
+    city: 'Tokyo',
+    lat: 35.68,
+    lon: 139.76,
+    refreshIntervalMinutes: 60,
+  });
+  Controller.init(deps);
+
+  await Controller.startWeatherSync();
+  assert.equal(fetchCalls, 1);
+  assert.equal(resetCalls, 0);
+
+  t.mock.timers.tick(60 * 60 * 1000);
+  await flushMicrotasks();
+
+  assert.equal(resetCalls, 1, 'normal periodic timer wakeup must reset fallback/TTL cache before fetching');
+  assert.equal(fetchCalls, 2);
+});

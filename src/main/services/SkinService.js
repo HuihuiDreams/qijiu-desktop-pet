@@ -64,8 +64,9 @@ function init(dependencies) {
     if (!isSenderMainWindow(event, deps.windowManager?.mainWindow)) {
       return createIpcFailure('FORBIDDEN', 'Skin report access denied');
     }
-    const success = result.success !== false;
-    recordSkinLoadResult(skinId, success, result.error || null, result.requestId);
+    const safeResult = result && typeof result === 'object' ? result : {};
+    const success = safeResult.success !== false;
+    recordSkinLoadResult(skinId, success, safeResult.error || null, safeResult.requestId);
     return createIpcSuccess({ skinId, success });
   });
 
@@ -268,6 +269,13 @@ function setQaExtraSkinId(skinId) {
   }
 }
 
+function getProtectedAssetOptions() {
+  return {
+    resourcesPath: process.resourcesPath,
+    appPath: typeof app?.getAppPath === 'function' ? app.getAppPath() : null,
+  };
+}
+
 function scanAvailableSkins(forceRefresh = false) {
   if (Array.isArray(deps.availableSkins) && deps.availableSkins.length > 0) {
     const injected = [...deps.availableSkins];
@@ -281,10 +289,8 @@ function scanAvailableSkins(forceRefresh = false) {
   }
   try {
     const knownSkinIds = new Set(Object.keys(SKIN_NAME_KEYS));
-    const protectedSkinIds = listAvailableSkinIds({
-      resourcesPath: process.resourcesPath,
-      appPath: typeof app?.getAppPath === 'function' ? app.getAppPath() : null,
-    }).filter(id => knownSkinIds.has(id));
+    const protectedSkinIds = listAvailableSkinIds(getProtectedAssetOptions())
+      .filter(id => knownSkinIds.has(id));
     if (protectedSkinIds.length > 0) {
       cachedAvailableSkins = protectedSkinIds.sort(sortSkinIds);
       if (qaExtraSkinId && !cachedAvailableSkins.includes(qaExtraSkinId)) {
@@ -339,7 +345,7 @@ function hasSkinAsset(skinId, filename) {
   }
   const assetId = `skin/${skinId}/${filename}`;
   try {
-    if (hasProtectedAsset(assetId, { resourcesPath: process.resourcesPath })) {
+    if (hasProtectedAsset(assetId, getProtectedAssetOptions())) {
       return true;
     }
   } catch (error) {
@@ -447,13 +453,17 @@ function hideSkinSelector() {
 function resolvePomodoroAsset(skinId, filename) {
   const safeSkinId = isAllowedSkinId(skinId, scanAvailableSkins()) ? skinId : 'default';
   const protectedAssetId = `skin/${safeSkinId}/${filename}`;
-  if (hasProtectedAsset(protectedAssetId, { resourcesPath: process.resourcesPath })) {
-    return createAssetUrl(protectedAssetId);
-  }
+  try {
+    if (hasProtectedAsset(protectedAssetId, getProtectedAssetOptions())) {
+      return createAssetUrl(protectedAssetId);
+    }
 
-  const candidatePath = path.join(__dirname, '..', '..', '..', 'src', 'assets', safeSkinId, filename);
-  if (fs.existsSync(candidatePath)) {
-    return createAssetUrl(protectedAssetId);
+    const candidatePath = path.join(__dirname, '..', '..', '..', 'src', 'assets', safeSkinId, filename);
+    if (fs.existsSync(candidatePath)) {
+      return createAssetUrl(protectedAssetId);
+    }
+  } catch (error) {
+    console.warn(`Failed to resolve pomodoro asset ${protectedAssetId}:`, error);
   }
   return createAssetUrl(`skin/default/${filename}`);
 }

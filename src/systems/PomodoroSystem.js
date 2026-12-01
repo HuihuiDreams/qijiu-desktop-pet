@@ -42,8 +42,19 @@ class PomodoroSystem {
       };
     }
 
+    if (this.session.status === 'completed') {
+      return {
+        ...this.session,
+        remainingMs: 0,
+        progress: 1,
+      };
+    }
+
     const currentTime = Number(now);
-    const remainingMs = Math.max(0, this.session.endAt - currentTime);
+    const rawRemainingMs = Math.max(0, this.session.endAt - currentTime);
+    const remainingMs = this.session.durationMs > 0
+      ? Math.min(this.session.durationMs, rawRemainingMs)
+      : 0;
     const progress = this.session.durationMs > 0
       ? Math.min(1, Math.max(0, (this.session.durationMs - remainingMs) / this.session.durationMs))
       : 0;

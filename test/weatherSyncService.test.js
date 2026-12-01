@@ -694,6 +694,35 @@ describe('WeatherSyncService - processSettingsChange', () => {
     assert.strictEqual(second.temperature, 21);
     assert.strictEqual(callCount, 1);
   });
+
+  it('should bypass cached weather when wall clock jumps backward (age < 0)', async () => {
+    const originalNow = Date.now;
+    let fakeNow = 2_000_000;
+    Date.now = () => fakeNow;
+    resetWeatherCache();
+
+    let callCount = 0;
+    const provider = {
+      async fetch() {
+        callCount += 1;
+        return { current_weather: { temperature: 15 + callCount, weathercode: 0, is_day: 1 } };
+      },
+    };
+
+    try {
+      const settings = { enabled: true, lat: 31.23, lon: 121.47, refreshIntervalMinutes: 60 };
+      const first = await fetchWeather(settings, provider);
+      fakeNow = 1_500_000; // clock jumped backward
+      const second = await fetchWeather(settings, provider);
+
+      assert.strictEqual(first.temperature, 16);
+      assert.strictEqual(second.temperature, 17);
+      assert.strictEqual(callCount, 2);
+    } finally {
+      Date.now = originalNow;
+      resetWeatherCache();
+    }
+  });
 });
 
 describe('WeatherSyncService - resolveCityToCoordinates and Aliases', () => {
