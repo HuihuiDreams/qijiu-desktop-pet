@@ -361,3 +361,65 @@ test('createActiveWindowSampler forwards getWindowScaleFactor and keeps payload.
   });
   assert.equal(emitted.length, 2);
 });
+
+test('active window sampler stop() suppresses in-flight disposed emit', async () => {
+  let pendingResolve = null;
+  const emitted = [];
+  const sampler = createActiveWindowSampler({
+    provider: {
+      getActiveWindowInfo() {
+        return new Promise((resolve) => {
+          pendingResolve = resolve;
+        });
+      },
+      dispose() {
+        pendingResolve?.({
+          active: false,
+          sampledAt: 1770000000100,
+          source: 'unavailable',
+          reason: 'disposed',
+          window: null,
+        });
+      },
+    },
+    getWindowBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+    getDisplays: () => displays,
+    onChange: (payload) => emitted.push(payload),
+    setIntervalImpl: () => 1,
+    clearIntervalImpl: () => {},
+  });
+
+  sampler.start();
+  await Promise.resolve();
+  sampler.stop();
+  await Promise.resolve();
+
+  assert.equal(emitted.length, 0);
+  assert.equal(sampler.getLastPayload().reason, 'not-sampled');
+});
+
+test('active window sampler stop() without start() suppresses in-flight sampleOnce()', async () => {
+  let resolveSample = null;
+  const emitted = [];
+  const sampler = createActiveWindowSampler({
+    provider: {
+      getActiveWindowInfo() {
+        return new Promise((resolve) => {
+          resolveSample = resolve;
+        });
+      },
+    },
+    getWindowBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+    getDisplays: () => displays,
+    onChange: (payload) => emitted.push(payload),
+  });
+
+  const inFlight = sampler.sampleOnce();
+  sampler.stop();
+  resolveSample(activeInfo({ x: 100, y: 100, width: 800, height: 600 }));
+  const result = await inFlight;
+
+  assert.equal(emitted.length, 0);
+  assert.equal(result.reason, 'not-sampled');
+  assert.equal(sampler.getLastPayload().reason, 'not-sampled');
+});

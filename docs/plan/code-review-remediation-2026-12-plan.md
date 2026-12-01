@@ -110,12 +110,12 @@
 
 ## Phase 3：主进程服务、子窗口一致性与生命周期加固
 
-- [ ] **Task 3.1：`meetingDetector`、`activeWindowAwareness` 与 `activeWindowProvider` 跨平台稳健性**
+- [x] **Task 3.1：`meetingDetector`、`activeWindowAwareness` 与 `activeWindowProvider` 跨平台稳健性**
   - **涉及文件**：[meetingDetector.js](../../meetingDetector.js)、[activeWindowAwareness.js](../../activeWindowAwareness.js)、[activeWindowProvider.js](../../activeWindowProvider.js)、[test/meetingDetector.test.js](../../test/meetingDetector.test.js)、[test/activeWindowAwareness.test.js](../../test/activeWindowAwareness.test.js)
   - **实现要点**：
-    - [ ] `meetingDetector.js`：`runExecFile` 补 `windowsHide: true`；修正 macOS Webex 进程匹配（规避 `pgrep -x` 19 字符上限）；macOS `lsof` 被超时终止时标记 `isUnknown: true`；`stop()` 后拦截在途 `sampleOnce()` 回调并防墙钟回拨负差值。
-    - [ ] `activeWindowAwareness.js`：`stop()` 后拦截在途 `sampleOnce()` 不再 emit `'disposed'`。
-    - [ ] `activeWindowProvider.js`：Windows 常驻 PowerShell 子进程首帧就绪前采用更宽松的冷启动超时（`15000ms`），收到首个有效响应后恢复常规 `5000ms` 超时。
+    - [x] `meetingDetector.js`：`runExecFile` 补 `windowsHide: true`；修正 macOS Webex 进程匹配（规避 `pgrep -x` 19 字符上限）；macOS `lsof` 被超时终止时标记 `isUnknown: true`；`stop()` 后拦截在途 `sampleOnce()` 回调并防墙钟回拨负差值。
+    - [x] `activeWindowAwareness.js`：`stop()` 后拦截在途 `sampleOnce()` 不再 emit `'disposed'`。
+    - [x] `activeWindowProvider.js`：Windows 常驻 PowerShell 子进程首帧就绪前采用更宽松的冷启动超时（`15000ms`），收到首个有效响应后恢复常规 `5000ms` 超时。
   - **验证命令**：`node --test test/meetingDetector.test.js test/activeWindowAwareness.test.js`
   - [ ] **【Windows 实机待验证 — W4】**：见文末验证清单 W4。
 

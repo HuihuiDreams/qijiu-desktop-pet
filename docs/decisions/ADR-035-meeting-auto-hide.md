@@ -53,3 +53,6 @@ Windows Teams 实测显示，同一环境中未开会时 `ms-teams.exe` 同名�
 
 ### 2026-11-27：运行时状态位置
 「Decision」中写在 `main.js` 的 `meetingHidden` 与 `petHidden` 状态，自主进程模块拆分（[ADR-042](./ADR-042-main-and-renderer-module-decomposition.md)）后由 `src/main/services/PetVisibilityService.js` 持有，会议检测生命周期位于 `src/main/services/MeetingDetectorController.js`。检测同样运行于 macOS（`pgrep` / `lsof`），已知进程除 Teams 外还包括 Zoom、Webex、Slack 与 Discord（`meetingDetector.js`）。
+
+### 2026-12-01：子进程隐窗、macOS 长进程名与超时保护
+`runExecFile` 显式传入 `windowsHide: true` 防止打包后 Windows 子进程闪现控制台窗口；macOS 为 Webex 同时登记 `'Webex'` 与超出 `pgrep -x` 19 字节上限的 `'Cisco Webex Meetings'`（对 `>19` 字节名称采用路径锚定 `-f` 匹配并按 PID 去重），且在 `lsof` 被超时信号终止时返回 `isUnknown: true` 以避免高负载下误判会议结束。

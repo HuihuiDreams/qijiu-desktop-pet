@@ -97,6 +97,7 @@ function createActiveWindowSampler(options) {
   let lastEmittedAt = null;
   let timer = null;
   let sampling = false;
+  let generation = 0;
 
   function shouldEmit(nextKey, payload) {
     if (nextKey !== lastKey) return true;
@@ -114,8 +115,12 @@ function createActiveWindowSampler(options) {
   async function sampleOnce() {
     if (sampling) return lastPayload;
     sampling = true;
+    const sampleGeneration = generation;
     try {
       const providerInfo = await provider.getActiveWindowInfo();
+      if (sampleGeneration !== generation) {
+        return getLastPayload();
+      }
       const windowScaleFactor = typeof getWindowScaleFactor === 'function' ? getWindowScaleFactor() : undefined;
       const mergedOptions = {
         ...(platformOptions || {}),
@@ -136,6 +141,9 @@ function createActiveWindowSampler(options) {
       }
       return payload;
     } catch {
+      if (sampleGeneration !== generation) {
+        return getLastPayload();
+      }
       const payload = {
         ...unavailableActiveWindowInfo('provider-failed'),
         platform: null,
@@ -160,6 +168,7 @@ function createActiveWindowSampler(options) {
   }
 
   function stop() {
+    generation += 1;
     if (!timer) return;
     clearIntervalImpl(timer);
     timer = null;
