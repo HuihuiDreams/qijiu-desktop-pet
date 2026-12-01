@@ -573,12 +573,6 @@ test('ScreensaverSystem - runningBack clamps target points to active walkArea', 
       if (x >= 0 && x <= 500 && y >= 0 && y <= 500) return validWalkArea;
       return null; // Out of bounds
     },
-    clampToWalkAreas({ x, y }) {
-      return {
-        x: Math.max(0, Math.min(500, x)),
-        y: Math.max(0, Math.min(500, y)),
-      };
-    },
   };
 
   const system = new ScreensaverSystem({
@@ -591,7 +585,7 @@ test('ScreensaverSystem - runningBack clamps target points to active walkArea', 
 
   system.initRunningBack();
 
-  assert.equal(system.runningBackTargetCoords[0].x, 500, 'Out of bounds target must be clamped to active walkArea');
+  assert.equal(system.runningBackTargetCoords[0].x, 400, 'Out of bounds target must be clamped inside walkArea respecting pet size');
   assert.equal(system.runningBackTargetCoords[1].x, 400);
 });
 

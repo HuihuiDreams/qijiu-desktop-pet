@@ -167,11 +167,15 @@
   // macOS: 窗口迁移到新显示器后，调整所有宠物坐标
   window.electronAPI.onWindowMigrated?.((data) => {
     const { offset } = data;
+    clearInteractionOverlay();
+    interactionSystem.cancel();
+    dialogBubble?.removeForPets?.(pets);
     pets.forEach((pet) => {
       pet.x += offset.x;
       pet.y += offset.y;
       pet.targetX += offset.x;
       pet.targetY += offset.y;
+      pet.stateTimer = 0;
       pet.setState('idle');
       pet.idleTimer = 1000 + Math.random() * 2000;
     });
@@ -372,13 +376,25 @@
   });
 
   window.electronAPI.onResetPositions(() => {
+    if (breakReminderPresenter.isActive()) {
+      breakReminderPresenter.dismiss();
+    }
+    clearInteractionOverlay();
+    interactionSystem.cancel();
+    dialogBubble.removeForPets(pets);
     const yueqiPosition = stageGeometry.getResetPosition(0.3);
     const shenjiuPosition = stageGeometry.getResetPosition(0.7);
     yueqi.x = yueqiPosition.x;
     yueqi.y = yueqiPosition.y;
     shenjiu.x = shenjiuPosition.x;
     shenjiu.y = shenjiuPosition.y;
+    yueqi.targetX = yueqi.x;
+    yueqi.targetY = yueqi.y;
+    shenjiu.targetX = shenjiu.x;
+    shenjiu.targetY = shenjiu.y;
     pets.forEach(keepPetReachable);
+    yueqi.stateTimer = 0;
+    shenjiu.stateTimer = 0;
     yueqi.setState('idle');
     shenjiu.setState('idle');
     yueqi.idleTimer = 2000;
@@ -507,6 +523,7 @@
     } else if (deltaMs <= 0 || Number.isNaN(deltaMs)) {
       deltaMs = 16;
     }
+    const motionDeltaMs = Math.min(deltaMs, 100);
 
     try {
       const isScreensaverActive = screensaverSystem.isActive();
@@ -527,7 +544,7 @@
         if (isScreensaverActive) {
           // === SCREENSAVER MODE GATE ===
           weatherParticleLayer.clear();
-          screensaverSystem.update(deltaMs);
+          screensaverSystem.update(motionDeltaMs);
         } else {
           // === NORMAL MODE GATE ===
           weatherAwarenessSystem.updateLocalTimePhase(Date.now());
@@ -540,8 +557,8 @@
           syncBodyWeatherDataset(weatherState.weatherKind, weatherState.timePhase);
 
           movementSystem.setSurfacePlatforms(getSurfacePlatforms(Date.now()));
-          movementSystem.update(yueqi, deltaMs);
-          movementSystem.update(shenjiu, deltaMs);
+          movementSystem.update(yueqi, motionDeltaMs);
+          movementSystem.update(shenjiu, motionDeltaMs);
 
           if (migrationCooldown > 0) migrationCooldown -= deltaMs;
           if (window.electronAPI.requestWindowMigration && stageGeometry.screenInfo.adjacentDisplays && migrationCooldown <= 0) {
@@ -630,8 +647,8 @@
       // 更新渲染 (始终执行，即使暂停也一样，以保持视觉正确)
       renderer.update(yueqi);
       renderer.update(shenjiu);
-      spriteView.update(yueqi, deltaMs);
-      spriteView.update(shenjiu, deltaMs);
+      spriteView.update(yueqi, motionDeltaMs);
+      spriteView.update(shenjiu, motionDeltaMs);
 
       // 每秒更新一次状态面板
       statusUpdateTimer += deltaMs;

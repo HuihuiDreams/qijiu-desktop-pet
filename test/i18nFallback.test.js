@@ -147,3 +147,80 @@ test("getI18nUi returns {} when I18N exists but contains neither the requested l
 
   delete global.I18N;
 });
+
+test('WindowI18n.init ignores slow initial getLocale() after onLocaleChange has fired', async () => {
+  delete require.cache[require.resolve('../src/utils/windowI18n')];
+  const { WindowI18n } = require('../src/utils/windowI18n');
+
+  let resolveGetLocale;
+  let onLocaleChangeCb;
+  const attrs = {};
+  global.I18N = {
+    zh: { ui: { title: '中文' } },
+    ja: { ui: { title: '日本語' } },
+  };
+  global.document = {
+    documentElement: {
+      lang: '',
+      setAttribute(k, v) { attrs[k] = v; },
+    },
+    querySelectorAll: () => [],
+  };
+  global.window = {
+    electronAPI: {
+      getLocale: () => new Promise((resolve) => { resolveGetLocale = resolve; }),
+      onLocaleChange: (cb) => { onLocaleChangeCb = cb; },
+    },
+  };
+
+  try {
+    const customCalls = [];
+    WindowI18n.init((locale) => customCalls.push(locale));
+
+    // Live locale change arrives before initial getLocale() resolves
+    onLocaleChangeCb('ja');
+    assert.equal(WindowI18n.currentLocale, 'ja');
+    assert.equal(attrs['data-locale'], 'ja');
+
+    // Stale getLocale() resolves later with 'zh' — must NOT overwrite 'ja'
+    resolveGetLocale('zh');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(WindowI18n.currentLocale, 'ja');
+    assert.equal(global.document.documentElement.lang, 'ja');
+    assert.equal(attrs['data-locale'], 'ja');
+    assert.deepEqual(customCalls, ['ja']);
+  } finally {
+    WindowI18n.currentLocale = 'zh';
+  }
+});
+
+test('WindowI18n.init catches rejected getLocale() promise cleanly', async () => {
+  delete require.cache[require.resolve('../src/utils/windowI18n')];
+  const { WindowI18n } = require('../src/utils/windowI18n');
+
+  let unhandled = false;
+  const onUnhandled = () => { unhandled = true; };
+  process.once('unhandledRejection', onUnhandled);
+
+  global.document = {
+    documentElement: { lang: '', setAttribute() {} },
+    querySelectorAll: () => [],
+  };
+  global.window = {
+    electronAPI: {
+      getLocale: () => Promise.reject(new Error('ipc disposed')),
+      onLocaleChange: () => {},
+    },
+  };
+
+  try {
+    WindowI18n.init();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(unhandled, false);
+  } finally {
+    process.removeListener('unhandledRejection', onUnhandled);
+    WindowI18n.currentLocale = 'zh';
+  }
+});

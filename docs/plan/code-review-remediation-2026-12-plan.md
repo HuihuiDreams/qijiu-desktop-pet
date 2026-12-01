@@ -95,16 +95,16 @@
     - [x] `WeatherParticleLayer.sync()` 的 `unchangedInputs` 移除 `scaleRatio` 与 `isInteracting`（交由 `positionGroups()` 动态调整），且仅在 `isInteracting` 为真时查询 `#interaction-overlay`。
   - **验证命令**：`node --test test/skinManager.test.js test/skinLoadFailure.behavior.test.js test/weatherParticleStability.test.js`
 
-- [ ] **Task 2.3：重置位置/跨屏迁移清理、帧卡顿步长钳制、`ScreensaverSystem` 夹紧与 `WindowI18n` 竞态保护**
+- [x] **Task 2.3：重置位置/跨屏迁移清理、帧卡顿步长钳制、`ScreensaverSystem` 夹紧与 `WindowI18n` 竞态保护**
   - **涉及文件**：[src/app.js](../../src/app.js)、[src/systems/NurtureSystem.js](../../src/systems/NurtureSystem.js)、[src/systems/ScreensaverSystem.js](../../src/systems/ScreensaverSystem.js)、[src/utils/windowI18n.js](../../src/utils/windowI18n.js)、[test/screensaverSystem.test.js](../../test/screensaverSystem.test.js)、[test/i18nFallback.test.js](../../test/i18nFallback.test.js)
   - **实现要点**：
-    - [ ] `src/app.js`：`onResetPositions` 与 `onWindowMigrated` 清理进行中的自发互动、覆盖层与 `pet.stateTimer = 0`（`onResetPositions` 同步收起激活中的久坐提醒）；对 `100ms–60000ms` 的非休眠帧卡顿将运动/动画模拟步长夹紧在 `<= 100ms`，且 `NurtureSystem` 打坐灵力恢复按 `Math.min(deltaMs, prevStateTimer)` 计算。
-    - [ ] `ScreensaverSystem.clampTargetToWalkArea`：校验 `Number.isFinite` 并按实际 `walkAreas` 与宠物视觉尺寸夹紧，移除不存在的 `stageGeometry.clampToWalkAreas` 分支。
-    - [ ] `WindowI18n.init()`：增加 `hasLiveLocaleUpdate` 标记防止初始慢速 `getLocale()` 覆盖已收到的 `onLocaleChange`，补 `.catch(() => {})`。
+    - [x] `src/app.js`：`onResetPositions` 与 `onWindowMigrated` 清理进行中的自发互动、覆盖层与 `pet.stateTimer = 0`（`onResetPositions` 同步收起激活中的久坐提醒）；对 `100ms–60000ms` 的非休眠帧卡顿将运动/动画模拟步长夹紧在 `<= 100ms`，且 `NurtureSystem` 打坐灵力恢复按 `Math.min(deltaMs, prevStateTimer)` 计算。
+    - [x] `ScreensaverSystem.clampTargetToWalkArea`：校验 `Number.isFinite` 并按实际 `walkAreas` 与宠物视觉尺寸夹紧，移除不存在的 `stageGeometry.clampToWalkAreas` 分支。
+    - [x] `WindowI18n.init()`：增加 `hasLiveLocaleUpdate` 标记防止初始慢速 `getLocale()` 覆盖已收到的 `onLocaleChange`，补 `.catch(() => {})`。
   - **验证命令**：`node --test test/screensaverSystem.test.js test/i18nFallback.test.js test/nurtureBalance.test.js`
 
 ### Checkpoint 2（Phase 2 完成门禁）
-- [ ] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过。
+- [x] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过。
 
 ---
 

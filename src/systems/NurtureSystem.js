@@ -21,11 +21,13 @@ class NurtureSystem {
 
     // 处理有时间限制的动作状态
     if (pet.stateTimer > 0) {
+      const prevStateTimer = pet.stateTimer;
+      const effectiveDeltaMs = Math.max(0, Math.min(deltaMs, prevStateTimer));
       pet.stateTimer -= deltaMs;
 
       // 打坐状态下：随时间逐渐恢复灵力
-      if (pet.state === 'meditating') {
-        pet.modifyStat('qi', CONFIG.MEDITATE_QI_RATE * (deltaMs / 1000));
+      if (pet.state === 'meditating' && effectiveDeltaMs > 0) {
+        pet.modifyStat('qi', CONFIG.MEDITATE_QI_RATE * (effectiveDeltaMs / 1000));
       }
 
       // 动作状态计时结束
