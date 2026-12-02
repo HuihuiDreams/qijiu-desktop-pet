@@ -33,7 +33,6 @@ function createHarness() {
     skinSelectorWindowModule: {
       getSkinSelectorOriginalSkinId: () => originalSkinId,
       setSkinSelectorOriginalSkinId: (skinId) => { originalSkinId = skinId; },
-      setSkinSelectorSelectionInProgress: () => {},
       closeSkinSelectorWindow: () => { closeCount += 1; },
     },
     sendPomodoroState: () => {},

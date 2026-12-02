@@ -49,7 +49,6 @@ class WeatherParticleLayer {
       return;
     }
 
-    const isInteracting = Boolean(options.isInteracting || options.interactionOverlayActive);
     const unchangedInputs = this.layer
       && this.weatherKind === weatherKind
       && this.intensity === intensity
@@ -72,7 +71,6 @@ class WeatherParticleLayer {
     this.windIntensity = windIntensity;
     this.visible = visible;
     this.scaleRatio = scaleRatio;
-    this.isInteracting = isInteracting;
     this.particleCounts = particleCounts;
 
     if (!unchanged) {
