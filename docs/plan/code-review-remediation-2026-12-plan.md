@@ -221,7 +221,7 @@
 - [x] **Task 6.8：补测试缺口**：`FinalSaveService` 关闭即结算用假定时器、主进程 `windowScaleFactor` 传递、`canShowAmbientBubble()` 接线。
 - [x] **Task 6.9：文档对齐**：CHANGELOG 分类、ADR-014/019/022/025/030/031/038/044、`docs/structure.md`、`AGENTS.md`、安全报告行号、`OfflineReturnSystem` 过期注释。
 - [x] **Task 6.10：清理死代码**：`SpriteView._collectPetResources()`、`WeatherParticleLayer` 未读取的 `isInteracting`、测试里残留的 `setSkinSelectorSelectionInProgress` mock。
-- [ ] **Task 6.11：在本地 worktree 把通用提交手动移植到 `cp/crowley-aziraphale`**（自动同步会在 `404bf83` 的代码冲突处停止；不推送，等确认）。
+- [x] **Task 6.11：在本地 worktree 把通用提交手动移植到 `cp/crowley-aziraphale`**（自动同步会在 `404bf83` 的代码冲突处停止；不推送，等确认）。
 
 ---
 
