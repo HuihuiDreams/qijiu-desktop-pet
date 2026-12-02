@@ -47,7 +47,7 @@ function createHarness() {
     SkinService: createCallableModule('SkinService', ['init', 'selectSkin', 'getCurrentSkinId', 'getSkinGalleryItems', 'restoreConfirmedSkinFromStore'], calls),
     LocaleService: createCallableModule('LocaleService', ['loadInitialLocale', 'getCurrentLocale', 'init'], calls),
     StorageIpc: createCallableModule('StorageIpc', ['init'], calls),
-    DisplayService: createCallableModule('DisplayService', ['init', 'getActiveWindowDisplays', 'getActiveWindowMainBounds', 'getCurrentPetDisplay', 'migrateWindowToDisplay'], calls),
+    DisplayService: createCallableModule('DisplayService', ['init', 'getActiveWindowDisplays', 'getActiveWindowMainBounds', 'getActiveWindowScaleFactor', 'getCurrentPetDisplay', 'migrateWindowToDisplay'], calls),
     WindowAwarenessService: createCallableModule('WindowAwarenessService', ['init', 'isEnabled', 'setWindowAwarenessEnabled'], calls),
     PetVisibilityService: createCallableModule('PetVisibilityService', ['init', 'hidePetForMeeting', 'showPetAfterMeeting', 'getIsPaused', 'getPomodoroPetHidden', 'setPaused', 'isPetCurrentlyHidden', 'showPetManually', 'hidePetManually'], calls),
     MeetingDetectorController: createCallableModule('MeetingDetectorController', ['init', 'stopMeetingDetector'], calls),
@@ -170,6 +170,11 @@ test('AppLifecycle initializes services before creating the pet window and tears
     assert.equal(trayInitCall?.[1]?.isHiddenForFullscreenRdp, harness.services.petWindowModule.isHiddenForFullscreenRdp);
     const settingsInitCall = harness.calls.find(([name]) => name === 'settingsWindowModule.init');
     assert.equal(settingsInitCall?.[1]?.keepPetWindowOnTop, harness.services.petWindowModule.keepPetWindowOnTop);
+    // Without this getter the sampler falls back to unscaled DIP and mixed-DPI window platforms drift again.
+    const windowAwarenessInitCall = harness.calls.find(([name]) => name === 'WindowAwarenessService.init');
+    assert.equal(windowAwarenessInitCall?.[1]?.getActiveWindowScaleFactor, harness.services.DisplayService.getActiveWindowScaleFactor);
+    assert.equal(windowAwarenessInitCall?.[1]?.getActiveWindowDisplays, harness.services.DisplayService.getActiveWindowDisplays);
+    assert.equal(windowAwarenessInitCall?.[1]?.getActiveWindowMainBounds, harness.services.DisplayService.getActiveWindowMainBounds);
 
     harness.appEvents['second-instance']();
     harness.appEvents['before-quit']();

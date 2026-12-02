@@ -208,3 +208,25 @@ test('DisplayService drag-poll lifecycle migrates across displays and IPC handle
     env.cleanup();
   }
 });
+
+test('DisplayService getActiveWindowScaleFactor reads the display under the main window origin', () => {
+  const primary = { id: 1, bounds: { x: 0, y: 0, width: 2560, height: 1440 }, workArea: { x: 0, y: 0, width: 2560, height: 1392 }, scaleFactor: 1.5 };
+  const secondary = { id: 2, bounds: { x: 2560, y: 0, width: 1080, height: 1920 }, workArea: { x: 2560, y: 0, width: 1080, height: 1872 }, scaleFactor: 1 };
+  const env = loadDisplayService({
+    platform: 'win32',
+    displays: [primary, secondary],
+    primaryDisplay: primary,
+    mainBounds: { x: 0, y: 0, width: 3640, height: 1920 },
+  });
+  try {
+    assert.equal(env.DisplayService.getActiveWindowScaleFactor(), 1.5);
+
+    env.mainWindow.setBounds({ x: 2560, y: 0, width: 1080, height: 1920 });
+    assert.equal(env.DisplayService.getActiveWindowScaleFactor(), 1);
+
+    env.setDisplays([{ ...secondary, scaleFactor: Number.NaN }], { ...secondary, scaleFactor: Number.NaN });
+    assert.equal(env.DisplayService.getActiveWindowScaleFactor(), 1, 'invalid scale factors fall back to 1');
+  } finally {
+    env.cleanup();
+  }
+});

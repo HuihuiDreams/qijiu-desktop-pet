@@ -165,17 +165,24 @@ test('installFinalSaveBeforeClose isolates allowClose state per window', async (
   assert.equal(second.win.closeCalls, 1);
 });
 
-test('requestRendererFinalSave settles immediately on closed or render-process-gone without timeout', async () => {
+test('requestRendererFinalSave settles immediately on closed or render-process-gone without timeout', async (t) => {
+  // With setTimeout mocked, the 2.5s fallback can never fire, so only the closed /
+  // render-process-gone listeners can settle the promise.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const ipcMain = createIpcMain();
   const Service = loadFreshService(ipcMain);
   const { EventEmitter } = require('node:events');
+  const settledOrPending = (promise) => Promise.race([
+    promise,
+    new Promise((resolve) => setImmediate(() => resolve('still pending'))),
+  ]);
 
   const win1 = new EventEmitter();
   win1.isDestroyed = () => false;
   win1.webContents = Object.assign(new EventEmitter(), { isDestroyed: () => false, send() {} });
   const pendingClosed = Service.requestRendererFinalSave(win1);
   win1.emit('closed');
-  assert.equal(await pendingClosed, false);
+  assert.equal(await settledOrPending(pendingClosed), false);
   assert.equal(ipcMain.listenerCount('save-before-quit-complete'), 0);
 
   const win2 = new EventEmitter();
@@ -183,6 +190,6 @@ test('requestRendererFinalSave settles immediately on closed or render-process-g
   win2.webContents = Object.assign(new EventEmitter(), { isDestroyed: () => false, send() {} });
   const pendingCrashed = Service.requestRendererFinalSave(win2);
   win2.webContents.emit('render-process-gone');
-  assert.equal(await pendingCrashed, false);
+  assert.equal(await settledOrPending(pendingCrashed), false);
   assert.equal(ipcMain.listenerCount('save-before-quit-complete'), 0);
 });
