@@ -1713,3 +1713,68 @@ test('drag is blocked when canStartDrag returns false', () => {
     harness.restore();
   }
 });
+
+test('drag is aborted if canStartDrag turns false before crossing the 4px threshold', () => {
+  let allowDrag = true;
+  const harness = createDragHarness({
+    hovered: true,
+    petState: 'meditating',
+    stateTimer: 15000,
+    canStartDrag: () => allowDrag,
+    startDrag: false,
+  });
+  try {
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    allowDrag = false;
+    harness.state.hovered = false;
+    harness.docListeners.mousemove({ clientX: 70, clientY: 60 });
+
+    assert.equal(harness.pet.isDragging, false);
+    assert.equal(harness.pet.state, 'meditating');
+    assert.equal(harness.pet.stateTimer, 15000);
+    assert.equal(harness.dragCalls.started, 0);
+    assert.deepEqual(harness.mouseEvents.at(-1), [true, { forward: true }]);
+  } finally {
+    harness.restore();
+  }
+});
+
+test('activated drag suppresses the trailing click, while stationary taps and post-blur taps pass through', () => {
+  const harness = createDragHarness({ hovered: true, startDrag: false });
+  const makeClickEvent = () => {
+    const event = {
+      defaultPrevented: false,
+      stoppedImmediate: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopImmediatePropagation() { this.stoppedImmediate = true; },
+    };
+    harness.el.listeners.click(event);
+    return event;
+  };
+  try {
+    // 1. Stationary tap: click is not suppressed
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    harness.docListeners.mouseup({});
+    const tapEvent = makeClickEvent();
+    assert.equal(tapEvent.stoppedImmediate, false);
+
+    // 2. Real drag (>4px): trailing click on mouseup is suppressed once
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    harness.docListeners.mousemove({ clientX: 70, clientY: 60 });
+    harness.docListeners.mouseup({});
+    const dragClickEvent = makeClickEvent();
+    assert.equal(dragClickEvent.defaultPrevented, true);
+    assert.equal(dragClickEvent.stoppedImmediate, true);
+
+    // 3. Drag ended via blur (no click): next tap clears suppression cleanly
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    harness.docListeners.mousemove({ clientX: 70, clientY: 60 });
+    harness.windowListeners.blur();
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    harness.docListeners.mouseup({});
+    const nextTapEvent = makeClickEvent();
+    assert.equal(nextTapEvent.stoppedImmediate, false);
+  } finally {
+    harness.restore();
+  }
+});

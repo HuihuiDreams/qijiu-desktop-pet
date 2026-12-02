@@ -67,3 +67,4 @@ if (pet.isDragging || pet.isBusy()) return;
 - **轻点仍有回应**：`src/app.js` 的左键 `click` 不再要求宠物空闲。打坐、休息、进食中的宠物被轻点时保持原动作并回一句话（深夜为梦话，否则为闲聊）；双人互动（`interacting`）与被摸头（`patted`）时已有专属气泡，不再叠加。此前 `mousedown` 先把宠物切回 `idle`，轻点总能出气泡，引入阈值后不能因此变成“点了没反应”。
 - **按下期间保持可交互**：`pendingDrag` 期间 `mouseleave` 不恢复点击穿透，否则宠物在按住的指针下走开后，后续 `mousemove` 会落到下层窗口而无法起拖；松手后由 `finishDrag()` 的待定分支在 100ms 后按 `:hover` 决定是否恢复穿透，保证覆盖整个桌面的透明窗口不会继续拦截点击。
 - **起拖时重算偏移**：越过阈值前 `MovementSystem` 仍在运行，`activateDrag()` 按宠物当前位置重算 `dragOffsetX/Y`，避免一开始拖拽就跳回按下时的位置。
+- **二次校验与拖后防误触气泡（2026-12-02）**：`activateDrag()` 跨过 `4px` 阈值时再次检查 `canStartDrag(pet)`，避免 `mousedown` 后才触发的屏保或久坐提醒被随后拖动打断；真正激活过拖拽并松手时抑制紧随其后的同次 `click` 事件，避免拖动定位后顺手多弹一句对话（由 `mouseup` 后短定时器与下一次 `mousedown` 复位，确保异常中断后的新一次轻点不受影响）。

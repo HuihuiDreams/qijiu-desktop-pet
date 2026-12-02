@@ -51,6 +51,7 @@ function getPetSubWindows() {
     windowManager.pomodoroWindow,
     windowManager.skinSelectorWindow,
     windowManager.settingsWindow,
+    windowManager.updateProgressWindow,
   ];
 }
 

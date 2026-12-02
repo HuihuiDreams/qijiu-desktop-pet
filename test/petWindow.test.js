@@ -641,13 +641,19 @@ test('PetWindow - Lifecycle and Methods', async (t) => {
       const pomodoro = new MockBrowserWindow({});
       pomodoro.visible = true;
       pomodoro.alwaysOnTop = true;
+      const updateProgress = new MockBrowserWindow({});
+      updateProgress.visible = true;
+      updateProgress.alwaysOnTop = true;
       windowManager.statusWindow = status;
       windowManager.pomodoroWindow = pomodoro;
+      windowManager.updateProgressWindow = updateProgress;
 
       PetWindow.onActiveWindowChanged();
       assert.equal(PetWindow.isFullscreenRdpSuppressed(), true);
       assert.equal(status.visible, false);
+      assert.equal(updateProgress.visible, false);
       assert.equal(PetWindow.isHiddenForFullscreenRdp(status), true, 'hidden by RDP still counts as open');
+      assert.equal(PetWindow.isHiddenForFullscreenRdp(updateProgress), true);
       assert.equal(PetWindow.isHiddenForFullscreenRdp(windowManager.settingsWindow), false);
 
       // The tray status toggle closes the panel while it is hidden for RDP.
@@ -660,10 +666,21 @@ test('PetWindow - Lifecycle and Methods', async (t) => {
       assert.equal(win.visible, true);
       assert.equal(status.visible, false, 'a panel closed during RDP must stay closed');
       assert.equal(pomodoro.visible, true, 'other RDP-hidden windows are still restored');
+      assert.equal(updateProgress.visible, true, 'update progress window is also restored after RDP');
       assert.equal(PetWindow.isHiddenForFullscreenRdp(pomodoro), false);
+      assert.equal(PetWindow.isHiddenForFullscreenRdp(updateProgress), false);
+
+      // Focusing an open update progress window also releases RDP suppression.
+      payload = { active: true, window: { ownerName: 'mstsc', isFullScreen: true, isMinimized: false } };
+      PetWindow.onActiveWindowChanged();
+      assert.equal(PetWindow.isFullscreenRdpSuppressed(), true);
+      updateProgress.focused = true;
+      PetWindow.keepPetWindowOnTop();
+      assert.equal(PetWindow.isFullscreenRdpSuppressed(), false);
 
       windowManager.statusWindow = null;
       windowManager.pomodoroWindow = null;
+      windowManager.updateProgressWindow = null;
       win.trigger('closed');
     } finally {
       Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });

@@ -186,6 +186,28 @@ class PetRenderer {
     let dragOffsetX = 0;
     let dragOffsetY = 0;
     let dragWatchdogTimer = null;
+    let suppressNextClick = false;
+    let suppressClickTimer = null;
+    let suppressClickSeq = 0;
+    const clearSuppressNextClick = () => {
+      suppressClickSeq += 1;
+      suppressNextClick = false;
+      if (suppressClickTimer) {
+        clearTimeout(suppressClickTimer);
+        suppressClickTimer = null;
+      }
+    };
+    const scheduleSuppressNextClickReset = (delayMs = 150) => {
+      const seq = ++suppressClickSeq;
+      if (suppressClickTimer) {
+        clearTimeout(suppressClickTimer);
+      }
+      suppressClickTimer = setTimeout(() => {
+        if (seq !== suppressClickSeq) return;
+        suppressClickTimer = null;
+        suppressNextClick = false;
+      }, delayMs);
+    };
     const restoreMousePassthrough = () => {
       setWeatherInteractionMuted(false);
       window.electronAPI.setIgnoreMouseEvents(true, { forward: true });
@@ -236,6 +258,7 @@ class PetRenderer {
 
       clearDragWatchdog();
       pet.isDragging = false;
+      scheduleSuppressNextClickReset();
       pet.idleTimer = 2000 + Math.random() * 3000;
       keepPetReachable();
       if (window.electronAPI.notifyDragEnded) window.electronAPI.notifyDragEnded();
@@ -253,7 +276,15 @@ class PetRenderer {
     };
     const activateDrag = () => {
       if (pet.isDragging) return;
+      if (this.canStartDrag && !this.canStartDrag(pet)) {
+        pendingDrag = false;
+        clearSuppressNextClick();
+        restoreMousePassthroughIfIdle();
+        return;
+      }
       pendingDrag = false;
+      clearSuppressNextClick();
+      suppressNextClick = true;
       // 按下到越过阈值之间宠物可能还在行走；按当前位置重算偏移，避免一开始拖拽就跳回按下时的位置。
       dragOffsetX = dragStartX - pet.x;
       dragOffsetY = dragStartY - pet.y;
@@ -269,11 +300,19 @@ class PetRenderer {
 
     el.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return; // 仅支持左键拖拽
+      clearSuppressNextClick();
       if (this.canStartDrag && !this.canStartDrag(pet)) return;
       e.preventDefault();
       pendingDrag = true;
       dragStartX = e.clientX;
       dragStartY = e.clientY;
+    });
+
+    el.addEventListener('click', (e) => {
+      if (!suppressNextClick) return;
+      clearSuppressNextClick();
+      e?.preventDefault?.();
+      e?.stopImmediatePropagation?.();
     });
 
     document.addEventListener('mousemove', (e) => {
