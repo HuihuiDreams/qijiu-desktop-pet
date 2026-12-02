@@ -266,12 +266,16 @@
   });
 
   // === 环境闲聊 / 深夜梦话 / 久坐提醒展示 ===
+  // 延迟出现的环境气泡（如 2.5s 后的联动梦话）在显示前再确认一次舞台仍可展示。
+  function canShowAmbientBubble() {
+    return isVisible && !isPaused && !screensaverSystem?.isActive?.() && !breakReminderPresenter?.isActive?.();
+  }
   const ambientDialogueSystem = new AmbientDialogueSystem({
     getPets: () => pets,
     dialogBubble,
     t: (key) => window.t(key),
     getDialogues: () => DIALOGUES,
-    canShowAmbientBubble: () => isVisible && !isPaused && !screensaverSystem?.isActive?.() && !breakReminderPresenter?.isActive?.(),
+    canShowAmbientBubble,
   });
 
   breakReminderPresenter = new BreakReminderPresenter({

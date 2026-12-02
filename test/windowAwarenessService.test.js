@@ -350,3 +350,61 @@ test('macOS retains disabled active window payload across suspend/resume without
     Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
   }
 });
+
+test('WindowAwarenessService scales a secondary-display window platform by the main window scale factor', async () => {
+  const originalPlatform = process.platform;
+  Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+  const mixedDisplays = [
+    {
+      bounds: { x: 0, y: 0, width: 2560, height: 1440 },
+      workArea: { x: 0, y: 0, width: 2560, height: 1392 },
+      scaleFactor: 1.5,
+    },
+    {
+      bounds: { x: 2560, y: 0, width: 1080, height: 1920 },
+      workArea: { x: 2560, y: 0, width: 1080, height: 1872 },
+      scaleFactor: 1,
+    },
+  ];
+  const activeDipBounds = { x: 2660, y: 100, width: 600, height: 500 };
+  try {
+    WindowAwarenessService.init({
+      windowManager: { mainWindow: { isDestroyed: () => false, webContents: { send: () => {} } } },
+      trayManager: { refreshTrayMenu: () => {} },
+      getActiveWindowDisplays: () => mixedDisplays,
+      getActiveWindowMainBounds: () => ({ x: 0, y: 0, width: 3640, height: 1920 }),
+      getActiveWindowScaleFactor: () => 1.5,
+      screenToDipRect: (rect) => rect,
+      createActiveWindowProvider: () => ({
+        async getActiveWindowInfo() {
+          return {
+            active: true,
+            sampledAt: Date.now(),
+            source: 'active-window',
+            window: {
+              id: '7',
+              title: 'Notepad',
+              ownerName: 'notepad',
+              bounds: activeDipBounds,
+              isMinimized: false,
+              isMaximized: false,
+              isFullScreen: false,
+            },
+          };
+        },
+        dispose() {},
+      }),
+    });
+
+    WindowAwarenessService.setWindowAwarenessEnabled(true);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const payload = WindowAwarenessService.getLastPayload();
+    assert.deepEqual(payload.window.bounds, activeDipBounds, 'PresentationGuard keeps pure DIP bounds');
+    assert.ok(Math.abs(payload.platform.scaleRatio - 2 / 3) < 1e-9, `scaleRatio was ${payload.platform.scaleRatio}`);
+    assert.ok(Math.abs(payload.platform.width - 400) < 1e-9, `width was ${payload.platform.width}`);
+  } finally {
+    WindowAwarenessService.stopActiveWindowAwareness();
+    Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
+  }
+});

@@ -2,8 +2,8 @@
  * src/main/services/WindowAwarenessService.js
  * 活动窗口感知服务：采样器生命周期、开关状态、IPC get-active-window-info。
  * init(deps) 模式，deps: { windowManager, trayManager, getActiveWindowDisplays,
- * getActiveWindowMainBounds }（后两者由 DisplayService 提供，避免与 displayFitScheduler
- * 产生跨模块循环依赖）。
+ * getActiveWindowMainBounds, getActiveWindowScaleFactor }（后三者由 DisplayService 提供，
+ * 避免与 displayFitScheduler 产生跨模块循环依赖）。
  */
 const { ipcMain, screen } = require('electron');
 const { createActiveWindowProvider, createUnavailableActiveWindowProvider, unavailableActiveWindowInfo } = require('../../../activeWindowProvider');
