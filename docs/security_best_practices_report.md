@@ -19,10 +19,10 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 | ID | Severity | Rule / Category | Location | Summary |
 | :--- | :--- | :--- | :--- | :--- |
 | **SBP-001** | **Medium (Resolved)** | Electron Process Isolation | `src/main/AppLifecycle.js:49-52` | `disable-site-isolation-trials` command-line switch removed to restore Chromium Site Isolation |
-| **SBP-002** | **Low** | IPC Boundary / Input Validation (`TH-05`) | `src/main/services/StorageIpc.js:23-51`, `src/main/windows/StatusWindow.js:14-27` | `save-data` writes narrowed to `petState` (`ALLOWED_SAVE_STORE_KEYS`), while `petState` nested schema/byte ceiling and status window payload normalization remain partial |
+| **SBP-002** | **Low** | IPC Boundary / Input Validation (`TH-05`) | `src/main/services/StorageIpc.js:23-51`, `src/main/windows/StatusWindow.js:31-44` | `save-data` writes narrowed to `petState` (`ALLOWED_SAVE_STORE_KEYS`), while `petState` nested schema/byte ceiling and status window payload normalization remain partial |
 | **SBP-003** | **Low** | Content Security Policy & Trusted Types (`JS-CSP-001`, `JS-TT-001`) | `src/index.html:9` (and 5 sub-window HTML files) | `style-src 'unsafe-inline'` in `src/index.html` and absence of `require-trusted-types-for 'script'` across HTML entrypoints |
 | **SBP-004** | **Low (Resolved)** | Network Response Resource Bounds | `weatherSyncService.js:75-140`, `weatherSyncService.js:142-178` | Unbounded response body accumulation in `requestJsonWithElectronNet` and `requestJsonWithHttps` |
-| **SBP-005** | **Informational** | OS Subprocess Binary Path Consistency (`TH-03`) | `activeWindowProvider.js:574-578` | `pmset` invoked by bare binary name rather than resolved system path `/usr/bin/pmset` |
+| **SBP-005** | **Informational** | OS Subprocess Binary Path Consistency (`TH-03`) | `activeWindowProvider.js:582-586` | `pmset` invoked by bare binary name rather than resolved system path `/usr/bin/pmset` |
 | **SBP-006** | **Informational** | Documented Project Overrides / Design Trade-offs | `protectedAssetLoader.js:6-8`, `main.js:5-12` | Embedded asset obfuscation key (`deskpet-protected-skin-assets-v1`) and QA `DESKTOP_PET_USER_DATA_DIR` override |
 
 ---
@@ -68,7 +68,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 - **Severity**: Low (Defense-in-Depth)
 - **Location**:
   - `src/main/services/StorageIpc.js:23-51` (`init` -> `ipcMain.handle('save-data', ...)`)
-  - `src/main/windows/StatusWindow.js:14-27` (`show-status-window`, `update-status-window`)
+  - `src/main/windows/StatusWindow.js:31-44` (`show-status-window`, `update-status-window`)
   - `src/statusWindow.js:41-52` (`renderPetStats`, `pet.image` branch)
 - **Evidence**:
 
@@ -101,7 +101,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
   ```
 
   ```javascript
-  // src/main/windows/StatusWindow.js:14-27
+  // src/main/windows/StatusWindow.js:31-44
   ipcMain.on('show-status-window', (event, data) => {
     if (!isSenderMainWindow(event, windowManager.mainWindow)) return;
     showStatusWindow(data);
@@ -221,11 +221,11 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 
 - **Rule ID**: OS Subprocess Execution Hardening (`archive/qijiu-desktop-pet-threat-model.md` `TH-03`)
 - **Severity**: Informational
-- **Location**: `activeWindowProvider.js:574-578` (`createMacActiveWindowProvider`)
+- **Location**: `activeWindowProvider.js:582-586` (`createMacActiveWindowProvider`)
 - **Evidence**:
 
   ```javascript
-  // activeWindowProvider.js:574-578
+  // activeWindowProvider.js:582-586
   execFileImpl(
     'pmset',
     ['-g', 'assertions'],
@@ -233,7 +233,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
     (error, stdout, stderr) => {
   ```
 
-- **Impact**: `getSafeChildProcessEnv()` (`meetingDetector.js:83-100`) already pins `PATH` to `/usr/bin:/bin:/usr/sbin` on non-Windows platforms (`meetingDetector.js:97`), mitigating `PATH` hijacking (`TH-03`). However, whereas `meetingDetector.js:61-70` resolves `/usr/bin/pgrep` and `/usr/sbin/lsof` via `getSystemBinaryPath()`, `activeWindowProvider.js:574` passes bare `'pmset'`.
+- **Impact**: `getSafeChildProcessEnv()` (`meetingDetector.js:83-100`) already pins `PATH` to `/usr/bin:/bin:/usr/sbin` on non-Windows platforms (`meetingDetector.js:97`), mitigating `PATH` hijacking (`TH-03`). However, whereas `meetingDetector.js:61-70` resolves `/usr/bin/pgrep` and `/usr/sbin/lsof` via `getSystemBinaryPath()`, `activeWindowProvider.js:583` passes bare `'pmset'`.
 - **Fix**: Add a `pmset` branch to `getSystemBinaryPath()` in `meetingDetector.js` that resolves `/usr/bin/pmset`, the same way it already handles `pgrep` and `lsof` (`meetingDetector.js:61-70`), and call `pmset` through the resolved path in `createMacActiveWindowProvider`. Update any test that asserts the bare `'pmset'` command.
 
 ---

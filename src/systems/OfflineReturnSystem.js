@@ -1,8 +1,10 @@
 /**
  * OfflineReturnSystem — 离线回归结算的统一入口，以及围绕它的挂起/恢复/存档编排。
  *
- * 系统睡眠唤醒（macOS powerMonitor）、存档加载、游戏循环内的巨大 deltaMs 时间跳跃，
- * 三条路径最终都收敛到 handleOfflineReturn()：属性衰减 → 时辰计算 → 回归气泡 → 即时存档。
+ * 系统睡眠唤醒（主进程 powerMonitor 在 Windows 与 macOS 上都会发送 system-resumed IPC）、存档加载、
+ * 游戏循环内 deltaMs > 60000 的时间跳跃，三条路径最终都收敛到 handleOfflineReturn()：
+ * 属性衰减 → 时辰计算 → 回归气泡 → 即时存档。同一次睡眠可能先后触发唤醒 IPC 与时间跳跃两条路径，
+ * 由墙钟水位线 lastOfflineSettledAt 去重，属性衰减只结算一次。
  *
  * deps：
  *   - getPets(): 返回 [yueqi, shenjiu]（顺序固定，与 app.js 创建顺序一致）
@@ -196,10 +198,12 @@ class OfflineReturnSystem {
     this.scheduleReturnBubbles(pending);
   }
 
-  // === 系统睡眠/唤醒处理 (macOS 专用路径) ===
-  // macOS 下 performance.now() 在睡眠期间冻结，导致 rAF 的 deltaMs 不会跳跃，
-  // 所以游戏循环内的 deltaMs > 60000 检测永远不会触发。
-  // 改用 Electron powerMonitor 事件 + Date.now() 墙钟差值来结算离线衰减。
+  // === 系统睡眠/唤醒处理（system-suspended / system-resumed IPC）===
+  // 主进程在 Windows 与 macOS 上都会在 powerMonitor resume 时发送 system-resumed，offlineMs 为
+  // Date.now() 墙钟差值。macOS 下 performance.now() 在睡眠期间通常冻结（见 ADR-019），主要靠这条路径结算；
+  // performance.now() 跨睡眠继续计时时（如 Windows Modern Standby），游戏循环的 deltaMs > 60000 路径
+  // 也会对同一次睡眠触发。两条路径谁先到都可以，handleOfflineReturn() 按 lastOfflineSettledAt
+  // 只结算未覆盖的时长；末段唤醒不足 DECAY_INTERVAL（如 Dark Wake 之后）时只补发到期的回归问候。
 
   handleSystemSuspend() {
     // 睡前即时存档，saveCurrentState 内部刷新 lastVisibleTime（文档可见时）

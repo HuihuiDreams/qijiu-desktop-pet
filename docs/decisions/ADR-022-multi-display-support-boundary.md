@@ -46,6 +46,7 @@ Accepted
    - `PetRenderer` 根据小人所在显示器缩放小人 DOM。
    - `ContextMenu` 根据右键位置所在显示器缩放自定义菜单。
    - 灵力光环和粒子效果根据小人或互动中心所在显示器缩放。
+   - `InteractionSystem` 通过 `StageGeometry.getVisualScaleForPet()` 取每只小人所在显示器的 `visualScale`：互动触发距离为 `CONFIG.INTERACTION_DISTANCE` 乘两只小人 `visualScale` 的平均值，防交叠间距 `getMinimumInteractionXDistance()` 取两只小人 `size * visualScale` 的较大值（2026-12-01，`ee89b88`）。
 10. 因为小人 DOM 使用 `transform-origin: top left`，灵力效果定位必须使用缩放后的视觉中心，而不是未缩放逻辑中心：
 
    ```text

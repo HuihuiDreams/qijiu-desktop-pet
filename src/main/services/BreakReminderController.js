@@ -111,9 +111,10 @@ function init(dependencies) {
   powerMonitor.on('suspend', () => {
     releaseReminderLease();
     if (breakReminderService) breakReminderService.onLockOrSuspend();
-    // macOS: performance.now() freezes during sleep, so deltaMs in the
-    // renderer game-loop never jumps. Record wall-clock time here and
-    // tell the renderer to save immediately so the timestamp is fresh.
+    // Record wall-clock time for system-resumed (sent on every platform) and ask the
+    // renderer to save now. macOS usually freezes performance.now() during sleep, so this is
+    // its main offline path; where the game-loop delta does jump (e.g. Windows Modern Standby),
+    // OfflineReturnSystem dedupes the two paths (ADR-019).
     suspendTimestamp = Date.now();
     if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
       windowManager.mainWindow.webContents.send('system-suspended');

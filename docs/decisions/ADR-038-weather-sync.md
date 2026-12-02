@@ -59,7 +59,7 @@ Accepted
 城市查询结算时改为合并控制器内存中的最新 `enabled` 和刷新间隔。开启同步可能仍在为旧城市地理编码，此时持久化设置尚未更新，不能以旧存档覆盖已显示在托盘上的新选择。城市结果接管后，旧设置请求只能被丢弃，其开关意图已合并至新城市，不会因查询完成顺序不同而丢失。
 
 ### 2026-11-18: 天气请求降级后按短周期（10 分钟）重试
-`WeatherSyncController.startWeatherSync()` 将固定周期的 `setInterval` 改为按单次调度链驱动的 `setTimeout`：当单次天气拉取最终返回 `fallback: true` 时（包括启动或周期刷新失败后保留 `weatherSyncLastPayload` 旧缓存的场景），下次拉取按 `Math.min(refreshIntervalMinutes * 60 * 1000, FALLBACK_TTL_MS)`（默认 10 分钟）短周期重试，并在定时器到期时调用 `resetWeatherCache()` 绕过因时钟微小抖动残留的 `FALLBACK_TTL_MS` 服务层缓存；一旦某次重试成功拿到有效天气数据，即保存最新缓存、推送给渲染层并切回原本的 `refreshIntervalMinutes`（如 60 分钟）正常刷新周期。定时重试仅执行单次请求（不再重复冷启动二次握手），避免长时间离线时无意义双倍请求。
+`WeatherSyncController.startWeatherSync()` 将固定周期的 `setInterval` 改为按单次调度链驱动的 `setTimeout`：当单次天气拉取最终返回 `fallback: true` 时（包括启动或周期刷新失败后保留 `weatherSyncLastPayload` 旧缓存的场景），下次拉取按 `Math.min(refreshIntervalMinutes * 60 * 1000, FALLBACK_TTL_MS)`（默认 10 分钟）短周期重试，并在定时器到期时调用 `resetWeatherCache()` 绕过因时钟微小抖动残留的 `FALLBACK_TTL_MS` 服务层缓存（2026-12-01 起正常周期的定时器到期时也会调用，见下方修订）；一旦某次重试成功拿到有效天气数据，即保存最新缓存、推送给渲染层并切回原本的 `refreshIntervalMinutes`（如 60 分钟）正常刷新周期。定时重试仅执行单次请求（不再重复冷启动二次握手），避免长时间离线时无意义双倍请求。
 
 ### 2026-11-18: 更正「性能约束」中的超时与退避常量
 「Decision」第 4 条所列 `WEATHER_MIN_REFRESH_MINUTES`（30 分钟）、`WEATHER_TIMEOUT_MS`（4000ms）与 `WEATHER_BACKOFF_MS`（20 分钟）从未被生产代码引用，已从 `src/data/config.js` 移除，实际生效的值由 `weatherSyncService.js` 内部维护：请求超时为 `WEATHER_FETCH_TIMEOUT_MS`（10 秒，兼容企业代理下较慢的首个响应）、城市地理编码超时为 `GEOCODE_TIMEOUT_MS`（30 秒）、失败后的退避为 `FALLBACK_TTL_MS`（10 分钟，见上一条修订）、最短刷新间隔为 `MIN_REFRESH_INTERVAL_MINUTES`（30 分钟）。原正文保留为历史记录，以本条为准。
@@ -69,3 +69,8 @@ Accepted
 
 ### 2026-11-22: 更正极端高温 (`heat`) 判定温度阈值
 `WeatherAwarenessSystem.temperatureToBand()`（`src/systems/WeatherAwarenessSystem.js`）的 `'hot'` 判定阈值自 2026-08-26（`e864fb4`）起由 `≥35℃` 下调为 `≥33℃`（`< 33` 为 `'warm'`，达到或超过 `33°C` 即进入 `'hot'` 并触发 `'heat'`）。「Consequences」中 2026-07-10 的记录保留当时的 `≥35℃` 作为历史，以本条为准。
+
+### 2026-12-01：定时刷新绕过内存缓存、缓存年龄校验与设置归一化边界
+1. `WeatherSyncController.startWeatherSync()` 的 `scheduleNext()` 定时器到期时，不论上一次结果是否为 `fallback`，都以 `doFetch({ bypassFallbackCache: true })` 先调用 `resetWeatherCache()` 再请求（`66bfe0a`；此前只有失败重试定时器这样做）。每次定时刷新因此都会实际发起请求，不再取决于内存缓存的年龄判断。启动时的首次拉取不绕过缓存。
+2. `weatherSyncService.fetchWeather()` 命中内存缓存的条件由 `ageMs < ttlMs` 改为 `ageMs >= 0 && ageMs < ttlMs`（`ageMs = Date.now() - lastWeatherFetchTime`，坐标仍须一致）。系统时间回拨后 `ageMs` 为负，不再被当作新鲜缓存。
+3. `normalizeSettings()`（`777c67a`）：`lat` 只接受 `[-90, 90]`、`lon` 只接受 `[-180, 180]` 内的有限数字，否则为 `null`；`refreshIntervalMinutes` 只接受有限数字，并夹紧到 `[MIN_REFRESH_INTERVAL_MINUTES, MAX_REFRESH_INTERVAL_MINUTES]`（30–1440 分钟），其他值（空串、布尔、`null`、数字字符串等）回退默认 60 分钟。此前用 `Number()` 转换，空串、`null`、`false` 会变成 `0` 再被夹到 30 分钟，且没有上限。
