@@ -66,10 +66,6 @@ class SpriteView {
     return Array.from(resources);
   }
 
-  _collectPetResources(pet) {
-    return this._collectResources(pet, this.imageMap[pet.id]);
-  }
-
   _clearPreloadedHandlers(images) {
     if (!Array.isArray(images)) return;
     images.forEach((img) => {

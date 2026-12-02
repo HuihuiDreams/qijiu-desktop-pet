@@ -571,7 +571,6 @@ test('SkinService only fires onSkinConfirmed on confirm, not on preview or cance
     SkinService.init({
       windowManager: { mainWindow, skinSelectorWindow },
       skinSelectorWindowModule: {
-        setSkinSelectorSelectionInProgress: () => {},
         getSkinSelectorOriginalSkinId: () => originalSkinId,
         setSkinSelectorOriginalSkinId: (v = null) => { originalSkinId = v; },
         closeSkinSelectorWindow: () => {},
