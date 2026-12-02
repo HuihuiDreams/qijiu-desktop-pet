@@ -72,3 +72,9 @@ Accepted
 ### 补充：主窗口 `preload.js` 子窗口死接口移除 (2026-11-20)
 
 从主窗口 `preload.js` 移除已迁入 `statusPreload.js` 与 `pomodoroPreload.js` 的 9 个子窗口专属死方法（`closeStatusWindow`、`resizeStatusWindow`、`onStatusWindowData`、`getPomodoroState`、`startPomodoro`、`stopPomodoro`、`closePomodoroWindow`、`setPomodoroAlwaysOnTop`、`onPomodoroState`），主窗口仅保留 `openPomodoroWindow` 与状态窗显隐等主窗口必需能力。
+
+### 补充：`save-data` 写入白名单收窄为 `petState` (2026-12-01)
+
+`StorageIpc` 新增 `ALLOWED_SAVE_STORE_KEYS = ['petState']`：`save-data` 只接受 `petState`，其他键记录 `[Security]` 警告并返回 `false`。`load-data` 仍按 `ALLOWED_STORE_KEYS`（`autoLaunch`、`petState`、`locale`、`breakReminderSettings`、`lastPomodoroMinutes`）放行读取。
+
+渲染进程只有 `TimeSystem` 通过 `save-data` 保存 `petState`；自启动、语言、久坐提醒设置与番茄钟上次时长分别由主进程的 `AutoLaunchService`、`LocaleService`、`BreakReminderController` 与 `PomodoroService` 自行写入 store。渲染进程不需要直接写这些键，收窄后主窗口 renderer 也不能绕过这些服务直接改写它们。

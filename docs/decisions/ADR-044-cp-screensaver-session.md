@@ -31,7 +31,7 @@ CP 局部屏保需要基于系统闲置时间在透明、非聚焦、鼠标穿�
 
 Controller 使用专用设置、IPC 通道和 `ScreensaverEligibilityGuard`，不读取或写入 `BreakReminderService` 的业务状态：
 
-- Windows 活动窗口缓存每 2 秒刷新，使 Guard 的 2 秒 `sampledAt` / `timestamp` 有效期在待机轮询中可用，同时避免每秒启动 PowerShell。
+- Windows 活动窗口缓存每 2 秒刷新；Guard 在屏保模式下的 `sampledAt` / `timestamp` 有效期为 4 秒（`DEFAULT_MAX_CACHE_AGE_MS = 4000`，2026-12-01 前为 2 秒），约覆盖两个采样周期，使缓存在待机轮询中可用，同时避免每秒启动 PowerShell。
 - 非法、过期、未知或显示器查询失败的数据一律拒绝。
 - 活动窗口采样契约将「真正全屏」与「最大化」区分开：
   - PowerShell 通过 `MonitorFromWindow` / `GetMonitorInfo` 取前台窗口所属显示器完整 `rcMonitor`。
@@ -43,7 +43,7 @@ Controller 使用专用设置、IPC 通道和 `ScreensaverEligibilityGuard`，�
 
 - **待机触发前**（`evaluateTrigger`）：必须使用新鲜、可信数据才能放行。`stale_cache`、`unknown-state`、`provider-error`、`display-query-failed` 与界面感知禁用等瞬态原因一律拒绝触发。
 - **已 active 期间的连续再校验**：只对确凿不适合信号作出反应。中途若主窗口销毁、宠物隐藏/暂停、或守卫返回 `fullscreen` / `presentation`，Controller 立即取消会话。
-- **活跃期瞬态原因**：`stale_cache` / `provider-error` / `unknown-state` / `display-query-failed` / `unsupported_platform` 仅反映活动窗口缓存的采样间隙（PowerShell 调用起始时间被用作 `sampledAt`，叠加 2 秒采样间隔与 2 秒 freshness 窗口，在 1 秒活跃轮询周期内缓存极易越界），Controller 视为暂不可判断，延后至下一轮轮询再判，不打断 active 会话。
+- **活跃期瞬态原因**：`stale_cache` / `provider-error` / `unknown-state` / `display-query-failed` / `unsupported_platform` 仅反映活动窗口缓存的采样间隙（PowerShell 调用起始时间被用作 `sampledAt`，采样间隔为 2 秒、freshness 窗口为 4 秒，采样耗时变长时缓存仍可能越界；freshness 窗口为 2 秒时，1 秒活跃轮询周期内缓存极易越界），Controller 视为暂不可判断，延后至下一轮轮询再判，不打断 active 会话。
 
 ### 3. 与久坐提醒的仲裁
 
@@ -141,7 +141,7 @@ renderer 重载一律取消而不回放。
 
 **根因**
 
-`ScreensaverController` 进入 `active` 后改为 1 秒轮询，并在此轮询中重查 `ScreensaverEligibilityGuard`。Windows 活动窗口采样器的 `sampledAt` 取自 PowerShell 调用起始时间（`activeWindowProvider.js` 各采样函数开头的 `const sampledAt = Date.now()`），叠加 2 秒采样间隔（`ACTIVE_WINDOW_SAMPLE_INTERVAL_MS = 2000`）与 2 秒信任窗口（`DEFAULT_MAX_CACHE_AGE_MS = 2000`）后，缓存极易在 1 秒轮询边界内越过 2 秒阈值，返回 `stale_cache` / `provider-error` / `unknown-state` 等瞬态拒绝。
+`ScreensaverController` 进入 `active` 后改为 1 秒轮询，并在此轮询中重查 `ScreensaverEligibilityGuard`。Windows 活动窗口采样器的 `sampledAt` 取自 PowerShell 调用起始时间（`activeWindowProvider.js` 各采样函数开头的 `const sampledAt = Date.now()`），叠加 2 秒采样间隔（`ACTIVE_WINDOW_SAMPLE_INTERVAL_MS = 2000`）与 2 秒信任窗口（当时 `DEFAULT_MAX_CACHE_AGE_MS = 2000`，2026-12-01 起放宽为 `4000`，见下方修订）后，缓存极易在 1 秒轮询边界内越过 2 秒阈值，返回 `stale_cache` / `provider-error` / `unknown-state` 等瞬态拒绝。
 
 `poll()` 中 active 分支「守卫返回不可中断即立即 `cancelSession`」的逻辑把这些瞬态采样间隙误当作资格变化，发送 `screensaver-cancel` 触发渲染器 `reset()`，导致演出被撕毁。
 
@@ -202,3 +202,18 @@ CP 屏保「被抓包」提示原先只有屏幕中央一个红色 `!` 文本节
 - 在 `computeSceneBounds` 中将粒子层基准宽高的最小底线从硬编码常量升级为 `BASE_WIDTH * petScale` 与 `BASE_HEIGHT * petScale`，彻底消除截断阻断，实现无论放大还是缩小，粉红暖光晕与爱心粒子层均与桌宠及互动立绘保持严格等比例联动。
 - 空间适配按 `BASE_WIDTH/BASE_HEIGHT * petScale * displayScale` 计算，再应用场景缩放，宽高各保留合计 40px 留白；沿用 0.65～1 的场景缩放范围，需要缩至 0.65 以下时返回 `null` 并取消屏保，避免放大体型或混合 DPI 下仍按未缩放基准放行。`test/screensaverOverlay.test.js` 覆盖默认与较小体型、窄屏与低高度、混合 DPI、0.65 边界及空间不足拒绝，并检查实际生成的 Overlay 宽度与水平边界。
 
+### 2026-12-01：Windows 缓存有效期放宽至 4 秒与回位坐标夹紧
+
+**缓存有效期**
+
+`PresentationGuard` 的 Windows 屏保模式缓存年龄上限 `DEFAULT_MAX_CACHE_AGE_MS` 由 `2000` 放宽为 `4000`（`777c67a`），采样间隔仍为 `ACTIVE_WINDOW_SAMPLE_INTERVAL_MS = 2000`。`sampledAt` 取自 PowerShell 调用起始时间，2 秒上限在下一次采样结果返回前的这段时间会判定 `stale_cache`；4 秒约覆盖两个采样周期。macOS 仍为 60000ms。第 2 节已同步更新，上方 2026-07-28 修订保留当时的 2 秒描述。
+
+**回位坐标夹紧**
+
+`ScreensaverSystem.clampTargetToWalkArea()`（`initRunningBack()` 计算回位目标时调用）重写为（`4181220`）：
+
+- 只使用 `x` / `y` 为有限数、`width` / `height` 为正有限数的 `walkAreas`（优先 `stageGeometry.getWalkAreas()`，否则读 `screenInfo.walkAreas`）。
+- 按宠物视觉尺寸 `pet.size * area.scaleRatio` 夹紧（`pet.size` 无效时取 96，`scaleRatio` 无效时取 1），宠物右下边缘不越出所在区域。
+- 目标落在某个区域内时只在该区域内夹紧，否则取各区域夹紧结果中欧氏距离最近的点。
+- 目标 `x` / `y` 不是有限数时，回到主区域（无 `isPrimary` 时取第一个区域）中心并夹紧，没有可用区域时返回 `{ x: 100, y: 100 }`；目标有效但没有可用区域时原样返回。
+- 删除了调用不存在的 `stageGeometry.clampToWalkAreas` 的分支，以及区域外目标只按第一个区域、固定 100px 夹紧的旧回退。

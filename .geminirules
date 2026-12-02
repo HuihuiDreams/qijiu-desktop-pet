@@ -38,7 +38,7 @@ Adapted from Karpathy Guidelines & DeskPet architecture. ALWAYS follow when edit
    - Apply `scaleRatio` to `PetRenderer`, `ContextMenu`, and effects to maintain consistent physical sizing across screens.
 4. **macOS vs Windows Window Management & Sub-Window UI**:
    - When modifying `alwaysOnTop` or visibility during fullscreen/space transitions in `src/main/windows/` (pet window and settings, skin selector, pomodoro sub-windows), account for macOS space isolation, `skipTransformProcessType: true` on `setVisibleOnAllWorkspaces`, guarded `app.focus({ steal: true })`, `alwaysOnTop` overlay stacking, and fullscreen rearrangement to prevent trapped, hidden, or flickering windows.
-   - For sub-window UI or layout changes, verify zero unintended scroll overflow/clipping across `zh`/`en`/`ja` in real Electron (`test/e2e/skinSelector.spec.js` and `test/e2e/settingsWindow.spec.js` cover the three locales; these specs open windows, so ask the user to run them), not just fake-DOM unit tests.
+   - For sub-window UI or layout changes, verify zero unintended scroll overflow/clipping across `zh`/`en`/`ja` in real Electron (`test/e2e/skinSelector.spec.js` and `test/e2e/settingsWindow.spec.js` loop over the three locales, and `test/e2e/pomodoroWindow.spec.js` checks its `setup`/`running`/`completed` states in each locale; these specs open windows, so ask the user to run them), not just fake-DOM unit tests.
 5. **Input & Drag**:
    - Default: `setIgnoreMouseEvents(true, { forward: true })`. Toggle to `false` only on hover of interactive elements.
    - Set `isDragging = true` on drag, pausing `MovementSystem` and `InteractionSystem`.
