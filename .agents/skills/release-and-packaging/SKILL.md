@@ -16,9 +16,9 @@ description: >-
 
 1. **ASAR 产物内容隔离（防代码与敏感配置泄露）**
    - 最终打包的 `app.asar` 必须经过 [`scripts/verify-package-contents.js`](scripts/verify-package-contents.js) 严密审计。
-   - 严禁包含 `.agents/`、`.codex/`、`.claude/`、`.kiro/`、`.skillopt-sleep/`、`.vscode/`、`.geminirules`、`AGENTS.md`、`CLAUDE.md`、`backups/`、`dist-update-test/`、`output/`、`security-scans/`、`test-results/`、`__pycache__/`、`.env*`、证书/私钥文件（`*.pfx`、`*.p12`、`*.key`、`*.pem`、`*.cer`、`*.crt`、`*.der`）以及皮肤目录下的明文 WebP（`src/assets/<skin>/**/*.webp`；`src/assets/` 根目录的书法水印 WebP 按设计明文打包）。
+   - 严禁包含 `.agents/`、`.codex/`、`.claude/`、`.kiro/`、`.skillopt-sleep/`、`.vscode/`、`.geminirules`、`AGENTS.md`、`CLAUDE.md`、`backups/`、`dist-update-test/`、`output/`、`playwright.config.js`、`security-scans/`、`test-results/`、`__pycache__/`、`.env*`、`*.log`、证书/私钥文件（`*.pfx`、`*.p12`、`*.key`、`*.pem`、`*.cer`、`*.crt`、`*.der`）、皮肤目录下的明文 WebP/PNG（`src/assets/<skin>/**/*.webp`、`src/assets/<skin>/**/*.png`；`src/assets/` 根目录的书法水印 WebP 按设计明文打包）以及仅仓库保留的托盘模板图标。
 2. **受保护皮肤资产机制**
-   - 打包前必须运行 `npm run protect:assets` 生成 `protected-assets/` 密文；`package.json` 中的 `build.files` 会主动排除 `src/assets/*/*.webp` 明文图片（详见 [ADR-040](docs/decisions/ADR-040-encrypted-skin-assets.md)）。
+   - 打包前必须运行 `npm run protect:assets` 生成 `protected-assets/` 密文；`package.json` 中的 `build.files` 会主动排除 `src/assets/*/**/*.webp`、`src/assets/*/**/*.png` 与 `src/assets/iconTemplate*.png`（详见 [ADR-040](docs/decisions/ADR-040-encrypted-skin-assets.md)）。
 3. **macOS 二进制执行文件名 ASCII 规范化**
    - 在 [`scripts/afterPack.js`](scripts/afterPack.js) 中，打包后自动将 `Contents/MacOS/七九爱宠` 重命名为 `Contents/MacOS/DeskPet`，更新 `Info.plist` 的 `CFBundleExecutable` 并执行 ad-hoc 重新签名（`codesign --force --deep --sign -`），杜绝中文执行文件名引发的更新异常及 ARM64 启动崩溃（详见 [ADR-026](docs/decisions/ADR-026-macos-manual-update-executable-name.md)）。
 4. **Windows 代码签名与 PowerShell 安全边界**
@@ -139,8 +139,8 @@ npm run verify:signatures
    - `desktop-pet-setup-0.11.3.exe` (NSIS 安装程序)
    - `latest.yml` (自动更新元数据)
 4. **macOS 交付物**：
-   - `desktop-pet-setup-0.11.3-x64.dmg` / `.zip`
-   - `desktop-pet-setup-0.11.3-arm64.dmg` / `.zip`
+   - `desktop-pet-setup-0.11.3-x64.dmg` / `.zip`（含对应 `.blockmap`）
+   - `desktop-pet-setup-0.11.3-arm64.dmg` / `.zip`（含对应 `.blockmap`）
    - `latest-mac.yml` (自动更新元数据)
 5. **GitHub Release**：产物将自动上传至对应的 GitHub Release 草稿或公开发布页。
 

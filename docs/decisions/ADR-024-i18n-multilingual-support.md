@@ -95,3 +95,7 @@ HTML 中通过 `data-i18n="key"` 属性标记需要翻译的元素，`applyI18n(
 
 ### 2026-10-06: 托盘语言切换保留选肤试穿状态 (R7)
 主进程 `AppLifecycle.initTray` 中透传 `sendSkinSelectorData` 参数，并在 `SkinSelectorWindow.sendSkinSelectorData` 中合并传入选项，使托盘切换语言时下发的 `{ resetSelection: false }` 不被丢弃。选肤器窗口接收语言变更刷新展示时可靠保留当前试穿中的临时选中卡片与高亮状态，避免界面被错误重置为已保存皮肤。
+
+### 后续演进：字典直读与统一设置入口
+- **托盘直读 `I18N` 字典**：[TrayManager.js](../../src/main/TrayManager.js) 的 `trayT(key)` 已不再维护独立的 `TRAY_I18N` 字典，而是直接读取注入的 `deps.I18N[getCurrentLocale()]?.ui`（保持中文回退）。
+- **语言切换迁至统一设置窗口**：随 [ADR-050](./ADR-050-unified-settings-window.md) 落地，托盘语言子菜单已移除（右键菜单亦无切换入口），用户通过托盘「⚙️ 设置… -> 系统偏好」切换语言；主进程 `LocaleService.changeLocale()` 同步向 `mainWindow`、`statusWindow`、`pomodoroWindow`、`skinSelectorWindow`、`settingsWindow` 广播 `locale-changed` 并刷新托盘菜单。

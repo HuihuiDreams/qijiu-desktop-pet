@@ -34,7 +34,7 @@ Accepted
 1. 保留 `SpriteView` 的全套图片预加载策略，避免状态切换时临时解码导致的闪烁。
 2. 将默认皮肤运行时资源从 PNG 切换为 WebP。
 3. 将运行时 WebP 控制在最大边 256px。
-4. 保留全分辨率 WebP 备份在 `docs/source-assets/default-webp-fullres/`，运行时只加载 `src/assets/default/**/*.webp`。
+4. 保留全分辨率 WebP 备份在 `docs/source-assets/default-webp-fullres/`（本地备份目录，不纳入仓库追踪，已在 `.gitignore` 忽略），运行时只加载 `src/assets/default/**/*.webp`。
 5. 保留 emoji fallback：图片加载失败时仍回退到角色 emoji，而不是文本占位。
 
 优化后的默认运行时图片资源规模约为：

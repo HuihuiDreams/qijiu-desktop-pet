@@ -107,3 +107,4 @@ macOS 手动检查 GitHub Releases 时创建独立 `AbortController`，请求最
 - `setAlwaysOnTop(true, 'pop-up-menu')`：高于普通应用窗口，低于 `screen-saver` 级的宠物主窗，长时间下载时不会被其他窗口盖住。
 - `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })` 与 macOS 上未聚焦时的 `app.focus({ steal: true })`：在全屏应用的 Space 里从托盘检查更新时，进度窗出现在当前 Space 并来到前台。
 - `skipTaskbar: true`：与作为子窗口时一样，不在 Windows 任务栏单独显示按钮。
+- `PetWindow.getPetSubWindows()` 同步纳入 `windowManager.updateProgressWindow`（2026-12-02 补充），使独立的更新进度窗在 Windows 全屏 RDP 期间同样参与置顶抑制、隐藏与恢复，并在持焦时解除抑制（[ADR-018](./ADR-018-always-on-top-reliability.md)）。

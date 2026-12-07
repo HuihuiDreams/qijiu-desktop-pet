@@ -74,3 +74,6 @@ Accepted
 1. `WeatherSyncController.startWeatherSync()` 的 `scheduleNext()` 定时器到期时，不论上一次结果是否为 `fallback`，都以 `doFetch({ bypassFallbackCache: true })` 先调用 `resetWeatherCache()` 再请求（`66bfe0a`；此前只有失败重试定时器这样做）。每次定时刷新因此都会实际发起请求，不再取决于内存缓存的年龄判断。启动时的首次拉取不绕过缓存。
 2. `weatherSyncService.fetchWeather()` 命中内存缓存的条件由 `ageMs < ttlMs` 改为 `ageMs >= 0 && ageMs < ttlMs`（`ageMs = Date.now() - lastWeatherFetchTime`，坐标仍须一致）。系统时间回拨后 `ageMs` 为负，不再被当作新鲜缓存。
 3. `normalizeSettings()`（`777c67a`）：`lat` 只接受 `[-90, 90]`、`lon` 只接受 `[-180, 180]` 内的有限数字，否则为 `null`；`refreshIntervalMinutes` 只接受有限数字，并夹紧到 `[MIN_REFRESH_INTERVAL_MINUTES, MAX_REFRESH_INTERVAL_MINUTES]`（30–1440 分钟），其他值（空串、布尔、`null`、数字字符串等）回退默认 60 分钟。此前用 `Number()` 转换，空串、`null`、`false` 会变成 `0` 再被夹到 30 分钟，且没有上限。
+
+### 2026-12：本地时段扩展为五段与 10 秒节流
+`WeatherAwarenessSystem` 实际将本地时段划分为五个阶段（`morning` / `day` / `dusk` / `evening` / `night`，与 `CONFIG.TIME_PHASES` 一致，其中 `evening` 自 20:00 起），且 `updateLocalTimePhase()` 在渲染循环中采用 `10000ms` 节流检测分钟变化（系统时间回拨时立即穿透节流重算），替代「Decision」第 2 条初稿中的四段 1 分钟描述。

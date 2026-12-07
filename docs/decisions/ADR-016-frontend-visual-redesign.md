@@ -35,3 +35,8 @@ Accepted
 - **极大的沉浸感与审美提升**：视觉品质达到了 Production-grade 级别，界面风格与 IP 设定高度统一。
 - **动效反馈增强**：用户的每次交互（右键菜单弹出、抚摸粒子、警告状态脉冲）都有了细腻的情感回馈。
 - **维护成本略微上升**：`index.css` 引入了较多复杂的 CSS Variables 和 Keyframes 动画，对后续前端开发的样式管理提出了更高的规范要求。
+
+## Amendments
+
+### 后续演进：本地 WOFF2 字体子集分发
+为避免不同系统缺少中/日文毛笔与宋体字体导致排版回退失真，`src/index.css` 现通过 `@font-face` 内置加载随包分发的 `src/assets/fonts/MaShanZheng-Subset.woff2`、`ShipporiMincho-Subset.woff2` 与 `YujiSyuku-Subset.woff2`（正文英文与中/日回退链仍包含 `Noto Serif SC`、`KaiTi`、`Microsoft YaHei` 等系统字体），同时严格维持 `font-src 'self'`、零远程字体请求的 CSP 约束。

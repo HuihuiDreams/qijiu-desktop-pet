@@ -47,3 +47,8 @@ Accepted
 - **性能提升**：彻底消除了 `drop-shadow` 引起的重绘，游戏主循环的 CPU/GPU 占用显著降低。
 - **体验升级**：触觉反馈和弹性的动效增强了桌宠的“生命感”与高级感。
 - **渲染限制明确**：通过实践明确了在 Electron 透明窗口下无法直接使用 CSS 模糊 OS 桌面的边界条件。
+
+## Amendments
+
+### 后续演进：高不透明度弹层的局部变量模糊补充
+独立状态面板 `.status-panel`（`src/status.css`）延续“不透明渐变背景、不用 `backdrop-filter` 穿透模糊”的约定；独立顶部弹层控件 `.context-menu`（`src/context-menu.css`，配合 `rgba(246, 251, 248, 0.96)` 高不透明度背景）与番茄钟提示框 `.pomodoro-tooltip`（`src/pomodoro.css`，`rgba(30, 42, 54, 0.9)`）在后续演进中补充了轻度 `backdrop-filter: blur(...)` 以增强局部质感，正文对比度仍由高不透明度底色保证。

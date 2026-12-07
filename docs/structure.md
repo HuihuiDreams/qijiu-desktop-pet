@@ -2,7 +2,7 @@
 
 本文档记录当前 DeskPet / qijiu-desktop-pet 的主要目录、运行时结构和关键机制，方便后续维护、调试和交接。领域模型与权威术语请参考 [docs/GLOSSARY.md](./GLOSSARY.md)，更细的设计取舍请参考 [docs/decisions](./decisions/) 下的 ADR。
 
-最后更新：2026-11-27
+最后更新：2026-12-07
 
 审查记录：[2026-10-06 全仓库代码审查复核报告](./archive/code-review-recheck-2026-10-06.md)，包含问题、修复状态、验证证据与测试范围。
 
@@ -117,19 +117,24 @@ qijiu-desktop-pet/
 |-- .agents/skills/skin-asset-pipeline/SKILL.md      # 皮肤素材处理与图片转换流水线技能
 |-- .agents/skills/release-and-packaging/SKILL.md    # 发布打包与签名合规流水线技能
 |-- .github/dependabot.yml              # Dependabot 依赖更新配置：每周一定时检测 npm 依赖并提 PR，无自动合并
-|-- .github/workflows/                 # GitHub Actions 自动化工作流（安装包构建、发布预检与 CP 分支自动同步）
+|-- .github/workflows/                 # GitHub Actions 自动化工作流
+|   ├─ build-installer.yml             # Windows NSIS & macOS DMG/ZIP 安装包构建与草稿发布
+|   ├─ release-preflight.yml           # 发布前置检查（单元/集成测试、核心 E2E、audit、包内容与元数据验证）
+|   └─ sync-to-cp.yml                  # main → cp/crowley-aziraphale 自动 cherry-pick 同步流水线
+├─ .gitattributes / .gitignore         # 跨平台 LF 换行约定与本地临时/构建/密钥忽略规则
+├─ .vscode/settings.json               # VS Code 编辑器工作区配置
 ├─ main.js                              # Electron 主进程极简入口：仅包含单实例锁与 QA 目录配置，调用 AppLifecycle.init()
 ├─ src/main/AppLifecycle.js             # 主进程薄编排层（约 350 行）：顶部特权 scheme/Chromium 内存参数/应用菜单禁用引导代码 + 7 个职责清晰的静态方法拆分 whenReady 逻辑 + class AppLifecycle.init() 按依赖顺序调用各模块 init(deps)；零 ipcMain 调用、零业务函数；模块级可变状态仅有 `screensaverController`、`interruptionCoordinator` 两个，由 `initScreensaverSystem()` 赋值；`before-quit` 停止会议检测、久坐提醒（`BreakReminderController.stopBreakReminder()`）、天气同步（`WeatherSyncController.stopWeatherSync()`）与番茄钟 ticker，销毁屏保控制器并调用 `TrayManager.destroyTray()` 销毁托盘图标；`whenReady` 初始化失败时记录错误并调用 `app.quit()`
 ├─ src/main/DisplayService.js           # 多屏几何服务 init(deps) 模块：虚拟桌面边界、屏幕信息广播、窗口锁定/适配/跨屏迁移、拖拽轮询、活动窗口 bounds/displays 查询（与 displayFitScheduler 同归本模块以消除循环依赖）
 ├─ src/main/TrayManager.js              # 系统托盘管理：精简托盘菜单（实时行为控制、状态/静修/选肤/统一设置入口、更新与退出）
 ├─ src/main/windows/WindowManager.js    # 窗口实例中心：统一持有和管理所有 BrowserWindow (主窗口、状态窗、番茄钟、选肤窗、统一设置窗、更新进度窗)
-├─ src/main/windows/PetWindow.js        # 主宠物透明窗口 init(deps) 模块：createWindow/置顶守卫/鼠标穿透/二次启动唤回，deps 注入 app/StoreManager（调试参数与启动缓存清理）及 DisplayService/WindowAwarenessService/PetVisibilityService/MeetingDetectorController/WeatherSyncController；did-finish-load/closed 是全应用集成点；主窗口 `closed` 时一并关闭状态、番茄钟、选肤、统一设置与更新进度窗口；持有 Windows 全屏 RDP 抑制状态（由 `onActiveWindowChanged` 采样驱动，任一桌宠子窗口持有焦点时解除，导出 `isFullscreenRdpSuppressed` / `isHiddenForFullscreenRdp` / `forgetFullscreenRdpRestore` 供久坐提醒、屏保、托盘与状态窗使用）
+├─ src/main/windows/PetWindow.js        # 主宠物透明窗口 init(deps) 模块：createWindow/置顶守卫/鼠标穿透/二次启动唤回，deps 注入 app/StoreManager（调试参数与启动缓存清理）及 DisplayService/WindowAwarenessService/PetVisibilityService/MeetingDetectorController/WeatherSyncController；did-finish-load/closed 是全应用集成点；主窗口 `closed` 时一并关闭状态、番茄钟、选肤、统一设置与更新进度窗口；持有 Windows 全屏 RDP 抑制状态（由 `onActiveWindowChanged` 采样驱动，`getPetSubWindows()` 统一涵盖状态、番茄钟、选肤、统一设置与更新进度窗口，任一桌宠子窗口持有焦点时解除；导出 `isFullscreenRdpSuppressed` / `isHiddenForFullscreenRdp` / `forgetFullscreenRdpRestore` 供久坐提醒、屏保、托盘、状态窗与设置窗使用）
 ├─ src/main/services/FinalSaveService.js # 退出前最终保存协议：requestRendererFinalSave/installFinalSaveBeforeClose，向渲染进程请求最后一次保存并等待 ack 或超时后放行窗口关闭；`allowClose` / `finalSaveInProgress` 在 `installFinalSaveBeforeClose()` 内按窗口闭包隔离，ack 只接受目标 `webContents` 发出且 requestId 匹配的回执，窗口 `closed` 或 `render-process-gone` 时立即按失败结算，不再等满 2.5 秒超时
 ├─ src/main/windows/StatusWindow.js     # 独立状态窗口 init(deps) 模块：创建/显示/永久 pop-up-menu 置顶（低于主宠 screen-saver 层）与跨 Space 支持/打开、聚焦及 Windows 下移动/点击时重申主窗置顶/隐藏/更新/尺寸调整 + 对应 IPC，内部持有 lastStatusWindowData
 ├─ src/main/windows/SkinSelectorWindow.js # 选肤画廊窗口 init(deps) 模块：默认 800×520 并按 display.workArea 安全夹紧初始宽高与位置、普通层级与 180ms 置顶脉冲、预览/确认/取消会话状态机与关闭防重入回滚
 ├─ src/main/windows/PomodoroWindow.js   # 番茄钟窗口 init(deps) 模块：在光标所在显示器 workArea 居中创建 336×360 窗口，注册 `pomodoro-open-window`（仅主窗口）及 `pomodoro-get-state` / `pomodoro-start` / `pomodoro-stop` / `pomodoro-close-window` / `pomodoro-set-always-on-top`（仅番茄钟窗口）IPC；默认 `screen-saver` 级置顶并经 `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })` 跨 Space 显示，可切换为普通层级；会话状态由 PomodoroService 持有
 ├─ src/main/windows/SettingsWindow.js   # 统一设置窗口 init(deps) 模块：创建/显示 520×456 3-Tab 窗口/workArea 夹紧/聚焦期间保持 pop-up-menu 置顶（低于主宠 screen-saver 层，并重申主窗置顶）并在 blur/minimize/hide 或未聚焦 180ms 后回落/Tab 切换/关闭时刷盘未提交体型预览；`AppLifecycle.js` 暴露 `app.openSettingsForQA(initialTab?)` 供 E2E 绕过托盘直接唤起
-├─ src/main/windows/UpdateProgressWindow.js # 更新进度窗口 init(deps) 模块：`show: false` 加载完成后才显示（加载期间的重复显示请求只更新载荷）、移除 `parent` 脱离透明主窗束缚并自行设置 `pop-up-menu` 置顶、跨 Space 显示（`skipTransformProcessType: true`）、macOS 守卫式 `app.focus({ steal: true })` 与 `skipTaskbar`、经 `subWindowBounds.js` 在光标屏 `workArea` 居中夹紧（[ADR-025](./decisions/ADR-025-visible-update-progress-and-local-update-testing.md)），由 updateManager 的 updateProgressUi 接线调用；记录最新载荷并在页面加载完成后补发，`closed` 事件只清理仍指向自己的窗口引用
+├─ src/main/windows/UpdateProgressWindow.js # 更新进度窗口 init(deps) 模块：`show: false` 加载完成后才显示（加载期间的重复显示请求只更新载荷）、移除 `parent` 脱离透明主窗束缚并自行设置 `pop-up-menu` 置顶、跨 Space 显示（`skipTransformProcessType: true`）、macOS 守卫式 `app.focus({ steal: true })` 与 `skipTaskbar`、经 `subWindowBounds.js` 在光标屏 `workArea` 居中夹紧（[ADR-025](./decisions/ADR-025-visible-update-progress-and-local-update-testing.md)），并已纳入 `PetWindow.getPetSubWindows()` 参与 Windows 全屏 RDP 隐藏/恢复与持焦解除（[ADR-018](./decisions/ADR-018-always-on-top-reliability.md)），由 updateManager 的 updateProgressUi 接线调用；记录最新载荷并在页面加载完成后补发，`closed` 事件只清理仍指向自己的窗口引用
 ├─ src/main/windows/subWindowBounds.js # 共享子窗口几何 helper：按光标所在显示器 `workArea` 安全夹紧宽高与居中坐标（供 StatusWindow / PomodoroWindow / SettingsWindow / SkinSelectorWindow / UpdateProgressWindow 共用）；`clampBoundsToWorkArea()` 也用于状态面板按内容 resize 后重新夹紧
 ├─ src/main/services/SkinService.js     # 皮肤服务 init(deps) 模块：可用皮肤扫描与缓存、画廊数据、已确认与试穿皮肤状态分离、启动时 `restoreConfirmedSkinFromStore()` 用 store 中已保存的 `petState.skinId` 同步已确认皮肤（避免首次 `save-data` 把皮肤写回 `default`）、选肤器请求鉴权与加载仲裁、番茄钟素材解析、全部 9 个皮肤 IPC handler（确认换肤通知 `onSkinConfirmed`）
 ├─ src/main/services/LocaleService.js   # 语言服务 init(deps) 模块：当前语言状态、启动时加载/自动检测、`changeLocale(lang)` 持久化及跨窗口 `locale-changed` 广播（含主窗口、状态窗、番茄钟、选肤窗、设置窗）
@@ -223,7 +228,7 @@ qijiu-desktop-pet/
 │  │  └─ i18n.js                        # zh / en / ja 多语言字典
 │  ├─ pet/
 │  │  ├─ Pet.js                         # 宠物实体状态：位置、方向、数值、动作状态；applyScale 接收当前显示器 scaleRatio，按视觉尺寸差锚定脚底并同步移动目标
-│  │  ├─ PetRenderer.js                 # 宠物 DOM 渲染、交互事件绑定、拖拽入口（4px 起拖阈值，轻点不打断当前动作，见 ADR-004）；体型预览/回滚时复用现有互动叠加图和气泡更新几何位置，保留动画与气泡到期时间
+│  │  ├─ PetRenderer.js                 # 宠物 DOM 渲染、交互事件绑定、拖拽入口（4px 起拖阈值与 `activateDrag()` 二次 `canStartDrag` 守卫、激活后抑制紧随的 `click`，轻点不打断当前动作，见 ADR-004）；体型预览/回滚时复用现有互动叠加图和气泡更新几何位置，保留动画与气泡到期时间
 │  │  └─ SpriteView.js                  # 基于状态的图片帧播放、预加载和切换稳定性处理
 │  ├─ systems/
 │  │  ├─ AmbientDialogueSystem.js       # 闲聊/状态警告/深夜梦话节奏调度：update(deltaMs) 每帧推进两个计时器（app.js 拆分 Phase R3）
@@ -249,7 +254,7 @@ qijiu-desktop-pet/
 │  ├─ utils/
 │  │  └─ windowI18n.js                  # 子窗口共用的 i18n 样板：刷新 `window.t` 与 `data-i18n*`，同步 `data-tooltip` / `aria-label`
 │  └─ assets/
-│     ├─ icon.ico / icon.icns / icon.png # 应用图标与托盘图标资源
+│     ├─ icon.ico / icon.icns / icon.png / iconTemplate.png / iconTemplate@2x.png # 应用图标与托盘图标资源（`iconTemplate*.png` 为仓库保留模板文件，不打入 `app.asar`）
 │     ├─ calligraphy-*.webp             # 水墨书法题签、纵向暗纹与闲章（中日文 UI 微装饰）
 │     ├─ fonts/                         # `index.css` 的 `@font-face` 字体子集（MaShanZheng、ShipporiMincho、YujiSyuku，woff2）及 YujiSyuku 的 OFL 许可证
 │     ├─ default/                       # 默认皮肤：基础动作、互动动作、双角色行走帧
@@ -259,12 +264,12 @@ qijiu-desktop-pet/
 ├─ test/
 │  ├─ *.test.js                         # Node.js test runner：单元与行为测试 (npm test)，含 DisplayService 多屏/迁移/拖拽轮询/鉴权行为单测（displayService.behavior.test.js）等
 │  ├─ integration/                      # 跨模块/IPC 轻量级集成测试套件 (npm run test:integration)；通过模拟 IPC 调度、窗口事件记录与 StoreManager 内存存储，验证多窗口状态机、安全拦截与持久化闭环
-│  │  ├─ harness/                       # 集成测试统一环境装配（内存 Store、模拟 WebContents、窗口生命周期与 ipcMain 拦截调度）
+│  │  ├─ harness/createIntegrationHarness.js # 集成测试统一环境装配（内存 Store、模拟 WebContents、窗口生命周期与 ipcMain 拦截调度）
 │  │  ├─ harness.integration.test.js    # 环境装配器契约测试（内存 Store、窗口与 webContents 销毁联动、直接/间接 IPC sender 适配）
 │  │  ├─ petScale.integration.test.js   # 体型缩放端到端集成测试（授权校验、设置读取、拖动预览广播、确认持久化、恢复默认与关窗刷盘）
 │  │  ├─ skinLifecycle.integration.test.js # 选肤器端到端集成测试（真实窗口双向装配、换肤预览、加载汇报、确认落盘、取消安全回滚与鉴权拦截）
 │  │  └─ storage.integration.test.js    # 存储 IPC 白名单、持久化读写与 skinId 强制归一化安全集成测试
-│  ├─ e2e/                              # Playwright Electron E2E；共享隔离 userData 的 launchApp/closeApp，涵盖启动、右键菜单、久坐提醒（breakReminder.spec.js）、选肤画廊、静修窗口三语布局（pomodoroWindow.spec.js）、统一设置窗口（settingsWindow.spec.js）、子窗 preload 隔离（ipcIsolation.spec.js）及日语字体验证（font.spec.js，可由 test:font 独立运行）
+│  ├─ e2e/                              # Playwright Electron E2E（共享隔离 userData 的 `helpers/electron.js`：`launchApp`/`closeApp`）：`startup.spec.js`（启动）、`contextMenu.spec.js`（右键菜单）、`breakReminder.spec.js`（久坐提醒）、`skinSelector.spec.js`（选肤画廊三语）、`pomodoroWindow.spec.js`（静修窗口三语）、`settingsWindow.spec.js`（统一设置窗口三语）、`ipcIsolation.spec.js`（子窗 preload 隔离）及 `font.spec.js`（日语字体，可由 `test:font` 独立运行）
 │  ├─ helpers/                          # 测试辅助：sourceCorpus.js（统一的主进程源码读取入口）、appSource.js（从无法 require 的 `src/app.js` 中取出真实代码块，供行为测试配合假对象运行）、mockElectron.js（拦截 require('electron') 的替身）、workflowScripts.js（按步骤提取 GitHub Actions 脚本并以共用版本输入用例实际执行，Windows 上经 `WSLENV` 透传变量并转换文件路径，供 `releasePreflightWorkflow.test.js` 与 `buildInstallerWorkflow.test.js` 使用）
 │  ├─ test_font.html                    # 手工验证 `html[lang]` 覆盖 CSS 字体变量的静态页面（`07a5927` 引入），不被任何自动化测试引用
 │  └─ 覆盖范围：多屏、移动、养成、皮肤、i18n、更新、状态保存、安全和打包校验
@@ -524,7 +529,7 @@ DeskPet 依托 Electron 45+（Chromium 156+ 运行时基线），在各渲染窗
   提示框收起时保留当前按钮锚点，等待 `getAnimations()` 返回的退场动画结束后再清理，避免仍在 Top Layer 的提示框跳至窗口左上角；每次显示或收起递增版本，过期动画完成回调不能移除新提示框的锚点。无动画 API 或无活跃动画时立即清理，旧按钮的失焦事件不关闭新按钮的提示框。
   番茄钟静修窗口基于 CSS Anchor Positioning（`position-anchor: --pomodoro-tooltip-anchor`、`position-area: block-end`、`position-try-fallbacks: flip-block`）接管 Tooltip 的空间感知与自动翻转，彻底消灭 `getBoundingClientRect()` 与 `offsetHeight` 引发的同步强制布局回流（Layout Thrashing）；移除 HTML 静态 `title` 属性，通过 `windowI18n.js` 将文案映射至 `data-tooltip` 与 `aria-label`，避免系统黄色默认提示冲突，完全满足 WCAG 1.4.13 标准。
 - **CSS 相对颜色语法 (Relative Color Syntax)**：
-  `src/index.css` 设计令牌采用 `rgb(from var(--color-*) r g b / <alpha>)` 规范，从基准玉色、仙金、丹砂与墨色动态派生半透明色彩与发光阴影，消除硬编码 RGB 重复定义并保留设计师精调实色 Token。
+  `src/index.css`（7 处）与 `src/settings.css`（4 处）设计令牌及衍生样式采用 `rgb(from var(--color-*) r g b / <alpha>)` 规范，从基准玉色、仙金、丹砂与墨色动态派生半透明色彩与发光阴影，消除硬编码 RGB 重复定义并保留设计师精调实色 Token。
 - **`content-visibility: auto` 与占位尺寸保护**：
   皮肤画廊（`src/skin-selector.css`）严格遵循 `defer-rendering-heavy-content` 指南，仅对首屏视口（前 6 张卡片）以外的离屏卡片应用 `.skin-card:nth-child(n + 7) { content-visibility: auto; contain-intrinsic-size: auto none auto 182px; }`，保障首屏 FCP/LCP 不劣化并杜绝列表滚动跳变（CLS）；悬浮样式限定为 `:not(:disabled)` 避免加载锁定时卡片浮动。
 - **`@starting-style` 与动画退场协调及减动效覆盖 (Prefers-Reduced-Motion)**：

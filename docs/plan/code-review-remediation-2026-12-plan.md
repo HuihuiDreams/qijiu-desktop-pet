@@ -237,7 +237,7 @@
 | **W4** | Task 3.1 | Windows 11 打包版（`dist\win-unpacked\七九爱宠.exe`） | ① 开启「会议自动隐藏」静置观察 1–2 分钟：确认每 5s 轮询期间桌面与任务栏**绝无命令行黑框闪现**，开启/退出 Teams 或 Zoom 通话能正常自动隐藏与恢复；② 重启电脑或高负载下启动应用，确认窗口感知 PowerShell 常驻进程冷启动一次成功、无反复超时重启。 |
 | **W5** | Task 3.2 | Windows 11 双屏 + 小分辨率/高缩放 + 全屏 RDP | ① 在 175%/200% 高缩放屏打开状态面板与静修窗口，确认标题栏、关闭按钮和面板底部都完整落在工作区内（状态面板首帧按内容 resize 后底部不压到任务栏下）；② 双屏下触发「检查更新」，确认进度窗居中在鼠标所在屏幕而非横跨双屏接缝、打开时没有白屏闪烁、长时间下载时不被其他窗口盖住且任务栏没有单独按钮；③ 全屏 `mstsc` 远程桌面下从副屏托盘唤起状态/设置/静修窗口再退出应用，确认无闪退、无误隐藏、退出无焦点闪烁。 |
 | **W6** | Task 3.3 | Windows 11 打包版 | ① 在统一设置页开启「开机自启动」，打开 Windows 任务管理器「启动应用」将其改为禁用，再重新打开统一设置页：确认自启动开关实时显示为关闭；退出并重新启动应用后，确认任务管理器里该项仍为禁用、设置页仍显示关闭；② 正常从托盘退出应用，确认系统托盘区图标立即消失、无残留幽灵图标。 |
-| **W7** | Task 4.2 | Windows 11 实机（Electron + Playwright） | 运行 `npx playwright test settingsWindow.spec.js skinSelector.spec.js` 及新增的静修窗口三语溢出用例，确认在 Windows DirectWrite 字体渲染下 `zh` / `en` / `ja` 均无滚动溢出或按钮裁切。 |
+| **W7** | Task 4.2 | Windows 11 实机（Electron + Playwright） | 运行 `npx playwright test settingsWindow.spec.js skinSelector.spec.js pomodoroWindow.spec.js`，确认在 Windows DirectWrite 字体渲染下 `zh` / `en` / `ja` 均无滚动溢出或按钮裁切。 |
 | **W8** | Task 5.2 | Windows PowerShell + GitHub Actions | ① Windows 本机运行 `node --test test/pushScript.test.js`，确认原在 macOS 跳过的 `push.ps1` 解析、非 `main` 分支拦截与双引号提交信息用例全部通过；② 下次触发 `Release Preflight` 与 `Build Installers` 工作流时确认权限与上传步骤正常通过。 |
 | **W9** | Task 5.3a | Windows 11 打包环境 | 执行 `npm run protect:assets` → `npx electron-builder --win --dir --config.win.signAndEditExecutable=false` → `npm run verify:package`，确认 `app.asar` 通过禁止项与 `protected-assets/manifest.json` 正向完整性检查。 |
 

@@ -136,7 +136,7 @@ Main-process activity observer
 **依赖：** 无
 
 **可能触碰文件：**
-- `docs/decisions/ADR-032-keyboard-activity-awareness.md`
+- `docs/decisions/ADR-051-keyboard-activity-awareness.md`（待立项；原规划占位编号 ADR-032 已被 [ADR-032-ipc-result-shape.md](../decisions/ADR-032-ipc-result-shape.md) 占用）
 - `docs/structure.md`
 
 **预估范围：** 小
@@ -366,7 +366,7 @@ Main-process activity observer
 
 **可能触碰文件：**
 - `docs/structure.md`
-- `docs/decisions/ADR-032-keyboard-activity-awareness.md`
+- `docs/decisions/ADR-051-keyboard-activity-awareness.md`（待立项；原规划占位编号 ADR-032 已被 [ADR-032-ipc-result-shape.md](../decisions/ADR-032-ipc-result-shape.md) 占用）
 - `README.md`
 - `CHANGELOG.md`
 

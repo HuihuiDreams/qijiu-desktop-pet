@@ -38,7 +38,7 @@
 | 宗门事务 To-Do List | 已拆分 | `docs/plan/zongmen-task-todo-plan.md` |
 | 局部高甜屏保 (CP Screensaver) | 已实现 | 已落地完成并归档规范至 `docs/archive/cp-screensaver-plan.md` |
 | 系统状态映射 | 待确认 | 需要确认系统指标依赖、采样频率、跨平台支持 |
-| 天气 / 时空同步 | 已实现 | 已完成昼夜时段切换、天气感知及城市设置可视化界面 |
+| 天气 / 时空同步 | 已实现 | 已完成昼夜时段切换、天气感知及城市设置可视化界面（现已整合至统一设置窗口 [settings.html](../../src/settings.html)，见 [ADR-050](../decisions/ADR-050-unified-settings-window.md)） |
 | 皮肤 / 配件系统 | 皮肤已实现，配件未实现 | 已完成皮肤管理器与主界面交互，规范归档至 `docs/archive/skin-system-plan.md`；局部配件与锚点尚无实现 |
 | 窗口感知交互 | 已实现 | 已完成窗口边缘行走与边界追踪，规范归档至 `docs/archive/window-awareness-plan.md` |
 | 随机奇遇与图鉴 | 待拆分 | 建议依赖 To-Do、互动、截图能力稳定后再做 |
@@ -684,7 +684,7 @@
 1. `cangqiong-pomodoro-plan.md` （已落地并归档）
 2. `zongmen-task-todo-plan.md`
 3. `system-status-mapping-plan.md`
-4. `time-weather-sync-plan.md` （已落地实现）
+4. `time-weather-sync-plan.md` （已落地并归档至 `docs/archive/time-weather-sync-plan.md`）
 5. `skin-accessory-system-plan.md` （皮肤部分已落地并归档为 `docs/archive/skin-system-plan.md`，配件部分未实现）
 6. `window-awareness-plan.md` （已落地并归档）
 7. `gallery-memory-snapshot-plan.md`
@@ -707,4 +707,4 @@
 
 ---
 
-*最后更新：2026-06-27*
+*最后更新：2026-11-27*

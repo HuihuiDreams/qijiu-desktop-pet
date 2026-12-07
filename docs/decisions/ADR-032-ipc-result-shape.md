@@ -73,4 +73,4 @@ Accepted
 - `ipcContracts.js` 既负责边界输入归一化，也承载轻量结果对象 helper。
 - 每迁移一个既有 IPC handler，都应补充聚焦测试，覆盖成功结果和结构化失败。
 - 宽接口迁移需要单独计划，不能因为 helper 已存在就顺手改变现有 renderer 行为。
-- `docs/plan/ipc-result-shape-plan.md` 继续记录迁移批次和完成状态，本 ADR 记录长期契约决策。
+- `docs/archive/ipc-result-shape-plan.md`（原 `docs/plan/ipc-result-shape-plan.md`）记录了迁移批次和完成状态，本 ADR 记录长期契约决策。
