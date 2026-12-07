@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-07
+
 ### Added
 - **设置服务 IPC 注册与清理一致性源码断言 (`SettingsService IPC Handle/Clear Sync Assertion`)**：在 `test/settingsService.test.js` 中新增源码扫描断言，确保 `SettingsService.js` 内所有 `ipc.handle('settings-*')` 通道均同步列于 `clearIpcHandlers()` 且清理函数保持在 `init()` 之后（避免破坏 `ipcPermissionMatrix.test.js` 的首现位置鉴权前缀扫描）。
 - **番茄钟服务行为测试 (`PomodoroService Behavior Tests`)**：新增 `test/pomodoroService.test.js`，用 `mock.timers` 覆盖 `PomodoroService` 的 ticker 生命周期（完成后自停、恢复宠物焦点并刷新托盘，重复启动不产生两个 ticker，停止后不再推送 `pomodoro-state`）、分钟数归一化落盘与番茄钟窗口销毁时跳过推送；此前该模块在 `appLifecycle.behavior.test.js` 中被整体 mock，没有任何直接测试。同步更新 `docs/structure.md` 测试清单。
