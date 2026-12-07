@@ -27,7 +27,7 @@
   "devDependencies": {
     "@electron/asar": "^4.3.4",
     "@playwright/test": "^1.65.1",
-    "electron": "^45.5.0",
+    "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "glob": "^14.0.6",
     "playwright": "^1.65.1"
