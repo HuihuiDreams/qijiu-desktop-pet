@@ -19,13 +19,29 @@ test('createIpcSuccess wraps data in the unified IPC result shape', () => {
 });
 
 test('createIpcFailure wraps errors in the unified IPC result shape', () => {
-  assert.deepEqual(createIpcFailure('VALIDATION_ERROR', 'Invalid skin id'), {
+  const failure = createIpcFailure('VALIDATION_ERROR', 'Invalid skin id');
+  assert.deepEqual(failure, {
     success: false,
     error: {
       code: 'VALIDATION_ERROR',
       message: 'Invalid skin id',
     },
   });
+  assert.deepEqual(Object.keys(failure.error), ['code', 'message']);
+});
+
+test('createIpcFailure attaches optional details inside error without polluting top-level keys', () => {
+  const snapshot = { locale: 'zh' };
+  const failure = createIpcFailure('VALIDATION_ERROR', 'Invalid input', { snapshot });
+  assert.deepEqual(failure, {
+    success: false,
+    error: {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid input',
+      details: { snapshot },
+    },
+  });
+  assert.deepEqual(Object.keys(failure), ['success', 'error']);
 });
 
 test('normalizeMousePassthroughRequest rejects non-boolean ignore values', () => {

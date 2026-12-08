@@ -180,16 +180,10 @@ function init(dependencies = {}) {
         return createIpcFailure('FORBIDDEN', 'Settings window access denied');
       }
       if (typeof enabled !== 'boolean') {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Invalid window awareness flag'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Invalid window awareness flag', { snapshot: getSnapshot() });
       }
       if (!isWindowAwarenessSupported()) {
-        return {
-          ...createIpcFailure('UNSUPPORTED_PLATFORM', 'Window awareness is not supported on this platform'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('UNSUPPORTED_PLATFORM', 'Window awareness is not supported on this platform', { snapshot: getSnapshot() });
       }
       deps.WindowAwarenessService.setWindowAwarenessEnabled(enabled);
       const snapshot = getSnapshot();
@@ -201,10 +195,7 @@ function init(dependencies = {}) {
         return createIpcFailure('FORBIDDEN', 'Settings window access denied');
       }
       if (typeof enabled !== 'boolean') {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Invalid weather enabled flag'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Invalid weather enabled flag', { snapshot: getSnapshot() });
       }
       const currentStored = deps.WeatherSyncController.getStoredWeatherSyncSettings();
       await deps.WeatherSyncController.updateWeatherSyncSettings({
@@ -224,18 +215,12 @@ function init(dependencies = {}) {
         return createIpcFailure('FORBIDDEN', 'Settings window access denied');
       }
       if (typeof cityName !== 'string' || !cityName.trim()) {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Invalid city name'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Invalid city name', { snapshot: getSnapshot() });
       }
       const result = await deps.WeatherSyncController.setCityName(cityName);
       const snapshot = getSnapshot();
       if (!result?.success) {
-        return {
-          ...createIpcFailure('GEOCODE_FAILED', 'City not found'),
-          snapshot,
-        };
+        return createIpcFailure('GEOCODE_FAILED', 'City not found', { snapshot });
       }
       return createIpcSuccess({ city: result.city, snapshot });
     });
@@ -245,32 +230,20 @@ function init(dependencies = {}) {
         return createIpcFailure('FORBIDDEN', 'Settings window access denied');
       }
       if (!isPlainObject(patch)) {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Invalid break reminder settings'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Invalid break reminder settings', { snapshot: getSnapshot() });
       }
 
       const allowedIntervals = deps.BreakReminderController?.BREAK_REMINDER_TRAY_INTERVALS || [30, 45, 60, 90, 120];
       const hasEnabled = 'enabled' in patch && patch.enabled !== undefined;
       const hasInterval = 'intervalMinutes' in patch && patch.intervalMinutes !== undefined;
       if (!hasEnabled && !hasInterval) {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'No break reminder fields specified'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'No break reminder fields specified', { snapshot: getSnapshot() });
       }
       if (hasEnabled && typeof patch.enabled !== 'boolean') {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Invalid break reminder enabled flag'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Invalid break reminder enabled flag', { snapshot: getSnapshot() });
       }
       if (hasInterval && (!Number.isInteger(patch.intervalMinutes) || !allowedIntervals.includes(patch.intervalMinutes))) {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Invalid break reminder interval'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Invalid break reminder interval', { snapshot: getSnapshot() });
       }
 
       const result = deps.BreakReminderController.updateBreakReminderSettings({
@@ -279,10 +252,7 @@ function init(dependencies = {}) {
       });
       const snapshot = getSnapshot();
       if (!result?.success) {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Failed to update break reminder settings'),
-          snapshot,
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Failed to update break reminder settings', { snapshot });
       }
       return createIpcSuccess({ breakReminder: snapshot.breakReminder, snapshot });
     });
@@ -292,31 +262,19 @@ function init(dependencies = {}) {
         return createIpcFailure('FORBIDDEN', 'Settings window access denied');
       }
       if (!isPlainObject(patch)) {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Invalid screensaver settings'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Invalid screensaver settings', { snapshot: getSnapshot() });
       }
 
       const hasEnabled = 'enabled' in patch && patch.enabled !== undefined;
       const hasThreshold = 'idleThresholdMinutes' in patch && patch.idleThresholdMinutes !== undefined;
       if (!hasEnabled && !hasThreshold) {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'No screensaver fields specified'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'No screensaver fields specified', { snapshot: getSnapshot() });
       }
       if (hasEnabled && typeof patch.enabled !== 'boolean') {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Invalid screensaver enabled flag'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Invalid screensaver enabled flag', { snapshot: getSnapshot() });
       }
       if (hasThreshold && (!Number.isInteger(patch.idleThresholdMinutes) || !SCREENSAVER_ALLOWED_IDLE_MINUTES.includes(patch.idleThresholdMinutes))) {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Invalid screensaver threshold'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Invalid screensaver threshold', { snapshot: getSnapshot() });
       }
 
       const current = deps.getScreensaverSettings();
@@ -337,18 +295,12 @@ function init(dependencies = {}) {
         return createIpcFailure('FORBIDDEN', 'Settings window access denied');
       }
       if (!VALID_LOCALES.has(lang)) {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Unsupported locale'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Unsupported locale', { snapshot: getSnapshot() });
       }
       const result = await deps.LocaleService.changeLocale(lang);
       const snapshot = getSnapshot();
       if (!result?.success) {
-        return {
-          ...createIpcFailure('INTERNAL_ERROR', 'Failed to change locale'),
-          snapshot,
-        };
+        return createIpcFailure('INTERNAL_ERROR', 'Failed to change locale', { snapshot });
       }
       notifySettingsUpdated();
       return createIpcSuccess({ locale: result.locale, snapshot });
@@ -359,10 +311,7 @@ function init(dependencies = {}) {
         return createIpcFailure('FORBIDDEN', 'Settings window access denied');
       }
       if (typeof enabled !== 'boolean') {
-        return {
-          ...createIpcFailure('VALIDATION_ERROR', 'Invalid auto launch flag'),
-          snapshot: getSnapshot(),
-        };
+        return createIpcFailure('VALIDATION_ERROR', 'Invalid auto launch flag', { snapshot: getSnapshot() });
       }
       try {
         const result = await deps.AutoLaunchService.setAutoLaunchPreference(enabled);
@@ -370,10 +319,7 @@ function init(dependencies = {}) {
         const snapshot = getSnapshot();
         notifySettingsUpdated();
         if (!result?.success) {
-          return {
-            ...createIpcFailure('AUTO_LAUNCH_FAILED', 'Failed to update auto launch setting'),
-            snapshot,
-          };
+          return createIpcFailure('AUTO_LAUNCH_FAILED', 'Failed to update auto launch setting', { snapshot });
         }
         return createIpcSuccess({
           enabled: snapshot.autoLaunch.enabled,
@@ -384,10 +330,7 @@ function init(dependencies = {}) {
       } catch (error) {
         const snapshot = getSnapshot();
         notifySettingsUpdated();
-        return {
-          ...createIpcFailure('AUTO_LAUNCH_FAILED', error?.message || 'Failed to update auto launch setting'),
-          snapshot,
-        };
+        return createIpcFailure('AUTO_LAUNCH_FAILED', error?.message || 'Failed to update auto launch setting', { snapshot });
       }
     });
 

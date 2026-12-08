@@ -364,7 +364,7 @@
   }
 
   function applyResultSnapshot(res) {
-    const snapshot = res?.data?.snapshot || res?.snapshot;
+    const snapshot = res?.data?.snapshot || res?.error?.details?.snapshot;
     if (snapshot) {
       applySnapshot(snapshot);
     }
@@ -444,9 +444,7 @@
         if (cityInputEl) cityInputEl.value = '';
         setCityStatus('citySettingSuccess', 'city-status--success', displayCity);
       } else {
-        if (res?.snapshot) {
-          applySnapshot(res.snapshot);
-        }
+        applyResultSnapshot(res);
         cityInputEl?.setAttribute?.('aria-invalid', 'true');
         setCityStatus('citySettingError', 'city-status--error');
         shouldFocusInput = true;

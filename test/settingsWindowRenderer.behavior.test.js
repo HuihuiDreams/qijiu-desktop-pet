@@ -391,8 +391,17 @@ test('weather toggle on with empty city keeps switch enabled, focuses city input
   env.emitWindowKeydown({ key: 'Escape', preventDefault() {} });
   assert.equal(env.calls.some(([name]) => name === 'closeSettingsWindow'), false);
 
-  // Resolve failure first: input must be re-enabled BEFORE focus() is restored
-  resolveGeocode({ success: false });
+  // Resolve failure first: input must be re-enabled BEFORE focus() is restored, and error.details.snapshot is applied
+  resolveGeocode({
+    success: false,
+    error: {
+      code: 'GEOCODE_FAILED',
+      message: 'City not found',
+      details: {
+        snapshot: makeSnapshot({ weather: { enabled: true, city: 'Shanghai' } }),
+      },
+    },
+  });
   await Promise.all(submitPromises);
   await new Promise((r) => setImmediate(r));
   assert.equal(cityConfirm.disabled, false);
@@ -400,6 +409,7 @@ test('weather toggle on with empty city keeps switch enabled, focuses city input
   assert.equal(cityInput.focused, true);
   assert.equal(cityInput.getAttribute('aria-invalid'), 'true');
   assert.equal(cityStatus.textContent, 'citySettingError');
+  assert.equal(cityCurrent.textContent, 'Shanghai');
 
   // Resolve success on retry
   const retryEnv = loadSettingsRenderer({
@@ -457,7 +467,13 @@ test('autoLaunch reverts on failure and displays pendingApproval notice', async 
     snapshot: { autoLaunch: { enabled: false, preference: false, pendingApproval: false } },
     changeAutoLaunch: async () => ({
       success: false,
-      snapshot: makeSnapshot({ autoLaunch: { enabled: false, preference: false, pendingApproval: false } }),
+      error: {
+        code: 'AUTO_LAUNCH_FAILED',
+        message: 'failed',
+        details: {
+          snapshot: makeSnapshot({ autoLaunch: { enabled: false, preference: false, pendingApproval: false } }),
+        },
+      },
     }),
   });
   await new Promise((r) => setImmediate(r));
@@ -771,7 +787,13 @@ test('rapid auto-launch clicks where the first fails and the second succeeds cle
 
   resolveFirst({
     success: false,
-    snapshot: makeSnapshot({ autoLaunch: { enabled: false, preference: false, pendingApproval: false } }),
+    error: {
+      code: 'AUTO_LAUNCH_FAILED',
+      message: 'failed',
+      details: {
+        snapshot: makeSnapshot({ autoLaunch: { enabled: false, preference: false, pendingApproval: false } }),
+      },
+    },
   });
 
   await Promise.all([...firstClick, ...secondClick]);

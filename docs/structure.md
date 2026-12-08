@@ -517,7 +517,7 @@ src/assets/{skinId}/
 - 主窗口、状态窗口、番茄钟窗口、统一设置窗口和更新进度窗口均启用 renderer `sandbox`，并不直接使用 Node 全局能力；状态窗口配置为永久 `pop-up-menu` 置顶层级并支持跨 Space 展示，聚焦期间的统一设置窗口同样使用 `pop-up-menu` 级，两者均位于 `screen-saver` 级主宠物窗口之下（打开、聚焦及 Windows 下拖动结束/点击时重申主窗置顶），使桌宠与右键菜单始终显示在它们上方；应用级焦点事件即时记录高于宠物的置顶子窗口（番茄钟、选肤脉冲窗）顺序，主窗口 `keepPetWindowOnTop()` 在抬升自身后按最近焦点顺序重新抬升这类可见置顶子窗口（[ADR-018](./decisions/ADR-018-always-on-top-reliability.md)）；番茄钟窗口切换置顶与取消置顶均携带 `skipTransformProcessType: true` 防止 macOS Dock 闪烁。
 - HTML 注入相关逻辑有测试覆盖，更新进度窗口使用本地文件、严格 CSP、最小 preload IPC 和 `textContent` 渲染动态文案。
 - IPC 通道不再集中在单一文件，而是由各 `init(deps)` 服务/窗口模块在自身 `init()` 内就近注册（`ipcMain.handle`/`ipcMain.on`），职责边界清晰、便于按模块审计。
-- 新增或迁移后的 `ipcMain.handle` 优先使用 `ipcContracts.js` 中的 `{ success, data }` / `{ success, error }` 结果 helper；既有广覆盖接口在调用方完成兼容迁移前保持原返回形状。
+- 新增或迁移后的 `ipcMain.handle` 优先使用 `ipcContracts.js` 中的 `{ success, data }` / `{ success, error }`（支持可选 `error.details` 承载如失败快照等结构化上下文，禁止在顶层拼接非标准字段）结果 helper；既有广覆盖接口（如 `save-data`、`set-auto-launch`、`set-locale`）在调用方完成兼容迁移前保持原返回形状，只读查询型（`get-*` / `load-data` / `settings-get-snapshot`）返回裸值或 `null`/`[]`（详见 [ADR-032](./decisions/ADR-032-ipc-result-shape.md)）。
 
 ### 3.16 现代 Web 标准与渲染层技术规范
 
@@ -575,6 +575,7 @@ npm run test:e2e:ci
 - `test/trayManager.test.js`：托盘菜单结构、各菜单项交互、语言切换与番茄钟托盘标签状态流转（依赖 `getPomodoroSnapshot()` 驱动 running/completed/idle 三种标签）。
 - `test/petWindow.test.js`：宠物窗口 IPC 注册、`set-ignore-mouse-events` 发件方鉴权与鼠标穿透开关归一化。
 - `test/skinService.test.js`：皮肤扫描/缓存、当前皮肤状态、选肤器请求鉴权与番茄钟素材解析。
+- `test/localeService.test.js`：`LocaleService` 的五窗口读取鉴权、语言切换鉴权/持久化/多窗口广播与 OS 语言回退。
 - `test/pomodoroService.test.js`：番茄钟 ticker 生命周期（完成后自停并恢复宠物焦点、运行中剩余分钟数跨分钟变更与完成时刷新托盘，重复启动只保留一个 ticker，停止后不再推送）、分钟数归一化落盘与番茄钟窗口销毁时跳过推送。
 
 ### 4.3 其他自动化覆盖

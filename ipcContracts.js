@@ -10,13 +10,17 @@ function createIpcSuccess(data) {
   };
 }
 
-function createIpcFailure(code, message) {
+function createIpcFailure(code, message, details) {
+  const error = {
+    code,
+    message,
+  };
+  if (details !== undefined) {
+    error.details = details;
+  }
   return {
     success: false,
-    error: {
-      code,
-      message,
-    },
+    error,
   };
 }
 

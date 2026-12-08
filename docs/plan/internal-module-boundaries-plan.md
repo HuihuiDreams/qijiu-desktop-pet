@@ -37,23 +37,23 @@
 
 ## Phase 1：统一 IPC 与服务错误语义（[ADR-032](../decisions/ADR-032-ipc-result-shape.md) 对齐）
 
-- [ ] **Task 1.1：扩展 `createIpcFailure` 支持可选 `details`，收敛 `SettingsService` 错误信封**
+- [x] **Task 1.1：扩展 `createIpcFailure` 支持可选 `details`，收敛 `SettingsService` 错误信封**
   - **问题根因**：[SettingsService.js](../../src/main/services/SettingsService.js) 中 `settings-set-window-awareness`、`settings-set-weather-enabled`、`settings-set-city-name`、`settings-set-break-reminder`、`settings-set-screensaver`、`settings-set-locale`、`settings-set-auto-launch` 在失败时使用 `{ ...createIpcFailure(...), snapshot }`，把 `snapshot` 放在顶层而非标准错误体内，导致同一服务内存在两套失败结构；同时 [src/settingsWindow.js](../../src/settingsWindow.js) 存在两处失败快照读取（`applyResultSnapshot(res)` 与 `handleCityConfirm()` 的 `else` 分支），其中 `handleCityConfirm()` 未复用 `applyResultSnapshot(res)`。
   - **涉及文件**：[ipcContracts.js](../../ipcContracts.js)、[SettingsService.js](../../src/main/services/SettingsService.js)、[src/settingsWindow.js](../../src/settingsWindow.js)、`test/ipcContracts.test.js`、`test/settingsService.test.js`、`test/settingsWindowRenderer.behavior.test.js`
   - **实施要点**：
-    - [ ] 在 [ipcContracts.js](../../ipcContracts.js) 为 `createIpcFailure(code, message, details)` 增加可选的 `details` 参数（仅在 `details !== undefined` 时写入 `error.details`，完全兼容现有两参调用）。
-    - [ ] 将 `SettingsService.js` 中附带 `snapshot` 的失败返回改为 `createIpcFailure(code, message, { snapshot })`。
-    - [ ] 在 [src/settingsWindow.js](../../src/settingsWindow.js) 中统一 `applyResultSnapshot(res)` 读取 `res?.data?.snapshot || res?.error?.details?.snapshot`，并让 `handleCityConfirm()` 的失败分支复用 `applyResultSnapshot(res)`（消除第二处遗漏的 `res?.snapshot` 独立读取）。
-    - [ ] 同步更新 `test/settingsService.test.js`（原断言顶层 `failed.snapshot`）与 `test/settingsWindowRenderer.behavior.test.js`（两处失败 stub 返回顶层 `snapshot` 改为 `error.details.snapshot`），并覆盖失败响应严格满足 `{ success: false, error: { code, message, details } }` 且无未知顶层字段。
+    - [x] 在 [ipcContracts.js](../../ipcContracts.js) 为 `createIpcFailure(code, message, details)` 增加可选的 `details` 参数（仅在 `details !== undefined` 时写入 `error.details`，完全兼容现有两参调用）。
+    - [x] 将 `SettingsService.js` 中附带 `snapshot` 的失败返回改为 `createIpcFailure(code, message, { snapshot })`。
+    - [x] 在 [src/settingsWindow.js](../../src/settingsWindow.js) 中统一 `applyResultSnapshot(res)` 读取 `res?.data?.snapshot || res?.error?.details?.snapshot`，并让 `handleCityConfirm()` 的失败分支复用 `applyResultSnapshot(res)`（消除第二处遗漏的 `res?.snapshot` 独立读取）。
+    - [x] 同步更新 `test/settingsService.test.js`（原断言顶层 `failed.snapshot`）与 `test/settingsWindowRenderer.behavior.test.js`（两处失败 stub 返回顶层 `snapshot` 改为 `error.details.snapshot`），并覆盖失败响应严格满足 `{ success: false, error: { code, message, details } }` 且无未知顶层字段。
   - **验证命令**：`node --test test/ipcContracts.test.js test/settingsService.test.js test/settingsWindowRenderer.behavior.test.js`
 
-- [ ] **Task 1.2：盘点并显式分层命令型 vs. 只读查询型 IPC 契约**
+- [x] **Task 1.2：盘点并显式分层命令型 vs. 只读查询型 IPC 契约**
   - **问题根因**：`SkinService`、`LocaleService`、`StorageIpc` 对命令型 handler 分别返回 `{ success, data | error }`、`{ success, locale }`、布尔值或 `{ success, preference, loginItem }`；只读查询在未授权时分别返回 `null` 或 `[]`，其中 [SkinService.js](../../src/main/services/SkinService.js) 的 `get-skin-gallery-items` 更存在同一 handler 内“成功返回裸数组、未授权返回 `createIpcFailure('FORBIDDEN', ...)`”的混合形状（与同文件 `get-available-skins` / `get-available-overlay-keys` 未授权返回 `[]` 不一致）。
   - **涉及文件**：[docs/decisions/ADR-032-ipc-result-shape.md](../decisions/ADR-032-ipc-result-shape.md)、[LocaleService.js](../../src/main/services/LocaleService.js)、[SkinService.js](../../src/main/services/SkinService.js)、[StorageIpc.js](../../src/main/services/StorageIpc.js)、`test/skinService.test.js`、`test/storageIpcAuthorization.test.js`、`test/localeService.test.js` (NEW)
   - **实施要点**：
-    - [ ] 遵循 [ADR-032](../decisions/ADR-032-ipc-result-shape.md) 明确拍板：`save-data`、`load-data`、`set-auto-launch`、`get-auto-launch` 与 `set-locale` 均维持现有向后兼容形状，**本阶段不改变其返回值**（`test/e2e/font.spec.js` 强断言 `setLocale` 返回 `{ success: true, locale: 'ja' }`，且 `SettingsService` 直接消费 `LocaleService.changeLocale()` 的 `{ success: true, locale }`）。
-    - [ ] 在 [ADR-032](../decisions/ADR-032-ipc-result-shape.md) 中显式登记“命令写入型（统一 `{ success, data | error }`，既有宽接口除外）vs. 只读查询型（`get-*` / `load-data` 返回裸值/`null`/`[]`，并将 `get-skin-gallery-items` 成功裸数组 / 未授权 `FORBIDDEN` 的现状纳入契约说明）”。
-    - [ ] 新增 `test/localeService.test.js` 补齐 `LocaleService` 权限校验、持久化与多窗口广播的行为级测试。
+    - [x] 遵循 [ADR-032](../decisions/ADR-032-ipc-result-shape.md) 明确拍板：`save-data`、`load-data`、`set-auto-launch`、`get-auto-launch` 与 `set-locale` 均维持现有向后兼容形状，**本阶段不改变其返回值**（`test/e2e/font.spec.js` 强断言 `setLocale` 返回 `{ success: true, locale: 'ja' }`，且 `SettingsService` 直接消费 `LocaleService.changeLocale()` 的 `{ success: true, locale }`）。
+    - [x] 在 [ADR-032](../decisions/ADR-032-ipc-result-shape.md) 中显式登记“命令写入型（统一 `{ success, data | error }`，既有宽接口除外）vs. 只读查询型（`get-*` / `load-data` 返回裸值/`null`/`[]`，并将 `get-skin-gallery-items` 成功裸数组 / 未授权 `FORBIDDEN` 的现状纳入契约说明）”。
+    - [x] 新增 `test/localeService.test.js` 补齐 `LocaleService` 权限校验、持久化与多窗口广播的行为级测试。
   - **验证命令**：`node --test test/skinService.test.js test/storageIpcAuthorization.test.js test/localeService.test.js`
 
 ---
