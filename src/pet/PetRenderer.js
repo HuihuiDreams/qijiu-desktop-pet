@@ -15,23 +15,7 @@ const DRAG_THRESHOLD_PX = 4;
  * 处理鼠标移入/移出事件以切换点击穿透行为。
  */
 class PetRenderer {
-  constructor(stageOrDeps = null, keepPetReachable = null, getVisualScaleForPet = null, canStartDrag = null) {
-    const isDepsObject = arguments.length === 1
-      && stageOrDeps !== null
-      && typeof stageOrDeps === 'object'
-      && !Array.isArray(stageOrDeps)
-      && 'stage' in stageOrDeps
-      && typeof stageOrDeps.appendChild !== 'function';
-
-    const deps = isDepsObject
-      ? stageOrDeps
-      : {
-          stage: stageOrDeps,
-          keepPetReachable,
-          getVisualScaleForPet,
-          canStartDrag,
-        };
-
+  constructor(deps = {}) {
     this.stage = deps.stage ?? null;
     this.keepPetReachable = typeof deps.keepPetReachable === 'function' ? deps.keepPetReachable : null;
     this.getVisualScaleForPet = typeof deps.getVisualScaleForPet === 'function' ? deps.getVisualScaleForPet : null;

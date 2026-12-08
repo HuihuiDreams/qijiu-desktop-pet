@@ -14,12 +14,9 @@ class DialogBubble {
     if (typeof this.getDialogues === 'function') {
       return this.getDialogues();
     }
-    if (typeof I18nHelpers !== 'undefined' && typeof I18nHelpers.getDialogues === 'function') {
-      return I18nHelpers.getDialogues();
-    }
-    if (typeof DIALOGUES !== 'undefined' && DIALOGUES) return DIALOGUES;
-    if (typeof window !== 'undefined' && window.DIALOGUES) return window.DIALOGUES;
-    return null;
+    return (typeof DIALOGUES !== 'undefined' && DIALOGUES)
+      || (typeof window !== 'undefined' && window.DIALOGUES)
+      || null;
   }
 
   /**

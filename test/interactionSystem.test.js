@@ -175,7 +175,7 @@ test('InteractionSystem - night skip arms cooldown only when in range and blocks
 
 test('InteractionSystem - visualScale scales getDistance, trigger threshold, and anti-overlap distance', () => {
   // 0.67 scale shrinks trigger threshold (180 * 0.67 = 120.6) and anti-overlap (96 * 0.67 = 64.32)
-  const smallSystem = new InteractionSystem(() => 0.67);
+  const smallSystem = new InteractionSystem({ getVisualScaleForPet: () => 0.67 });
   const smallA = new MockPet();
   const smallB = new MockPet();
   smallA.x = 0;
@@ -194,7 +194,7 @@ test('InteractionSystem - visualScale scales getDistance, trigger threshold, and
   );
 
   // 1.5 scale expands trigger threshold (180 * 1.5 = 270) and anti-overlap (96 * 1.5 = 144)
-  const largeSystem = new InteractionSystem(() => 1.5);
+  const largeSystem = new InteractionSystem({ getVisualScaleForPet: () => 1.5 });
   const largeA = new MockPet();
   const largeB = new MockPet();
   largeA.x = 0;
@@ -208,7 +208,7 @@ test('InteractionSystem - visualScale scales getDistance, trigger threshold, and
 
   // Mixed scales (0.67 vs 1.5): getDistance uses each pet's own visual center
   const mixedScaleFn = (pet) => (pet === largeA ? 0.67 : 1.5);
-  const mixedSystem = new InteractionSystem(mixedScaleFn);
+  const mixedSystem = new InteractionSystem({ getVisualScaleForPet: mixedScaleFn });
   largeA.state = 'idle';
   largeB.state = 'idle';
   largeA.x = 0;

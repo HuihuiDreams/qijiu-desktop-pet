@@ -122,4 +122,4 @@ Accepted
 从主窗口 `preload.js` 移除已迁入 `pomodoroPreload.js` 的 6 个子窗口专属 API（`getPomodoroState`、`startPomodoro`、`stopPomodoro`、`closePomodoroWindow`、`setPomodoroAlwaysOnTop`、`onPomodoroState`），主窗口仅保留 `openPomodoroWindow`；上述接口覆盖现由 `test/subWindowPreloadSecurity.test.js`（`pomodoroPreload.js`）与 `test/preloadSubscriptions.test.js`（主窗口隔离断言）分别守护。
 
 ### 2026-12-08: 闭关完成提示音音频上下文解锁与防后台节流
-`src/pomodoroWindow.js` 在点击「开始静修」的用户手势内提前创建并解锁 `AudioContext`（解锁后挂起复用），在 `playMeditationChime()` 中先等待 `ctx.resume()` 完成后再排程振荡器起音（并预留 40ms CoreAudio 唤醒缓冲）与自动释放定时器；`src/main/windows/PomodoroWindow.js` 显式设置 `webPreferences.backgroundThrottling: false`，`src/main/AppLifecycle.js` 配置 `autoplay-policy=no-user-gesture-required`，防止番茄钟最小化或被遮挡后闭关结束提示音被自动播放策略拦截或音频线程截断。
+`src/pomodoroWindow.js` 的 `playMeditationChime()` 先等待 `ctx.resume()` 完成后再排程振荡器起音（并预留 40ms CoreAudio 唤醒缓冲）；`src/main/windows/PomodoroWindow.js` 在 `webPreferences` 中显式设置 `backgroundThrottling: false` 与 `autoplayPolicy: 'no-user-gesture-required'`（仅限番茄钟窗口，不使用全局 `autoplay-policy` 命令行开关；也无需在点击手势内预解锁并长期持有 `AudioContext`），防止番茄钟最小化、被遮挡或中途重开窗口后闭关结束提示音被自动播放策略拦截或音频线程截断。

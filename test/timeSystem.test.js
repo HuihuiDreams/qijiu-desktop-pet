@@ -213,8 +213,9 @@ test('TimeSystem persists and loads via injected deps.electronAPI without global
     assert.equal(loaded.petAData.id, 'yueqi');
 
     const detached = new TimeSystem();
-    assert.equal(await detached.save(createPet('yueqi'), createPet('shenjiu')), false);
-    assert.equal(await detached.load(), null);
+    // 未接线 electronAPI 属于装配错误，应显式抛出而不是静默丢档
+    await assert.rejects(detached.save(createPet('yueqi'), createPet('shenjiu')), TypeError);
+    await assert.rejects(detached.load(), TypeError);
   } finally {
     global.window = originalWindow;
   }

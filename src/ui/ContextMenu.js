@@ -1,37 +1,11 @@
 /**
  * ContextMenu — 用于宠物互动的自定义右键菜单。
- * 支持通过 deps 注入 t()、electronAPI、养成系统与 UI 展示回调（兼容旧位置参数构造）。
+ * 支持通过 deps 注入 t()、electronAPI、养成系统与 UI 展示回调。
  */
-const CONTEXT_MENU_DEPS_KEYS = [
-  'nurtureSystem',
-  'getNurtureSystem',
-  'showBubble',
-  'spawnEffect',
-  'onStatusClick',
-  'getMenuBoundsForPet',
-  'getVisualScaleForPoint',
-  't',
-  'electronAPI',
-];
-const LEGACY_NURTURE_METHODS = ['feed', 'meditate', 'headPat', 'rest'];
+const NURTURE_ACTIONS = new Set(['feed', 'meditate', 'pet', 'rest']);
 
 class ContextMenu {
-  constructor(nurtureSystemOrDeps = null, getVisualScaleForPoint = null, getMenuBoundsForPet = null) {
-    const isDepsObject = arguments.length === 1
-      && nurtureSystemOrDeps !== null
-      && typeof nurtureSystemOrDeps === 'object'
-      && !Array.isArray(nurtureSystemOrDeps)
-      && !LEGACY_NURTURE_METHODS.some((k) => k in nurtureSystemOrDeps)
-      && CONTEXT_MENU_DEPS_KEYS.some((k) => k in nurtureSystemOrDeps);
-
-    const deps = isDepsObject
-      ? nurtureSystemOrDeps
-      : {
-          nurtureSystem: nurtureSystemOrDeps,
-          getVisualScaleForPoint,
-          getMenuBoundsForPet,
-        };
-
+  constructor(deps = {}) {
     this.nurtureSystem = deps.nurtureSystem ?? null;
     this.getNurtureSystem = typeof deps.getNurtureSystem === 'function' ? deps.getNurtureSystem : null;
     this.showBubble = typeof deps.showBubble === 'function' ? deps.showBubble : null;
@@ -378,10 +352,14 @@ class ContextMenu {
     const translate = this._getTranslator();
     const t = (key, fallback) => (translate ? translate(key) : fallback);
     const nurtureSystem = this._resolveNurtureSystem(pet);
+    if (NURTURE_ACTIONS.has(action) && !nurtureSystem) {
+      console.warn(`[ContextMenu] 缺少养成系统，已忽略动作: ${action}`);
+      return;
+    }
 
     switch (action) {
       case 'feed':
-        if (nurtureSystem?.feed?.(pet)) {
+        if (nurtureSystem.feed(pet)) {
           const feedBubble = pet.id === 'yueqi'
             ? t('bubbleFeedYueqi', '（享用中…）')
             : t('bubbleFeedShenjiu', '…还行吧。');
@@ -390,7 +368,7 @@ class ContextMenu {
         }
         break;
       case 'meditate':
-        if (nurtureSystem?.meditate?.(pet)) {
+        if (nurtureSystem.meditate(pet)) {
           const meditateBubble = pet.id === 'yueqi'
             ? t('bubbleMeditateYueqi', '入定…')
             : t('bubbleMeditateShenjiu', '（闭目凝神）');
@@ -399,7 +377,7 @@ class ContextMenu {
         }
         break;
       case 'pet':
-        if (nurtureSystem?.headPat?.(pet)) {
+        if (nurtureSystem.headPat(pet)) {
           const patBubble = pet.id === 'yueqi'
             ? t('bubblePetYueqi', '（宠溺地笑）')
             : t('bubblePetShenjiu', '…谁要你管。');
@@ -408,8 +386,7 @@ class ContextMenu {
         }
         break;
       case 'rest':
-        if (!nurtureSystem) break;
-        if (nurtureSystem.rest?.(pet)) {
+        if (nurtureSystem.rest(pet)) {
           const restBubble = pet.id === 'yueqi'
             ? t('bubbleRestYueqi', '稍作休整。')
             : t('bubbleRestShenjiu', '（假寐）');

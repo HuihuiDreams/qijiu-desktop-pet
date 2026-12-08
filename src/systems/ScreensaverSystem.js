@@ -474,17 +474,14 @@ class ScreensaverSystem {
     if (typeof this.getDialogues === 'function') {
       return this.getDialogues();
     }
-    if (typeof I18nHelpers !== 'undefined' && typeof I18nHelpers.getDialogues === 'function') {
-      return I18nHelpers.getDialogues();
-    }
-    if (typeof DIALOGUES !== 'undefined' && DIALOGUES) return DIALOGUES;
-    if (typeof window !== 'undefined' && window.DIALOGUES) return window.DIALOGUES;
-    return null;
+    return (typeof DIALOGUES !== 'undefined' && DIALOGUES)
+      || (typeof window !== 'undefined' && window.DIALOGUES)
+      || null;
   }
 
   /**
    * 在两只宠物头顶分别弹出"被抓包"对话气泡。
-   * 文案优先读取注入的 `getDialogues()`，未注入时回退到 `I18nHelpers.getDialogues()` / `DIALOGUES.screensaverCaught.{yueqi,shenjiu}`。
+   * 文案优先读取注入的 `getDialogues()`，未注入时回退到全局 `DIALOGUES.screensaverCaught.{yueqi,shenjiu}`。
    */
   showCaughtBubbles() {
     if (!this.dialogBubble || typeof this.dialogBubble.show !== 'function') return;

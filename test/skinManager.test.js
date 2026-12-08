@@ -134,7 +134,7 @@ test('SkinManager.applySkin updates current skin and pets', async () => {
 
 test('SkinManager.applySkin updates renderer prefix', async () => {
   const sm = new SkinManager();
-  const renderer = new PetRenderer(null);
+  const renderer = new PetRenderer();
 
   await sm.applySkin('qban', { petA: null, petB: null, spriteView: null, renderer });
 
@@ -408,7 +408,7 @@ test('PetRenderer defaults and updates skin prefix with overlay preloading', () 
       set src(val) { preloadedSrcs.push(val); }
     };
 
-    const renderer = new PetRenderer(null);
+    const renderer = new PetRenderer();
     assert.equal(renderer.skinPrefix, 'pet-asset://skin/default/');
 
     renderer.setSkinPrefix('pet-asset://skin/qban/');
@@ -455,7 +455,7 @@ test('SkinManager.applySkin keeps live DOM and state on previous skin while pend
   try {
     const sm = new SkinManager();
     const sv = new SpriteView();
-    const renderer = new PetRenderer(null);
+    const renderer = new PetRenderer();
     const petA = createFakePet('yueqi');
     const petB = createFakePet('shenjiu');
     petA.emoji = '🗡️';

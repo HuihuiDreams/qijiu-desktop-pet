@@ -543,6 +543,7 @@ test('PomodoroWindow clamps and centers initial bounds on small cursor-display w
     assert.equal(win.options.y, 70);
     assert.equal(win.options.show, false);
     assert.equal(win.options.webPreferences.backgroundThrottling, false);
+    assert.equal(win.options.webPreferences.autoplayPolicy, 'no-user-gesture-required');
   } finally {
     Module._load = originalLoad;
     delete require.cache[POMODORO_WINDOW_PATH];
@@ -822,7 +823,7 @@ function createPomodoroAudioSandbox({ initialState = 'suspended', resumeTime = 0
   };
 }
 
-test('playMeditationChime waits for suspended AudioContext.resume() before scheduling oscillators and closing', async () => {
+test('playMeditationChime waits for suspended AudioContext.resume() before scheduling oscillators', async () => {
   const { audioInstances, scheduledTimeouts, exports } = createPomodoroAudioSandbox({
     initialState: 'suspended',
     resumeTime: 0.25,
@@ -832,9 +833,10 @@ test('playMeditationChime waits for suspended AudioContext.resume() before sched
   assert.equal(audioInstances.length, 1);
   const ctx = audioInstances[0];
 
-  // Before resume() resolves, no oscillators or close timer may be scheduled yet
+  // 关闭定时器先于 resume 登记；resume 完成前不得排程任何振荡器
+  const closeTimers = scheduledTimeouts.filter((t) => t.ms === 3800 && !t.cleared);
+  assert.equal(closeTimers.length, 1);
   assert.equal(ctx.oscillators.length, 0);
-  assert.equal(scheduledTimeouts.length, 0);
 
   ctx._pendingResume();
   await new Promise((resolve) => setImmediate(resolve));
@@ -843,40 +845,36 @@ test('playMeditationChime waits for suspended AudioContext.resume() before sched
   for (const osc of ctx.oscillators) {
     assert.ok(osc.startCalls[0] >= 0.29 - 1e-6, `oscillator must start after resumed currentTime + buffer, got ${osc.startCalls[0]}`);
   }
-  const closeTimers = scheduledTimeouts.filter((t) => t.ms === 3800 && !t.cleared);
-  assert.equal(closeTimers.length, 1);
   closeTimers[0].fn();
   assert.equal(ctx.state, 'closed');
 });
 
-test('clicking pomodoro-start primes AudioContext in the user gesture and reuses it on completion', async () => {
-  const { elements, audioInstances, stateListeners, scheduledTimeouts, exports } = createPomodoroAudioSandbox({
+test('playMeditationChime schedules immediately when AudioContext is already running', () => {
+  const { audioInstances, exports } = createPomodoroAudioSandbox({ initialState: 'running' });
+
+  exports.playMeditationChime();
+
+  assert.equal(audioInstances.length, 1);
+  assert.equal(audioInstances[0].oscillators.length, 4);
+  assert.ok(!audioInstances[0].events.includes('resume:start'));
+});
+
+test('clicking pomodoro-start no longer creates an AudioContext; completion plays the chime', async () => {
+  const { elements, audioInstances, stateListeners, scheduledTimeouts } = createPomodoroAudioSandbox({
     initialState: 'suspended',
     resumeTime: 0.5,
   });
 
-  const startBtn = elements.get('pomodoro-start');
-  const startPromise = startBtn.listeners.click();
-  assert.equal(audioInstances.length, 1, 'user click must synchronously create/prime AudioContext');
-  const ctx = audioInstances[0];
-  assert.equal(ctx.events[0], 'resume:start');
+  await elements.get('pomodoro-start').listeners.click();
+  assert.equal(audioInstances.length, 0, 'start click must not prime a long-lived AudioContext');
 
-  // Complete priming resume -> context suspends cleanly until session ends
-  ctx._pendingResume();
-  await startPromise;
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(ctx.state, 'suspended');
-  assert.ok(ctx.events.includes('suspend'));
-
-  // Session completes via IPC push -> triggers ceremony timeout (220ms) -> reuses same AudioContext
   stateListeners[0]({ status: 'completed', durationMinutes: 25, remainingMs: 0, progress: 1 });
   const ceremonyTimer = scheduledTimeouts.find((t) => t.ms === 220 && !t.cleared);
   assert.ok(ceremonyTimer, 'completion must schedule the 220ms ceremony chime timer');
   ceremonyTimer.fn();
 
-  assert.equal(audioInstances.length, 1, 'completion must reuse primed AudioContext');
-  ctx._pendingResume();
+  assert.equal(audioInstances.length, 1);
+  audioInstances[0]._pendingResume();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(ctx.oscillators.length, 4);
-  assert.equal(typeof exports.playMeditationChime, 'function');
+  assert.equal(audioInstances[0].oscillators.length, 4);
 });

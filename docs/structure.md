@@ -142,7 +142,7 @@ qijiu-desktop-pet/
 ├─ src/main/services/PetVisibilityService.js # 桌宠可见性状态机 init(deps) 模块：manual/meeting/pomodoro 三来源合并与优先级仲裁、走动暂停状态、get-pet-visibility-state IPC；不直接引入 Electron 模块，electron 能力全部经 deps 注入，可被 node --test 直接单测
 ├─ src/main/services/PetScaleService.js      # 桌宠体型大小服务 init(deps) 模块：50%~150% 缩放持久化存储 (petScalePercent)、实时拖动预览/`confirm(percent)`/`flushPreview()` 状态机、get-pet-scale IPC 与 pet-scale-changed 广播
 ├─ src/main/services/MeetingDetectorController.js # 会议检测控制器 init(deps) 模块：meetingDetector 生命周期，deps 提供 PetVisibilityService 的 hidePetForMeeting/showPetAfterMeeting 回调
-├─ src/main/services/PomodoroService.js # 番茄钟服务 init(deps) 模块：分钟数存取、皮肤素材缓存、tick 定时器（运行中剩余分钟数变化与完成时刷新托盘菜单）、启停会话、状态快照与推送，优先通过显式能力回调（getCurrentSkinId/resolvePomodoroAsset/enterPomodoroPetFocus/restorePomodoroPetFocus/isPomodoroAlwaysOnTop/refreshTrayMenu/initStore/getStore）与 windowManager 解耦（保留旧整包模块回退）
+├─ src/main/services/PomodoroService.js # 番茄钟服务 init(deps) 模块：分钟数存取、皮肤素材缓存、tick 定时器（运行中剩余分钟数变化与完成时刷新托盘菜单）、启停会话、状态快照与推送，优先通过显式能力回调（getCurrentSkinId/resolvePomodoroAsset/enterPomodoroPetFocus/restorePomodoroPetFocus/isPomodoroAlwaysOnTop/refreshTrayMenu/initStore/getStore）与 windowManager 解耦
 ├─ src/main/services/WeatherSyncController.js # 天气同步控制器 init(deps) 模块：设置存取、单次链式周期与降级短退避（10 分钟）同步调度、城市异步查询（`setCityName`）与最新开关仲裁（城市结算合并内存中尚未落盘的开关和刷新间隔）、store.onDidChange 订阅（带自写 `isSavingWeatherSettings` 重入守卫）；勿与根目录 weatherSyncService.js（网络请求/清洗）混淆
 ├─ src/main/services/BreakReminderController.js # 久坐提醒控制器 init(deps) 模块：breakReminderService 生命周期、PresentationGuard 接线（复用 WindowAwarenessService 已归一化为 DIP 的前台窗口坐标；Windows 全屏 RDP 隐藏主窗口期间以 `fullscreen-rdp` 推迟提醒）、powerMonitor 四个事件、break-reminder-dismissed IPC，导出开关/间隔状态存取、`updateBreakReminderSettings` 与 `stopBreakReminder()`；提醒发出后启动 30 秒租约看门狗（`REMINDER_LEASE_WATCHDOG_MS`），期间未收到 `break-reminder-dismissed` 时到期释放打扰租约并调用 `onDismissed()`，关闭久坐提醒时立即释放租约
 ├─ src/main/services/SettingsService.js # 统一设置主进程聚合控制器 init(deps) 模块：快照聚合 (`getSnapshot()`)、全 `settings-*` IPC 注册、逐条 `isSenderWindow(settingsWindow)` 鉴权、参数校验、store 监听与 `settings-updated` 推送（同一 tick 内多源触发经 microtask 合并为一次最新快照；快照平台能力仅保留嵌套字段 `windowAwareness.supported` / `autoLaunch.pendingApproval`）
@@ -232,7 +232,7 @@ qijiu-desktop-pet/
 │  │  └─ SpriteView.js                  # 基于状态的图片帧播放、预加载和切换稳定性处理
 │  ├─ systems/
 │  │  ├─ AmbientDialogueSystem.js       # 闲聊/状态警告/深夜梦话节奏调度：update(deltaMs) 每帧推进两个计时器（app.js 拆分 Phase R3）
-│  │  ├─ InteractionSystem.js           # 双人距离检测、CP 互动、冷却、互动效果（支持注入 { getVisualScaleForPet, getDialogues }，兼容旧位置参数回调）
+│  │  ├─ InteractionSystem.js           # 双人距离检测、CP 互动、冷却、互动效果（支持注入 { getVisualScaleForPet, getDialogues }）
 │  │  ├─ MovementSystem.js              # 移动目标、跨屏行走区域、边界 clamp 和暂停控制；按目标区域 DPI 的视觉尺寸计算平台高度、边界与跨屏落点
 │  │  ├─ NurtureSystem.js               # 饥饿、灵力、心情、好感等养成数值变化
 │  │  ├─ OfflineReturnSystem.js         # 离线回归结算统一入口：属性衰减/时辰计算/回归气泡/存档，涵盖系统睡眠唤醒与存档加载三条路径（app.js 拆分 Phase R4，注入 now()/isDocumentVisible()/isScreensaverActive() 便于测试）；回归气泡经 scheduleReturnBubbles() 的 1.5s/3s 两条 setTimeout 在触发前重检屏保状态（屏保打断时保留 pendingReturnBubble 并递增 returnBubbleSequenceId 使旧回调失效，全部触发成功即释放），屏保结束（onScreensaverEnd → flushPendingReturnBubble）补发暂存气泡（并在补发前清除残留被抓包气泡以防叠加）；saveCurrentState()（自动保存/退出保存）在保存前刷新 lastVisibleTime，防止长时间使用后退出重开时时辰计算基于陈旧时间戳导致误报；handleOfflineReturn() 用墙钟水位线 `lastOfflineSettledAt` 对 `system-resumed` IPC 与游戏循环 `deltaMs > 60000` 两条唤醒路径去重，同一次睡眠只结算未覆盖的时长（[ADR-019](./decisions/ADR-019-handling-time-jumps-after-system-sleep.md)）；末段唤醒不足 `DECAY_INTERVAL`（如 macOS Dark Wake 之后开盖）但距上次可见已满 1 个时辰且文档可见时，仍补发回归问候并存档刷新 lastVisibleTime
@@ -246,8 +246,8 @@ qijiu-desktop-pet/
 │  │  └─ WindowAwarenessSystem.js       # 缓存活动窗口平台，供移动系统 O(1) 读取
 │  ├─ ui/
 │  │  ├─ BreakReminderPresenter.js      # 久坐提醒展示编排：取消进行中的自发互动、瞬移面对面并同步 targetX/targetY、暂停移动、按时序显示气泡、20秒自动消失，暴露 isActive()（app.js 拆分 Phase R3）
-│  │  ├─ ContextMenu.js                 # 渲染进程右键菜单：支持 `(deps = {})` 注入 `getNurtureSystem`/`showBubble`/`spawnEffect`/`onStatusClick`/`getMenuBoundsForPet`/`getVisualScaleForPoint`/`t`/`electronAPI`（兼容旧位置参数构造）
-│  │  ├─ DialogBubble.js                # 对话气泡（支持 `(deps = {})` 注入 `getDialogues` 访问器，并兼容回退 `I18nHelpers.getDialogues()` / `DIALOGUES`）
+│  │  ├─ ContextMenu.js                 # 渲染进程右键菜单：支持 `(deps = {})` 注入 `getNurtureSystem`/`showBubble`/`spawnEffect`/`onStatusClick`/`getMenuBoundsForPet`/`getVisualScaleForPoint`/`t`/`electronAPI`
+│  │  ├─ DialogBubble.js                # 对话气泡（支持 `(deps = {})` 注入 `getDialogues` 访问器，未注入时回退全局 `DIALOGUES`）
 │  │  ├─ StatusBar.js                   # 主窗口内嵌状态条（支持 `(deps = {})` 注入 `electronAPI`，保留 `window.electronAPI` 默认回退）
 │  │  ├─ WeatherParticleLayer.js        # 局部天气粒子数量限制与节点管理：输入不变时复用节点，配置变化时清除并重建，隐藏或禁用时清理；容器尺寸与 --weather-effect-scale 同步融合显示器 DPI 与宠物体型缩放倍率（50%~150%）
 │  │  └─ ScreensaverParticleLayer.js      # CP 屏保爱心氛围粒子与暖光氛围层（每次 mount 清除并重建节点，最多 12 个爱心粒子，跟随场景与目标显示器 DPI 组合缩放，节点上限 <= 20，支持 reduced-motion，CSS keyframe 纯 transform/opacity 动画）
@@ -334,7 +334,7 @@ qijiu-desktop-pet/
 - 在游戏循环处理异常大的 `deltaMs` 或收到主进程的唤醒 IPC 时结算离线衰减，并限制物理 `deltaMs` 避免碰撞/飞出屏幕。
 - 处理主进程广播的屏幕信息、语言变化、皮肤变化、显示/隐藏等事件。
 - 定期保存状态，并在退出前执行 final save。
-- 渲染层模块边界约定：新增或改造的渲染层模块统一采用 `(deps = {})` 构造约定，由组合根 `src/app.js` 显式注入 `electronAPI` 与稳定访问器（`translateUi`、`getI18nUi`、`getDialogues` 等），同时保留默认全局回退以兼容既有单测，禁止跨模块直接改写宠物实例或兄弟 UI 模块的内部字段（[ADR-042](./decisions/ADR-042-main-and-renderer-module-decomposition.md)）。
+- 渲染层模块边界约定：新增或改造的渲染层模块统一采用 `(deps = {})` 构造约定，由组合根 `src/app.js` 显式注入 `electronAPI` 与稳定访问器（`translateUi`、`getI18nUi`、`getDialogues` 等），仅保留 `window.electronAPI` / 全局 `DIALOGUES` 默认回退以兼容 fake-DOM 单测，构造函数一律只接受 deps 对象（不再支持旧位置参数），禁止跨模块直接改写宠物实例或兄弟 UI 模块的内部字段（[ADR-042](./decisions/ADR-042-main-and-renderer-module-decomposition.md)）。
 
 天气 IPC 订阅在异步语言初始化前建立；若 `WeatherSyncController` 的首次 `weather-update` 早于 `WeatherAwarenessSystem` 创建，`app.js` 会暂存该 payload 并在系统就绪后立即应用，避免首次天气粒子状态丢失。
 
@@ -578,7 +578,7 @@ npm run test:e2e:ci
 - `test/skinService.test.js`：皮肤扫描/缓存、当前皮肤状态、选肤器请求鉴权与番茄钟素材解析。
 - `test/localeService.test.js`：`LocaleService` 的五窗口读取鉴权、语言切换鉴权/持久化/多窗口广播与 OS 语言回退（纯 DI 注入，无需 Electron/Store mock）。
 - `test/windowManager.test.js`：`WindowManager.isWindowAlive()` / `sendToWindow()` 在 null、未注册 key、已销毁窗口（避免触碰 `webContents` getter）、已销毁 `webContents` 与正常推送下的行为测试。
-- `test/pomodoroService.test.js`：番茄钟 ticker 生命周期（完成后自停并恢复宠物焦点、运行中剩余分钟数跨分钟变更与完成时刷新托盘，重复启动只保留一个 ticker，停止后不再推送）、显式能力回调与旧模块对象回退兼容、分钟数归一化落盘与番茄钟窗口销毁时跳过推送。
+- `test/pomodoroService.test.js`：番茄钟 ticker 生命周期（完成后自停并恢复宠物焦点、运行中剩余分钟数跨分钟变更与完成时刷新托盘，重复启动只保留一个 ticker，停止后不再推送）、显式能力回调注入、分钟数归一化落盘与番茄钟窗口销毁时跳过推送。
 
 ### 4.3 其他自动化覆盖
 

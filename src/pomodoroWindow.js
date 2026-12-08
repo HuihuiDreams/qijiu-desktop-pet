@@ -34,73 +34,20 @@ const progressFillEl = document.getElementById('pomodoro-progress-fill');
 let currentState = { ...DEFAULT_POMODORO_STATE };
 let hasCompletedCeremonyPlayed = false;
 let minutesInputEdited = false; // 空闲态下用户改过时长后，状态推送不再回填输入框
-let chimeAudioCtx = null;
-let chimeCloseTimer = null;
-
-function clearChimeCloseTimer() {
-  if (chimeCloseTimer) {
-    clearTimeout(chimeCloseTimer);
-    chimeCloseTimer = null;
-  }
-}
-
-function getChimeAudioContext() {
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtx) return null;
-  if (chimeAudioCtx && chimeAudioCtx.state !== 'closed') {
-    return chimeAudioCtx;
-  }
-  chimeAudioCtx = new AudioCtx();
-  return chimeAudioCtx;
-}
-
-// 在点击「开始静修」的真实用户手势内提前创建并解锁 AudioContext，随后挂起等待闭关完成。
-function primeMeditationChime() {
-  try {
-    const ctx = getChimeAudioContext();
-    if (!ctx) return;
-    clearChimeCloseTimer();
-    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-      Promise.resolve(ctx.resume())
-        .then(() => {
-          if (
-            ctx === chimeAudioCtx
-            && currentState.status !== 'completed'
-            && ctx.state === 'running'
-            && typeof ctx.suspend === 'function'
-          ) {
-            return ctx.suspend();
-          }
-          return undefined;
-        })
-        .catch(() => {});
-    }
-  } catch (_) {}
-}
-
 function playMeditationChime() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = getChimeAudioContext();
-    if (!ctx) return;
+    const ctx = new AudioCtx();
+    // 先登记关闭，即使后续 resume / 节点创建失败也能释放 AudioContext
+    setTimeout(() => {
+      try {
+        ctx.close();
+      } catch (_) {}
+    }, 3800);
 
-    clearChimeCloseTimer();
-
-    const scheduleStrike = () => {
-      if (!ctx || ctx.state === 'closed' || ctx !== chimeAudioCtx) return;
-      clearChimeCloseTimer();
-      // 先登记关闭，即使后续节点创建抛错也能释放 AudioContext
-      chimeCloseTimer = setTimeout(() => {
-        chimeCloseTimer = null;
-        if (chimeAudioCtx === ctx) {
-          chimeAudioCtx = null;
-        }
-        try {
-          ctx.close();
-        } catch (_) {}
-      }, 3800);
-
+    const strike = () => {
+      if (ctx.state === 'closed') return;
       // 预留 40ms CoreAudio 唤醒缓冲，避免刚 resume 后 currentTime=0 起音被硬件截断
       const now = (Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0) + 0.04;
       const masterGain = ctx.createGain();
@@ -135,15 +82,12 @@ function playMeditationChime() {
     };
 
     if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-      Promise.resolve(ctx.resume())
-        .then(() => {
-          scheduleStrike();
-        })
-        .catch((err) => {
-          console.warn('[Pomodoro] Chime audio resume failed:', err);
-        });
+      // 必须等 resume 完成后再排程，否则起音会落在尚未运行的时钟上
+      Promise.resolve(ctx.resume()).then(strike).catch((err) => {
+        console.warn('[Pomodoro] Chime audio resume failed:', err);
+      });
     } else {
-      scheduleStrike();
+      strike();
     }
   } catch (err) {
     console.warn('[Pomodoro] Chime playback skipped:', err);
@@ -302,7 +246,6 @@ decreaseBtn.addEventListener('click', () => changeMinutes(-5));
 increaseBtn.addEventListener('click', () => changeMinutes(5));
 
 startBtn.addEventListener('click', async () => {
-  primeMeditationChime();
   try {
     const result = await window.electronAPI?.startPomodoro?.(getInputMinutes());
     if (!result || isIpcFailure(result)) return;
@@ -492,7 +435,6 @@ if (typeof module !== 'undefined' && module.exports) {
     renderPinState,
     isPopoverOpen,
     playMeditationChime,
-    primeMeditationChime,
   };
 }
 

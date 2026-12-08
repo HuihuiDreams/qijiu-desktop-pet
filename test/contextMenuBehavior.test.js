@@ -463,7 +463,8 @@ test('ContextMenu.handleAction runs meditate, pet, and successful rest effects',
   ]);
 }));
 
-test('ContextMenu.handleAction is a safe no-op for nurture actions when nurtureSystem is missing', () => withContextMenuHarness(() => {
+test('ContextMenu.handleAction warns and skips nurture actions when nurtureSystem is missing', (t) => withContextMenuHarness(() => {
+  const warn = t.mock.method(console, 'warn', () => {});
   const uiCalls = [];
   const contextMenu = new ContextMenu({
     showBubble: (pet, message) => uiCalls.push(['bubble', message]),
@@ -477,36 +478,28 @@ test('ContextMenu.handleAction is a safe no-op for nurture actions when nurtureS
   contextMenu.handleAction('rest');
 
   assert.deepEqual(uiCalls, []);
+  assert.equal(warn.mock.callCount(), 4);
 }));
 
-test('ContextMenu supports legacy positional constructor forms without misclassifying nurture objects', () => withContextMenuHarness(({ menu }) => {
-  const emptyLegacy = new ContextMenu({});
-  assert.deepEqual(emptyLegacy.nurtureSystem, {});
-  assert.equal(emptyLegacy.getVisualScaleForPoint, null);
-
+test('ContextMenu accepts a fixed nurtureSystem and scale/bounds callbacks via deps', () => withContextMenuHarness(({ menu }) => {
   const nurtureCalls = [];
-  const legacyNurtureObj = {
+  const nurtureSystem = {
     feed(pet) {
       nurtureCalls.push(['feed', pet.id]);
       return true;
     },
-    rest() {
-      nurtureCalls.push(['rest']);
-      return false;
-    },
   };
-  const legacyWithMethods = new ContextMenu(legacyNurtureObj);
-  assert.equal(legacyWithMethods.nurtureSystem, legacyNurtureObj);
-  legacyWithMethods.currentPet = createPet();
-  legacyWithMethods.handleAction('feed');
+  const contextMenu = new ContextMenu({
+    nurtureSystem,
+    getVisualScaleForPoint: () => 1.25,
+    getMenuBoundsForPet: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+  });
+  assert.equal(contextMenu.nurtureSystem, nurtureSystem);
+  contextMenu.currentPet = createPet();
+  contextMenu.handleAction('feed');
   assert.deepEqual(nurtureCalls, [['feed', 'yueqi']]);
 
-  const threeArgLegacy = new ContextMenu(
-    {},
-    () => 1.25,
-    () => ({ x: 0, y: 0, width: 800, height: 600 }),
-  );
-  threeArgLegacy.show(createPet(), 100, 100);
+  contextMenu.show(createPet(), 100, 100);
   assert.equal(menu.style.values['--display-scale'], 1.25);
 }));
 

@@ -19,14 +19,7 @@ class InteractionSystem {
     return Math.max(effectiveA, effectiveB);
   }
 
-  constructor(getVisualScaleForPetOrDeps = null) {
-    const isDepsObject = getVisualScaleForPetOrDeps !== null
-      && typeof getVisualScaleForPetOrDeps === 'object'
-      && !Array.isArray(getVisualScaleForPetOrDeps);
-    const deps = isDepsObject
-      ? getVisualScaleForPetOrDeps
-      : { getVisualScaleForPet: getVisualScaleForPetOrDeps };
-
+  constructor(deps = {}) {
     this.getVisualScaleForPet = typeof deps.getVisualScaleForPet === 'function'
       ? deps.getVisualScaleForPet
       : null;
@@ -41,12 +34,9 @@ class InteractionSystem {
     if (typeof this.getDialogues === 'function') {
       return this.getDialogues();
     }
-    if (typeof I18nHelpers !== 'undefined' && typeof I18nHelpers.getDialogues === 'function') {
-      return I18nHelpers.getDialogues();
-    }
-    if (typeof DIALOGUES !== 'undefined' && DIALOGUES) return DIALOGUES;
-    if (typeof window !== 'undefined' && window.DIALOGUES) return window.DIALOGUES;
-    return null;
+    return (typeof DIALOGUES !== 'undefined' && DIALOGUES)
+      || (typeof window !== 'undefined' && window.DIALOGUES)
+      || null;
   }
 
   /**
