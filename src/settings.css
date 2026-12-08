@@ -180,21 +180,11 @@ input {
   display: none;
 }
 
-.settings-tabpanel::-webkit-scrollbar {
-  width: 5px;
-}
-
-.settings-tabpanel::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.settings-tabpanel::-webkit-scrollbar-thumb {
-  background: rgba(61, 139, 107, 0.28);
-  border-radius: 999px;
-}
-
-.settings-tabpanel::-webkit-scrollbar-thumb:hover {
-  background: rgba(61, 139, 107, 0.48);
+@supports (scrollbar-color: auto) {
+  .settings-tabpanel {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(61, 139, 107, 0.4) transparent;
+  }
 }
 
 /* ── Cards & Rows ── */

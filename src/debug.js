@@ -316,8 +316,7 @@ window.testTaskbarAwareness = function (options = {}) {
       ? screenInfo.movementWalkAreas
       : [{ x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }];
     const area = areas
-      .slice()
-      .sort((a, b) => (b.width * b.height) - (a.width * a.height))[0];
+      .toSorted((a, b) => (b.width * b.height) - (a.width * a.height))[0];
     platform = {
       x: area.x,
       y: area.y + area.height - 24,
