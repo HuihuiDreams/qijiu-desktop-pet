@@ -180,6 +180,10 @@ test('AppLifecycle initializes services before creating the pet window and tears
     assert.equal(typeof pomodoroInitCall?.[1]?.initStore, 'function');
     assert.equal(typeof pomodoroInitCall?.[1]?.getStore, 'function');
     assert.equal(pomodoroInitCall?.[1]?.windowManager, harness.services.windowManager);
+    assert.ok(
+      !harness.calls.some(([name, flag]) => name === 'app.appendSwitch' && flag === 'autoplay-policy'),
+      'autoplay policy must be scoped to the pomodoro window, not set app-wide',
+    );
     pomodoroInitCall[1].isPomodoroAlwaysOnTop();
     pomodoroInitCall[1].refreshTrayMenu();
     pomodoroInitCall[1].initStore();

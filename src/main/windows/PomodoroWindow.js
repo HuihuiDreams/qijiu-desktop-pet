@@ -118,6 +118,9 @@ function createPomodoroWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      backgroundThrottling: false,
+      // 完成提示音由 IPC 推送触发，窗口可能在会话中途被重新打开而没有用户手势
+      autoplayPolicy: 'no-user-gesture-required',
     },
   });
 

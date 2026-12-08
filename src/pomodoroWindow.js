@@ -42,72 +42,82 @@ function playAntiqueShopBellChime() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    // 先登记关闭，即使后续节点创建抛错也能释放 AudioContext
+    // 先登记关闭，即使后续 resume / 节点创建失败也能释放 AudioContext
     setTimeout(() => {
       try {
         ctx.close();
       } catch (_) {}
-    }, 3500);
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
+    }, 3800);
 
-    if (typeof ctx.createGain !== 'function' || typeof ctx.createOscillator !== 'function') {
-      return;
-    }
+    const strike = () => {
+      if (ctx.state === 'closed') return;
+      if (typeof ctx.createGain !== 'function' || typeof ctx.createOscillator !== 'function') {
+        return;
+      }
 
-    const now = ctx.currentTime;
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.24, now);
-    masterGain.connect(ctx.destination);
+      // 预留 40ms CoreAudio 唤醒缓冲，避免刚 resume 后 currentTime=0 起音被硬件截断
+      const now = (Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0) + 0.04;
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.36, now);
+      masterGain.connect(ctx.destination);
 
-    const strikes = [
-      {
-        offset: 0.0,
-        baseFreq: 2093, // C7
-        strikeGain: 0.55,
-        partials: [
-          { mult: 1.0, gain: 0.60, decay: 1.8 },
-          { mult: 1.002, gain: 0.35, decay: 1.6 }, // Acoustic beating / brass shimmer
-          { mult: 1.503, gain: 0.26, decay: 1.1 }, // Quint overtone
-          { mult: 2.00, gain: 0.16, decay: 0.7 },  // Octave ring
-          { mult: 3.16, gain: 0.09, decay: 0.32 }, // Metallic attack sparkle
-        ],
-      },
-      {
-        offset: 0.11, // Bounced strike as door moves
-        baseFreq: 2637, // E7 (welcoming major third)
-        strikeGain: 0.65,
-        partials: [
-          { mult: 1.0, gain: 0.65, decay: 2.2 },
-          { mult: 1.0025, gain: 0.38, decay: 2.0 }, // Brass ring shimmer
-          { mult: 1.498, gain: 0.28, decay: 1.3 }, // Crisp overtone
-          { mult: 2.00, gain: 0.18, decay: 0.8 },  // Octave ring
-          { mult: 3.22, gain: 0.11, decay: 0.38 }, // High metallic sparkle
-        ],
-      },
-    ];
+      const strikes = [
+        {
+          offset: 0.0,
+          baseFreq: 2093, // C7
+          strikeGain: 0.55,
+          partials: [
+            { mult: 1.0, gain: 0.60, decay: 1.8 },
+            { mult: 1.002, gain: 0.35, decay: 1.6 }, // Acoustic beating / brass shimmer
+            { mult: 1.503, gain: 0.26, decay: 1.1 }, // Quint overtone
+            { mult: 2.00, gain: 0.16, decay: 0.7 },  // Octave ring
+            { mult: 3.16, gain: 0.09, decay: 0.32 }, // Metallic attack sparkle
+          ],
+        },
+        {
+          offset: 0.11, // Bounced strike as door moves
+          baseFreq: 2637, // E7 (welcoming major third)
+          strikeGain: 0.65,
+          partials: [
+            { mult: 1.0, gain: 0.65, decay: 2.2 },
+            { mult: 1.0025, gain: 0.38, decay: 2.0 }, // Brass ring shimmer
+            { mult: 1.498, gain: 0.28, decay: 1.3 }, // Crisp overtone
+            { mult: 2.00, gain: 0.18, decay: 0.8 },  // Octave ring
+            { mult: 3.22, gain: 0.11, decay: 0.38 }, // High metallic sparkle
+          ],
+        },
+      ];
 
-    strikes.forEach(({ offset, baseFreq, strikeGain, partials }) => {
-      const strikeTime = now + offset;
-      partials.forEach(({ mult, gain, decay }) => {
-        const osc = ctx.createOscillator();
-        const gainNode = ctx.createGain();
+      strikes.forEach(({ offset, baseFreq, strikeGain, partials }) => {
+        const strikeTime = now + offset;
+        partials.forEach(({ mult, gain, decay }) => {
+          const osc = ctx.createOscillator();
+          const gainNode = ctx.createGain();
 
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(baseFreq * mult, strikeTime);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(baseFreq * mult, strikeTime);
 
-        gainNode.gain.setValueAtTime(0.0001, strikeTime);
-        gainNode.gain.exponentialRampToValueAtTime(gain * strikeGain, strikeTime + 0.004);
-        gainNode.gain.exponentialRampToValueAtTime(0.0001, strikeTime + decay);
+          gainNode.gain.setValueAtTime(0.0001, strikeTime);
+          gainNode.gain.exponentialRampToValueAtTime(gain * strikeGain, strikeTime + 0.004);
+          gainNode.gain.exponentialRampToValueAtTime(0.0001, strikeTime + decay);
 
-        osc.connect(gainNode);
-        gainNode.connect(masterGain);
+          osc.connect(gainNode);
+          gainNode.connect(masterGain);
 
-        osc.start(strikeTime);
-        osc.stop(strikeTime + decay);
+          osc.start(strikeTime);
+          osc.stop(strikeTime + decay);
+        });
       });
-    });
+    };
+
+    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+      // 必须等 resume 完成后再排程，否则起音会落在尚未运行的时钟上
+      Promise.resolve(ctx.resume()).then(strike).catch((err) => {
+        console.warn('[Pomodoro] Chime audio resume failed:', err);
+      });
+    } else {
+      strike();
+    }
   } catch (err) {
     console.warn('[Pomodoro] Chime playback skipped:', err);
   }
@@ -453,6 +463,7 @@ if (typeof module !== 'undefined' && module.exports) {
     initTooltipEvents,
     renderPinState,
     isPopoverOpen,
+    playAntiqueShopBellChime,
   };
 }
 
