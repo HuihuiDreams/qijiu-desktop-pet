@@ -372,8 +372,27 @@ test('SettingsService auto-launch propagates pendingApproval and returns authori
 
   const failed = await fixture.ipcMain.invoke('settings-set-auto-launch', fixture.settingsEvent, true);
   assert.equal(failed.success, false);
+  assert.deepEqual(Object.keys(failed), ['success', 'error']);
   assert.equal(failed.error.code, 'AUTO_LAUNCH_FAILED');
-  assert.equal(failed.snapshot.autoLaunch.enabled, false);
+  assert.equal(failed.error.details.snapshot.autoLaunch.enabled, false);
+
+  // Other snapshot-bearing failure channels also place snapshot under error.details without top-level fields
+  const failingChannels = [
+    ['settings-set-window-awareness', 'not-a-boolean', 'VALIDATION_ERROR'],
+    ['settings-set-weather-enabled', 'not-a-boolean', 'VALIDATION_ERROR'],
+    ['settings-set-city-name', '   ', 'VALIDATION_ERROR'],
+    ['settings-set-break-reminder', { intervalMinutes: 25 }, 'VALIDATION_ERROR'],
+    ['settings-set-screensaver', { idleThresholdMinutes: 60 }, 'VALIDATION_ERROR'],
+    ['settings-set-locale', 'fr', 'VALIDATION_ERROR'],
+  ];
+  for (const [channel, arg, expectedCode] of failingChannels) {
+    const res = await fixture.ipcMain.invoke(channel, fixture.settingsEvent, arg);
+    assert.equal(res.success, false, `${channel} should fail`);
+    assert.deepEqual(Object.keys(res), ['success', 'error'], `${channel} must not add top-level keys`);
+    assert.equal(res.error.code, expectedCode);
+    assert.equal(typeof res.error.message, 'string');
+    assert.equal(typeof res.error.details?.snapshot?.locale, 'string');
+  }
 
   // Pending approval on macOS
   const pendingFixture = createSettingsServiceFixture({
