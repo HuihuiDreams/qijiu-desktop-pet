@@ -318,4 +318,4 @@ macOS：
 * macOS 启动失败：优先检查包内可执行文件是否为 `DeskPet`，以及用户是否先退出旧版本再覆盖安装。
 * 包内容检查失败：检查 `package.json` 的打包排除规则，修正后重新生成并验证产物，避免分发包含内部工作目录的包。
 * 构建成功但用户检查不到新版：确认两个平台的资产和更新元数据齐全，且 Release 已从草稿手动发布。
-* 源码压缩包：workflow 只能删除上传资产列表中名称匹配 `source code` 的文件；[GitHub 自动提供的源码链接](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)（`Source code (zip)` / `Source code (tar.gz)`） 不属于普通上传资产，不能靠该步骤移除。下载说明应明确让用户选择 `.exe` 或对应架构的 `.dmg`。
+* 源码压缩包：[GitHub 自动提供的源码链接](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)（`Source code (zip)` / `Source code (tar.gz)`）不属于普通上传资产，无法通过 workflow 移除。下载说明应明确让用户选择 `.exe` 或对应架构的 `.dmg`。

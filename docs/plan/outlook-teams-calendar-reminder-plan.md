@@ -1,7 +1,7 @@
 # Outlook/Teams 日程提醒 MVP 实施计划
 
 > 状态：Proposed
-> 最后更新：2026-06-09
+> 最后更新：2026-12-08
 
 ## Spec Alignment
 
@@ -20,7 +20,7 @@
 
 - `calendarReminderService.js`: 主进程服务，负责 Microsoft Graph 调用、日程缓存、轮询和提醒调度。
 - `calendarReminderAuth.js`: 主进程认证封装，负责 MSAL 登录、token 获取和登出。
-- `main.js`: 启停服务、托盘入口、IPC handler 和应用生命周期协调。
+- `src/main/AppLifecycle.js` / `src/main/services/`: 启停服务、IPC handler 与应用生命周期协调（`main.js` 仅作入口，见 [ADR-042](../decisions/ADR-042-main-and-renderer-module-decomposition.md)）；登录、开关与状态展示对齐统一设置窗口（`SettingsWindow` / `SettingsService`，见 [ADR-050](../decisions/ADR-050-unified-settings-window.md)）。
 - `preload.js`: 暴露安全的登录、登出、状态读取和提醒订阅 API。
 - `src/app.js` / `src/ui/DialogBubble.js`: renderer 端提醒表现。
 - `test/`: Graph client、调度、防抖、IPC 和 renderer 集成测试。
@@ -74,7 +74,7 @@ MVP 的产品重点不是复制 Outlook 弹窗，而是让桌宠成为更柔和�
 ## MVP Behavior
 
 - 默认关闭，需要用户主动登录并启用。
-- 托盘提供“Microsoft 日程提醒”入口：登录、同步状态、启用/关闭、登出。
+- 统一设置窗口（`SettingsWindow` / `SettingsService`，见 [ADR-050](../decisions/ADR-050-unified-settings-window.md)）提供“Microsoft 日程提醒”配置入口：登录、同步状态、启用/关闭、登出，避免向托盘菜单堆叠偏好设置。
 - 登录成功后读取未来 24 小时到 7 天内的日程或提醒。
 - 默认提醒策略：
   - 优先尊重 Graph 返回的 `reminderFireTime`。
@@ -106,7 +106,7 @@ MVP 优先使用两条读取路径：
 使用 Microsoft identity platform + MSAL 的桌面应用登录方式。Electron 侧认证流程放在主进程：
 
 - 首次启动不登录、不请求权限。
-- 用户从托盘触发登录。
+- 用户从统一设置窗口触发登录。
 - 主进程打开浏览器或认证窗口完成 OAuth。
 - token cache 由主进程/认证库管理。
 - renderer 只接收 `{ signedIn, accountName, syncState }` 之类的状态。
@@ -139,9 +139,9 @@ renderer 不知道 Graph 存在，只处理主进程推送的 `calendar-reminder
 ## Architecture Decisions
 
 - 新增 `calendarReminderService.js`，职责类似 `breakReminderService.js`：主进程纯服务、可注入时钟和客户端、负责调度。
-- 新增 `calendarReminderAuth.js`，避免把 OAuth/MSAL 细节塞进 `main.js`。
+- 新增 `calendarReminderAuth.js`，避免把 OAuth/MSAL 细节塞进 `src/main/AppLifecycle.js`。
 - 新增 `calendarGraphClient.js` 或在 service 内注入 client wrapper，封装 Graph URL、重试和响应归一化。
-- `main.js` 只负责生命周期、托盘、IPC 和窗口打开，不直接拼 Graph 业务逻辑。
+- `src/main/AppLifecycle.js` 只负责服务初始化、生命周期接线与退出清理，不直接拼 Graph 业务逻辑（`main.js` 仅作入口，见 [ADR-042](../decisions/ADR-042-main-and-renderer-module-decomposition.md)）。
 - 使用 `electron-store` 保存非敏感设置，例如启用状态、同步窗口、提醒提前分钟数、上次同步时间；token cache 不走普通 renderer 可读存储。
 - 日程缓存只保存未来短窗口，不长期保存历史日程。
 - 提醒调度和久坐提醒、会议自动隐藏互相独立，但触发前共享“当前是否适合打扰”的判断。
@@ -250,7 +250,8 @@ renderer 提醒 payload：
 
 **Files likely touched:**
 - `calendarReminderAuth.js`
-- `main.js`
+- `src/main/AppLifecycle.js`
+- `src/main/services/`
 - `test/calendarReminderAuth.test.js`
 
 **Estimated scope:** Medium
@@ -308,27 +309,31 @@ renderer 提醒 payload：
 
 **Estimated scope:** Medium
 
-#### Task 5: 接入 main.js 生命周期和托盘
+#### Task 5: 接入 `AppLifecycle` 生命周期和统一设置窗口
 
-**Description:** 在主进程中启动服务，并增加托盘入口用于登录、启用/关闭、同步状态和登出。
+**Description:** 在主进程 `AppLifecycle` 中启动服务，并在统一设置窗口（`SettingsWindow` / `SettingsService`，见 [ADR-050](../decisions/ADR-050-unified-settings-window.md)）提供入口用于登录、启用/关闭、同步状态和登出（保持托盘菜单精简）。
 
 **Acceptance criteria:**
-- [ ] `app.whenReady()` 后初始化服务，但默认不登录不同步。
-- [ ] 托盘能触发登录/登出。
-- [ ] 托盘能启用/关闭日程提醒。
-- [ ] 托盘能显示最近同步状态或错误摘要。
+- [ ] `app.whenReady()` 经 `AppLifecycle` 初始化服务，但默认不登录不同步。
+- [ ] 统一设置窗口能触发登录/登出。
+- [ ] 统一设置窗口能启用/关闭日程提醒。
+- [ ] 统一设置窗口能显示最近同步状态或错误摘要。
 - [ ] 应用退出时停止 timer 并保存必要状态。
 
 **Verification:**
-- [ ] 托盘测试覆盖菜单项启用状态和点击回调。
+- [ ] 设置服务与渲染单测覆盖控制状态与点击回调。
 - [ ] `npm test`
 
 **Dependencies:** Task 2, Task 4
 
 **Files likely touched:**
-- `main.js`
+- `src/main/AppLifecycle.js`
+- `src/main/services/SettingsService.js`
+- `src/settings.html` / `src/settingsWindow.js`
+- `settingsPreload.js`
 - `src/data/i18n.js`
-- `test/skinTray.test.js`
+- `test/settingsService.test.js`
+- `test/settingsWindowRenderer.behavior.test.js`
 
 **Estimated scope:** Medium
 
@@ -351,7 +356,8 @@ renderer 提醒 payload：
 
 **Files likely touched:**
 - `preload.js`
-- `main.js`
+- `src/main/AppLifecycle.js`
+- `src/main/services/`
 - `ipcContracts.js`
 - `test/preloadSubscriptions.test.js`
 - `test/ipcContracts.test.js`

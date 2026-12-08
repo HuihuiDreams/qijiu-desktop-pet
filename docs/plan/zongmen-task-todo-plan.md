@@ -1,7 +1,7 @@
 ﻿# 实施计划：宗门事务 To-Do List
 
 > 状态：Proposed（未开始，任务均未勾选）  
-> 最后更新：2026-06-09
+> 最后更新：2026-12-08
 
 ## Spec Alignment
 
@@ -22,7 +22,7 @@
 - `src/systems/TimeSystem.js`: 持久化快照接入点。
 - `src/statusWindow.js` / `src/status.html` / `src/status.css`: 状态窗口任务 UI。
 - `src/ui/StatusBar.js`: 状态快照展示。
-- `main.js` / `preload.js`: 状态窗口到主窗口的安全 IPC。
+- `src/main/AppLifecycle.js` / `src/main/windows/StatusWindow.js` / `statusPreload.js` / `preload.js`: 状态窗口到主窗口的安全 IPC（`main.js` 仅作入口，见 [ADR-042](../decisions/ADR-042-main-and-renderer-module-decomposition.md)）。
 - `test/`: 任务逻辑、持久化、IPC 和 UI 行为测试。
 
 ### Code Style
@@ -409,7 +409,9 @@ How Might We: 如何让用户在照顾桌宠的同时，把真实世界的小任
 **Dependencies:** Task 4, Task 6
 
 **Files likely touched:**
-- `main.js`
+- `src/main/AppLifecycle.js`
+- `src/main/windows/StatusWindow.js`
+- `statusPreload.js`
 - `preload.js`
 - `src/app.js`
 - `src/statusWindow.js`

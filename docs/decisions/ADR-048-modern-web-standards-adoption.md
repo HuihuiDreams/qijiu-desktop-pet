@@ -74,3 +74,9 @@ DeskPet 运行在 Electron 45+（内置 Chromium 156+ 运行时）之上，原�
   - **单测无缝兼容**：保持现有测试套件零破坏，Node.js fake-DOM 测试执行速度与通过率不受任何影响。
 - **Negative**:
   - 依赖 Electron 45+（Chromium 156+）原生环境，旧版 Electron 或传统浏览器内核无法直接运行（符合本项目桌面宿主基线定位）。
+
+## Amendments
+
+### 2026-12-08：统一设置窗口相对颜色、标准滚动条样式与调试排序现代语法
+- **统一设置窗口相对颜色（[ADR-050](./ADR-050-unified-settings-window.md)）**：`src/settings.css` 同步沿用 CSS 相对颜色语法（4 处 `rgb(from var(--color-*) r g b / <alpha>)`，与 `src/index.css` 7 处一致）。
+- **标准滚动条样式与 `toSorted()` 清理（`7a6a31a`）**：依据 Modern Web Guidance `legacy-scan`，`src/settings.css` 中 `.settings-tabpanel` 的 4 条 `::-webkit-scrollbar*` 厂商前缀规则替换为标准 `scrollbar-width: thin` 与 `scrollbar-color`（置于 `@supports (scrollbar-color: auto)` 内），并将 `src/debug.js` 的 `areas.slice().sort(...)` 升级为 `areas.toSorted(...)`；`pomodoro.html` 与 `update-progress.html` 的自定义 `role="progressbar"` 因涉及自定义填充、流光与不确定态动画继续保留自定义元素。

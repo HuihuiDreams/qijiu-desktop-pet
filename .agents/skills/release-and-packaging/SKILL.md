@@ -24,7 +24,7 @@ description: >-
 4. **Windows 代码签名与 PowerShell 安全边界**
    - 打包脚本调用 PowerShell（如 `scripts/set-win-icon.ps1`）必须通过 `resolveWindowsPowerShellPath` 从 `SystemRoot` 解析绝对路径，杜绝路径劫持（详见 [ADR-020](../../../docs/decisions/ADR-020-windows-release-and-code-signing.md) 与 [ADR-029](../../../docs/decisions/ADR-029-security-audit-and-local-hardening.md)）。
 5. **本地预检 vs 云端 CI 的互补防线**
-   - **本地技能**：执行快速自测（Fail-Fast），在提交前拦截测试失败、CHANGELOG 格式错误、ASAR 漏打文件等本地可查问题。
+   - **本地技能**：执行快速自测（Fail-Fast），在提交前拦截测试失败、CHANGELOG 未更新、ASAR 违规文件等本地可查问题（推送脚本不校验 CHANGELOG 内部格式，标题与分类位置须人工或 Agent 自行核对）。
    - **云端 Preflight**：提供 Windows 与 macOS 真实虚拟机的并发交叉验证、Secrets 证书探测以及自动版本号同步。
 
 ---
@@ -66,10 +66,11 @@ npm run protect:assets
 
 ```bash
 # macOS 本地打包
-npx electron-builder --mac --dir
+CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --dir --publish never
 
 # Windows 本地打包 (PowerShell)
-npx electron-builder --win --dir --config.win.signAndEditExecutable=false
+$env:CSC_IDENTITY_AUTO_DISCOVERY='false'
+npx electron-builder --win --dir --config.win.signAndEditExecutable=false --publish never
 ```
 
 ### 5. 审计 ASAR 产物合规性
@@ -88,10 +89,17 @@ npm run verify:signatures
 使用项目安全提交脚本：
 ```bash
 # macOS / Linux
-./push.sh "chore(release): prepare v0.11.3"
+./push.sh 'chore(release): prepare v0.11.3
+
+Synchronize version metadata and release notes before running Release Preflight.'
 
 # Windows PowerShell
-.\push.ps1 "chore(release): prepare v0.11.3"
+$commitMessage = @'
+chore(release): prepare v0.11.3
+
+Synchronize version metadata and release notes before running Release Preflight.
+'@
+.\push.ps1 -commitMessage $commitMessage
 ```
 
 ---

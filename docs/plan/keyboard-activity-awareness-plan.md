@@ -1,7 +1,7 @@
 ﻿# 键盘活动感知计划
 
 > 状态：提议中
-> 最后更新：2026-06-04
+> 最后更新：2026-12-08
 
 ## Spec Alignment
 
@@ -19,7 +19,7 @@
 ### Project Structure
 
 - `keyboardActivityService.js`: 主进程活动观察和 payload 生成。
-- `main.js`: 服务生命周期、设置和 IPC 事件发送。
+- `src/main/AppLifecycle.js` / `src/main/services/`: 服务生命周期、IPC 事件发送与设置接线（`main.js` 仅作入口，见 [ADR-042](../decisions/ADR-042-main-and-renderer-module-decomposition.md)；设置开关归属统一设置窗口 `SettingsWindow` / `SettingsService`，见 [ADR-050](../decisions/ADR-050-unified-settings-window.md)）。
 - `preload.js`: 安全订阅 API。
 - `src/systems/ActivityAwarenessSystem.js`: renderer 端 typing/focus/idle 状态归纳。
 - `src/systems/MovementSystem.js` / `src/systems/InteractionSystem.js`: 依据活动状态降低打扰。
@@ -159,7 +159,8 @@ Main-process activity observer
 
 **可能触碰文件：**
 - `keyboardActivityService.js`
-- `main.js`
+- `src/main/AppLifecycle.js`
+- `src/main/services/`
 - `test/keyboardActivityService.test.js`
 
 **预估范围：** 中
@@ -181,7 +182,8 @@ Main-process activity observer
 **依赖：** Task 2
 
 **可能触碰文件：**
-- `main.js`
+- `src/main/AppLifecycle.js`
+- `src/main/services/`
 - `preload.js`
 - `test/htmlInjectionHardening.test.js` 或一个聚焦 preload IPC 测试
 
@@ -300,26 +302,29 @@ Main-process activity observer
 
 ### Phase 3: 控制、隐私与打磨
 
-#### Task 8: 新增设置和托盘开关
+#### Task 8: 接入统一设置窗口开关
 
-**描述：** 增加面向用户的工作节奏感知开关，默认行为保守，文案清晰。
+**描述：** 在统一设置窗口（`SettingsWindow` / `SettingsService`，见 [ADR-050](../decisions/ADR-050-unified-settings-window.md)）增加面向用户的工作节奏感知开关，保持托盘菜单精简，默认行为保守，文案清晰。
 
 **验收标准：**
-- [ ] 托盘/菜单包含启用/禁用控制。
+- [ ] 统一设置窗口包含启用/禁用控制。
 - [ ] 设置通过 `electron-store` 持久化。
 - [ ] 禁用功能会清除当前活动状态。
 - [ ] 文案说明不会读取输入内容。
 
 **验证：**
-- [ ] 托盘/设置测试覆盖默认值、开关、持久化和禁用行为。
-- [ ] `node --test test/skinTray.test.js test/i18nFallback.test.js`
+- [ ] 设置服务与渲染单测覆盖默认值、开关、持久化和禁用行为。
+- [ ] `node --test test/settingsService.test.js test/settingsWindowRenderer.behavior.test.js test/i18nFallback.test.js`
 
 **依赖：** Task 3、Task 4
 
 **可能触碰文件：**
-- `main.js`
+- `src/main/services/SettingsService.js`
+- `src/settings.html` / `src/settingsWindow.js`
+- `settingsPreload.js`
 - `src/data/i18n.js`
-- `test/skinTray.test.js`
+- `test/settingsService.test.js`
+- `test/settingsWindowRenderer.behavior.test.js`
 - `test/i18nFallback.test.js`
 
 **预估范围：** 中

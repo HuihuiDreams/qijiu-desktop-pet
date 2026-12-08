@@ -1,7 +1,7 @@
 # Implementation Plan: 📓 日常手账 (Hub) 功能扩展
 
 > 状态：Proposed（未开始，任务均未勾选）  
-> 最后更新：2026-08-12
+> 最后更新：2026-12-08
 
 ## Overview
 为桌宠增加一个“日常手账 (Hub)”面板，完全复用现有美术资源。左侧为支持难度分级的每日待办清单（完成后联动桌宠动作奖励，每日午夜清空），右侧为基于 DeepSeek API 自动生成的 AI 日记（交替使用七哥和小九的视角记录当天的互动事件）。
@@ -43,7 +43,7 @@
   - **Dependencies**: None
   - **Files likely touched**: 
     - `src/main/services/HubDataService.js` (NEW)
-    - `main.js` (初始化)
+    - `src/main/AppLifecycle.js` (服务接线与初始化，`main.js` 仅作入口，见 [ADR-042](../decisions/ADR-042-main-and-renderer-module-decomposition.md))
 
 - [ ] **Task 2: Hub 窗口与 IPC 通信配置**
   - **Description**: 创建 `HubWindow.js` 以承载手账界面，并在 `TrayManager` 中添加入口，配置好相关的 IPC 通道。
@@ -60,7 +60,7 @@
   - **Files likely touched**:
     - `src/main/windows/HubWindow.js` (NEW)
     - `src/main/TrayManager.js`
-    - `src/hubPreload.js` (NEW)
+    - `hubPreload.js` (NEW，与现有根目录子窗口 preload 对齐)
 
 ### Checkpoint: Foundation
 - [ ] 基础服务正常启动，托盘菜单可以打开一个空白的窗口，控制台无报错。
@@ -80,7 +80,7 @@
     - `src/hub.html` (NEW)
     - `src/hub.css` (NEW)
     - `src/hub.js` (NEW)
-    - `src/hubPreload.js` (NEW)
+    - `hubPreload.js` (NEW)
 
 - [ ] **Task 4: 联动桌宠奖励动画**
   - **Description**: 当在手账中勾选完成任务时，根据难度让桌宠做出反应。
