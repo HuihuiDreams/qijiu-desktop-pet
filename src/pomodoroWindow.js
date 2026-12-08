@@ -34,52 +34,117 @@ const progressFillEl = document.getElementById('pomodoro-progress-fill');
 let currentState = { ...DEFAULT_POMODORO_STATE };
 let hasCompletedCeremonyPlayed = false;
 let minutesInputEdited = false; // 空闲态下用户改过时长后，状态推送不再回填输入框
+let chimeAudioCtx = null;
+let chimeCloseTimer = null;
+
+function clearChimeCloseTimer() {
+  if (chimeCloseTimer) {
+    clearTimeout(chimeCloseTimer);
+    chimeCloseTimer = null;
+  }
+}
+
+function getChimeAudioContext() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (chimeAudioCtx && chimeAudioCtx.state !== 'closed') {
+    return chimeAudioCtx;
+  }
+  chimeAudioCtx = new AudioCtx();
+  return chimeAudioCtx;
+}
+
+// 在点击「开始静修」的真实用户手势内提前创建并解锁 AudioContext，随后挂起等待闭关完成。
+function primeMeditationChime() {
+  try {
+    const ctx = getChimeAudioContext();
+    if (!ctx) return;
+    clearChimeCloseTimer();
+    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+      Promise.resolve(ctx.resume())
+        .then(() => {
+          if (
+            ctx === chimeAudioCtx
+            && currentState.status !== 'completed'
+            && ctx.state === 'running'
+            && typeof ctx.suspend === 'function'
+          ) {
+            return ctx.suspend();
+          }
+          return undefined;
+        })
+        .catch(() => {});
+    }
+  } catch (_) {}
+}
 
 function playMeditationChime() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    // 先登记关闭，即使后续节点创建抛错也能释放 AudioContext
-    setTimeout(() => {
-      try {
-        ctx.close();
-      } catch (_) {}
-    }, 3500);
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+    const ctx = getChimeAudioContext();
+    if (!ctx) return;
+
+    clearChimeCloseTimer();
+
+    const scheduleStrike = () => {
+      if (!ctx || ctx.state === 'closed' || ctx !== chimeAudioCtx) return;
+      clearChimeCloseTimer();
+      // 先登记关闭，即使后续节点创建抛错也能释放 AudioContext
+      chimeCloseTimer = setTimeout(() => {
+        chimeCloseTimer = null;
+        if (chimeAudioCtx === ctx) {
+          chimeAudioCtx = null;
+        }
+        try {
+          ctx.close();
+        } catch (_) {}
+      }, 3800);
+
+      // 预留 40ms CoreAudio 唤醒缓冲，避免刚 resume 后 currentTime=0 起音被硬件截断
+      const now = (Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0) + 0.04;
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.36, now);
+      masterGain.connect(ctx.destination);
+
+      // Meditative singing bowl / chime partials (fundamental + harmonic overtones)
+      const partials = [
+        { freq: 528, gain: 0.6, decay: 3.4 },
+        { freq: 530.5, gain: 0.35, decay: 3.0 }, // acoustic shimmer / subtle beating
+        { freq: 1457, gain: 0.22, decay: 2.1 },  // ~2.76x overtone
+        { freq: 2851, gain: 0.10, decay: 1.3 },  // ~5.4x shimmer
+      ];
+
+      partials.forEach(({ freq, gain, decay }) => {
+        const osc = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        gainNode.gain.setValueAtTime(0.0001, now);
+        gainNode.gain.exponentialRampToValueAtTime(gain, now + 0.015);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+
+        osc.connect(gainNode);
+        gainNode.connect(masterGain);
+
+        osc.start(now);
+        osc.stop(now + decay);
+      });
+    };
+
+    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+      Promise.resolve(ctx.resume())
+        .then(() => {
+          scheduleStrike();
+        })
+        .catch((err) => {
+          console.warn('[Pomodoro] Chime audio resume failed:', err);
+        });
+    } else {
+      scheduleStrike();
     }
-
-    const now = ctx.currentTime;
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.22, now);
-    masterGain.connect(ctx.destination);
-
-    // Meditative singing bowl / chime partials (fundamental + harmonic overtones)
-    const partials = [
-      { freq: 528, gain: 0.6, decay: 3.2 },
-      { freq: 530.5, gain: 0.35, decay: 2.8 }, // acoustic shimmer / subtle beating
-      { freq: 1457, gain: 0.22, decay: 2.0 },  // ~2.76x overtone
-      { freq: 2851, gain: 0.10, decay: 1.2 },  // ~5.4x shimmer
-    ];
-
-    partials.forEach(({ freq, gain, decay }) => {
-      const osc = ctx.createOscillator();
-      const gainNode = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-
-      gainNode.gain.setValueAtTime(0.0001, now);
-      gainNode.gain.exponentialRampToValueAtTime(gain, now + 0.006);
-      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + decay);
-
-      osc.connect(gainNode);
-      gainNode.connect(masterGain);
-
-      osc.start(now);
-      osc.stop(now + decay);
-    });
   } catch (err) {
     console.warn('[Pomodoro] Chime playback skipped:', err);
   }
@@ -237,6 +302,7 @@ decreaseBtn.addEventListener('click', () => changeMinutes(-5));
 increaseBtn.addEventListener('click', () => changeMinutes(5));
 
 startBtn.addEventListener('click', async () => {
+  primeMeditationChime();
   try {
     const result = await window.electronAPI?.startPomodoro?.(getInputMinutes());
     if (!result || isIpcFailure(result)) return;
@@ -425,6 +491,8 @@ if (typeof module !== 'undefined' && module.exports) {
     initTooltipEvents,
     renderPinState,
     isPopoverOpen,
+    playMeditationChime,
+    primeMeditationChime,
   };
 }
 

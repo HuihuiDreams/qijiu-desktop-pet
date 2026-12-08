@@ -180,6 +180,15 @@ test('AppLifecycle initializes services before creating the pet window and tears
     assert.equal(typeof pomodoroInitCall?.[1]?.initStore, 'function');
     assert.equal(typeof pomodoroInitCall?.[1]?.getStore, 'function');
     assert.equal(pomodoroInitCall?.[1]?.windowManager, harness.services.windowManager);
+    assert.ok(
+      harness.calls.some(
+        ([name, flag, value]) =>
+          name === 'app.appendSwitch'
+          && flag === 'autoplay-policy'
+          && value === 'no-user-gesture-required',
+      ),
+      'AppLifecycle must configure autoplay-policy=no-user-gesture-required before creating windows',
+    );
     pomodoroInitCall[1].isPomodoroAlwaysOnTop();
     pomodoroInitCall[1].refreshTrayMenu();
     pomodoroInitCall[1].initStore();

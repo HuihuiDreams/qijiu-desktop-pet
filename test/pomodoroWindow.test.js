@@ -542,6 +542,7 @@ test('PomodoroWindow clamps and centers initial bounds on small cursor-display w
     assert.equal(win.options.x, 1600);
     assert.equal(win.options.y, 70);
     assert.equal(win.options.show, false);
+    assert.equal(win.options.webPreferences.backgroundThrottling, false);
   } finally {
     Module._load = originalLoad;
     delete require.cache[POMODORO_WINDOW_PATH];
@@ -665,4 +666,217 @@ test('pomodoro renderer hides tooltip on state transition and handles IPC errors
   stopResult = { success: true, data: { status: 'idle', lastPomodoroMinutes: 25 } };
   await stopBtn.listeners.click();
   assert.ok(hidePopoverCalls >= 1, 'state transitions must dismiss stale tooltips');
+});
+
+function createPomodoroAudioSandbox({ initialState = 'suspended', resumeTime = 0.25 } = {}) {
+  const vm = require('node:vm');
+  const elements = new Map();
+  const audioInstances = [];
+  const stateListeners = [];
+  const scheduledTimeouts = [];
+
+  function makeEl(id) {
+    if (elements.has(id)) return elements.get(id);
+    const classes = new Set();
+    const attrs = new Map();
+    const listeners = {};
+    const el = {
+      id,
+      value: '25',
+      textContent: '',
+      dataset: {},
+      style: {},
+      offsetWidth: 100,
+      classList: {
+        add: (cls) => classes.add(cls),
+        remove: (cls) => classes.delete(cls),
+        toggle: (cls, force) => {
+          if (force) classes.add(cls);
+          else classes.delete(cls);
+        },
+        contains: (cls) => classes.has(cls),
+      },
+      listeners,
+      addEventListener: (event, fn) => { listeners[event] = fn; },
+      setAttribute: (k, v) => attrs.set(String(k), String(v)),
+      getAttribute: (k) => attrs.get(String(k)) ?? null,
+      removeAttribute: (k) => attrs.delete(String(k)),
+      matches: () => false,
+      getAnimations: () => [],
+    };
+    elements.set(id, el);
+    return el;
+  }
+
+  class FakeAudioContext {
+    constructor() {
+      this.state = initialState;
+      this.currentTime = 0;
+      this.destination = { id: 'dest' };
+      this.events = [];
+      this.oscillators = [];
+      this.gains = [];
+      this._pendingResume = null;
+      audioInstances.push(this);
+    }
+
+    resume() {
+      this.events.push('resume:start');
+      return new Promise((resolve) => {
+        this._pendingResume = () => {
+          this.state = 'running';
+          this.currentTime = resumeTime;
+          this.events.push('resume:resolved');
+          resolve();
+        };
+      });
+    }
+
+    suspend() {
+      this.state = 'suspended';
+      this.events.push('suspend');
+      return Promise.resolve();
+    }
+
+    close() {
+      this.state = 'closed';
+      this.events.push('close');
+      return Promise.resolve();
+    }
+
+    createGain() {
+      const gainEvents = [];
+      const node = {
+        gain: {
+          setValueAtTime: (val, t) => gainEvents.push(['set', val, t]),
+          exponentialRampToValueAtTime: (val, t) => gainEvents.push(['ramp', val, t]),
+        },
+        connect: () => {},
+        events: gainEvents,
+      };
+      this.gains.push(node);
+      return node;
+    }
+
+    createOscillator() {
+      const osc = {
+        type: 'sine',
+        frequency: { setValueAtTime: () => {} },
+        connect: () => {},
+        startCalls: [],
+        stopCalls: [],
+        start: (t) => {
+          osc.startCalls.push(t);
+          this.events.push(`osc:start:${t}`);
+        },
+        stop: (t) => {
+          osc.stopCalls.push(t);
+        },
+      };
+      this.oscillators.push(osc);
+      return osc;
+    }
+  }
+
+  const win = {
+    AudioContext: FakeAudioContext,
+    electronAPI: {
+      onPomodoroState: (cb) => { stateListeners.push(cb); },
+      startPomodoro: async () => ({
+        success: true,
+        data: { status: 'running', durationMinutes: 25, remainingMs: 1500000, progress: 0 },
+      }),
+    },
+  };
+
+  const context = {
+    document: {
+      getElementById: (id) => makeEl(id),
+      querySelector: (sel) => makeEl(`query:${sel}`),
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+    },
+    window: win,
+    WindowI18n: { init: () => {} },
+    t: (k) => k,
+    setTimeout: (fn, ms) => {
+      const entry = { fn, ms, cleared: false };
+      scheduledTimeouts.push(entry);
+      return entry;
+    },
+    clearTimeout: (entry) => {
+      if (entry) entry.cleared = true;
+    },
+    console,
+    module: { exports: {} },
+  };
+  context.exports = context.module.exports;
+
+  vm.runInNewContext(readSource('src/pomodoroWindow.js'), context);
+  return {
+    elements,
+    audioInstances,
+    stateListeners,
+    scheduledTimeouts,
+    exports: context.module.exports,
+  };
+}
+
+test('playMeditationChime waits for suspended AudioContext.resume() before scheduling oscillators and closing', async () => {
+  const { audioInstances, scheduledTimeouts, exports } = createPomodoroAudioSandbox({
+    initialState: 'suspended',
+    resumeTime: 0.25,
+  });
+
+  exports.playMeditationChime();
+  assert.equal(audioInstances.length, 1);
+  const ctx = audioInstances[0];
+
+  // Before resume() resolves, no oscillators or close timer may be scheduled yet
+  assert.equal(ctx.oscillators.length, 0);
+  assert.equal(scheduledTimeouts.length, 0);
+
+  ctx._pendingResume();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(ctx.oscillators.length, 4);
+  for (const osc of ctx.oscillators) {
+    assert.ok(osc.startCalls[0] >= 0.29 - 1e-6, `oscillator must start after resumed currentTime + buffer, got ${osc.startCalls[0]}`);
+  }
+  const closeTimers = scheduledTimeouts.filter((t) => t.ms === 3800 && !t.cleared);
+  assert.equal(closeTimers.length, 1);
+  closeTimers[0].fn();
+  assert.equal(ctx.state, 'closed');
+});
+
+test('clicking pomodoro-start primes AudioContext in the user gesture and reuses it on completion', async () => {
+  const { elements, audioInstances, stateListeners, scheduledTimeouts, exports } = createPomodoroAudioSandbox({
+    initialState: 'suspended',
+    resumeTime: 0.5,
+  });
+
+  const startBtn = elements.get('pomodoro-start');
+  const startPromise = startBtn.listeners.click();
+  assert.equal(audioInstances.length, 1, 'user click must synchronously create/prime AudioContext');
+  const ctx = audioInstances[0];
+  assert.equal(ctx.events[0], 'resume:start');
+
+  // Complete priming resume -> context suspends cleanly until session ends
+  ctx._pendingResume();
+  await startPromise;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ctx.state, 'suspended');
+  assert.ok(ctx.events.includes('suspend'));
+
+  // Session completes via IPC push -> triggers ceremony timeout (220ms) -> reuses same AudioContext
+  stateListeners[0]({ status: 'completed', durationMinutes: 25, remainingMs: 0, progress: 1 });
+  const ceremonyTimer = scheduledTimeouts.find((t) => t.ms === 220 && !t.cleared);
+  assert.ok(ceremonyTimer, 'completion must schedule the 220ms ceremony chime timer');
+  ceremonyTimer.fn();
+
+  assert.equal(audioInstances.length, 1, 'completion must reuse primed AudioContext');
+  ctx._pendingResume();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ctx.oscillators.length, 4);
+  assert.equal(typeof exports.playMeditationChime, 'function');
 });
