@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Added
+- **内部 JS 模块边界改进计划 (`Internal JS Module Boundaries Plan`)**：新增 [docs/plan/internal-module-boundaries-plan.md](docs/plan/internal-module-boundaries-plan.md)，规划按四个独立阶段渐进收敛 IPC 失败信封与查询/命令契约（[ADR-032](docs/decisions/ADR-032-ipc-result-shape.md)）、`WindowManager` 安全窗口推送与主进程服务 DI 边界、渲染层可变全局与实体 Monkey-Patching 清理，以及渲染层 `(deps = {})` 构造与 `electronAPI` 注入约定（[ADR-042](docs/decisions/ADR-042-main-and-renderer-module-decomposition.md)）。
+
 ### Changed
 - **设置窗口滚动条与调试脚本采用现代标准写法 (`Modern Web Guidance Legacy Scan Cleanup`)**：依据 Modern Web Guidance `legacy-scan` 结果，`src/settings.css` 中 `.settings-tabpanel` 的 `::-webkit-scrollbar*` 四条厂商前缀规则改为标准 `scrollbar-width: thin` 与 `scrollbar-color`（置于 `@supports (scrollbar-color: auto)` 内；滚动条略宽于原 5px，且不再有悬停加深效果）；`src/debug.js` 的 `areas.slice().sort(...)` 改为 `areas.toSorted(...)`。`pomodoro.html` 与 `update-progress.html` 的自定义 `role="progressbar"` 经核实属真实命中，但涉及自定义填充、光效与不确定态动画，暂未改为 `<progress>`。见 [ADR-048](docs/decisions/ADR-048-modern-web-standards-adoption.md)。
 
