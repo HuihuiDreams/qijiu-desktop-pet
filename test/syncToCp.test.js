@@ -423,6 +423,18 @@ test('Sync Main to Good Omens workflow and script suite', async (t) => {
     });
     assert.equal(codeReviewPlanOnly.applicable, false);
     assert.equal(codeReviewPlanOnly.category, 'sync-infrastructure');
+
+    assert.equal(
+      MAIN_ONLY_WORKING_DOC_FILES.has('docs/plan/internal-module-boundaries-plan.md'),
+      true
+    );
+    const boundariesPlanOnly = classifyCommitHeuristic({
+      subject: 'docs: update internal module boundaries plan',
+      body: '',
+      files: ['docs/plan/internal-module-boundaries-plan.md', 'CHANGELOG.md'],
+    });
+    assert.equal(boundariesPlanOnly.applicable, false);
+    assert.equal(boundariesPlanOnly.category, 'sync-infrastructure');
   });
 
   await t.test('createSanitizedChildEnv strips sensitive tokens from child process environments', () => {

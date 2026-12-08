@@ -1,6 +1,6 @@
 # 内部 JS 模块边界改进计划
 
-> **状态**：Proposed（未开始）  
+> **状态**：In Progress（进行中）  
 > **创建日期**：2026-12-08  
 > **相关决策**：[ADR-032](../decisions/ADR-032-ipc-result-shape.md)、[ADR-042](../decisions/ADR-042-main-and-renderer-module-decomposition.md)
 
@@ -28,9 +28,9 @@
 
 ## Phase 0：前置同步隔离
 
-- [ ] **Task 0.1：配置 `main` 分支工作文档同步隔离**
+- [x] **Task 0.1：配置 `main` 分支工作文档同步隔离**
   - **实施要点**：
-    - [ ] 若在 `main` 分支按阶段推进且不希望将本工作计划文档同步到 `cp/crowley-aziraphale`，将 `docs/plan/internal-module-boundaries-plan.md` 加入 [scripts/sync-to-cp.js](../../scripts/sync-to-cp.js) 的 `MAIN_ONLY_WORKING_DOC_FILES`（或在首次提交本计划文件时于 commit message 中携带 `[skip-cp]`）。
+    - [x] 若在 `main` 分支按阶段推进且不希望将本工作计划文档同步到 `cp/crowley-aziraphale`，将 `docs/plan/internal-module-boundaries-plan.md` 加入 [scripts/sync-to-cp.js](../../scripts/sync-to-cp.js) 的 `MAIN_ONLY_WORKING_DOC_FILES`（或在首次提交本计划文件时于 commit message 中携带 `[skip-cp]`）。
   - **验证命令**：`node --test test/syncToCp.test.js`
 
 ---
