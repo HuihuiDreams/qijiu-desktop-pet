@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const test = require('node:test');
 
 const { MovementSystem } = require('../src/systems/MovementSystem');
+const { WindowManager } = require('../src/main/windows/WindowManager');
 
 function createRendererHarness() {
   let isUserPaused = false;
@@ -32,9 +33,11 @@ function createRendererHarness() {
     },
   };
 
+  const windowManager = new WindowManager();
+  windowManager.mainWindow = mainWindow;
   const deps = {
     ipcMain: { handle: () => {} },
-    windowManager: { mainWindow },
+    windowManager,
     trayManager: { refreshTrayMenu: () => {} },
   };
 

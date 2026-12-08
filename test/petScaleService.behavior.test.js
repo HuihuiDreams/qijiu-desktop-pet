@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const { WindowManager } = require('../src/main/windows/WindowManager');
 
 // Simple fake ipcMain and fake BrowserWindow for testing
 function createFakeIpcMain() {
@@ -31,6 +32,12 @@ function createFakeWindow() {
   };
 }
 
+function createWindowManager(mainWindow) {
+  const wm = new WindowManager();
+  wm.mainWindow = mainWindow;
+  return wm;
+}
+
 function createFakeStore(initialData = {}) {
   const data = new Map(Object.entries(initialData));
   return {
@@ -49,7 +56,7 @@ test('PetScaleService initializes with fallback 100 when store is empty or inval
 
   const service = createPetScaleService({
     ipcMain: fakeIpc,
-    windowManager: { mainWindow: fakeWindow },
+    windowManager: createWindowManager(fakeWindow),
     StoreManager: { getStore: () => fakeStore },
   });
 
@@ -64,7 +71,7 @@ test('PetScaleService initializes with valid persisted store value', () => {
 
   const service = createPetScaleService({
     ipcMain: fakeIpc,
-    windowManager: { mainWindow: fakeWindow },
+    windowManager: createWindowManager(fakeWindow),
     StoreManager: { getStore: () => fakeStore },
   });
 
@@ -79,7 +86,7 @@ test('PetScaleService.preview broadcasts but does not write to store', () => {
 
   const service = createPetScaleService({
     ipcMain: fakeIpc,
-    windowManager: { mainWindow: fakeWindow },
+    windowManager: createWindowManager(fakeWindow),
     StoreManager: { getStore: () => fakeStore },
   });
 
@@ -102,7 +109,7 @@ test('PetScaleService.confirm persists to store and confirms value', () => {
 
   const service = createPetScaleService({
     ipcMain: fakeIpc,
-    windowManager: { mainWindow: fakeWindow },
+    windowManager: createWindowManager(fakeWindow),
     StoreManager: { getStore: () => fakeStore },
   });
 
@@ -124,7 +131,7 @@ test('PetScaleService get-pet-scale IPC handler authorizes sender', () => {
 
   createPetScaleService({
     ipcMain: fakeIpc,
-    windowManager: { mainWindow },
+    windowManager: createWindowManager(mainWindow),
     StoreManager: { getStore: () => fakeStore },
   });
 

@@ -1,6 +1,7 @@
 'use strict';
 
 const EventEmitter = require('node:events');
+const { WindowManager } = require('../../../src/main/windows/WindowManager');
 
 /**
  * Creates an in-memory Store double mimicking electron-store API.
@@ -218,14 +219,8 @@ function createIntegrationHarness(initialStoreData = {}) {
   const ipcMain = createMockIpcMain();
 
   const mainWindow = createMockWindow(1, { show: true });
-  const windowManager = {
-    mainWindow,
-    statusWindow: null,
-    settingsWindow: null,
-    skinSelectorWindow: null,
-    pomodoroWindow: null,
-    updateProgressWindow: null,
-  };
+  const windowManager = new WindowManager();
+  windowManager.mainWindow = mainWindow;
 
   return {
     store,

@@ -1,28 +1,29 @@
-const { app, ipcMain } = require('electron');
+const { app: electronApp, ipcMain: electronIpcMain } = require('electron');
 const { LOCALE_KEY } = require('../constants');
-const StoreManager = require('./StoreManager');
+const defaultStoreManager = require('./StoreManager');
 const { isSenderAnyWindow, isSenderMainWindow } = require('./IpcSenderAuthorization');
 
 let deps = {};
 let currentLocale = 'zh'; // 当前语言（zh / en / ja），启动时从 store 加载或自动检测
 
-function init(dependencies) {
-  deps = dependencies;
+function init(dependencies = {}) {
+  deps = { ...dependencies };
+  const ipc = deps.ipcMain || electronIpcMain;
 
-  ipcMain.handle('get-locale', (event) => {
+  ipc.handle('get-locale', (event) => {
     const { windowManager } = deps;
     const allowedWindows = [
-      windowManager.mainWindow,
-      windowManager.statusWindow,
-      windowManager.pomodoroWindow,
-      windowManager.skinSelectorWindow,
-      windowManager.settingsWindow,
+      windowManager?.mainWindow,
+      windowManager?.statusWindow,
+      windowManager?.pomodoroWindow,
+      windowManager?.skinSelectorWindow,
+      windowManager?.settingsWindow,
     ];
     return isSenderAnyWindow(event, allowedWindows) ? currentLocale : null;
   });
-  ipcMain.handle('set-locale', async (event, lang) => {
+  ipc.handle('set-locale', async (event, lang) => {
     const { windowManager } = deps;
-    if (!isSenderMainWindow(event, windowManager.mainWindow)) return { success: false };
+    if (!isSenderMainWindow(event, windowManager?.mainWindow)) return { success: false };
     return changeLocale(lang);
   });
 }
@@ -31,26 +32,18 @@ async function changeLocale(lang) {
   const { windowManager, skinSelectorWindowModule, trayManager } = deps;
   if (!['zh', 'en', 'ja'].includes(lang)) return { success: false };
   currentLocale = lang;
-  await StoreManager.initStore();
-  const store = StoreManager.getStore();
+  const storeManager = deps.StoreManager || defaultStoreManager;
+  await storeManager.initStore();
+  const store = storeManager.getStore();
   if (store) store.set(LOCALE_KEY, lang);
   trayManager?.refreshTrayMenu?.();
-  if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
-    windowManager.mainWindow.webContents.send('locale-changed', lang);
-  }
-  if (windowManager.statusWindow && !windowManager.statusWindow.isDestroyed() && !windowManager.statusWindow.webContents?.isDestroyed?.()) {
-    windowManager.statusWindow.webContents.send('locale-changed', lang);
-  }
-  if (windowManager.pomodoroWindow && !windowManager.pomodoroWindow.isDestroyed() && !windowManager.pomodoroWindow.webContents?.isDestroyed?.()) {
-    windowManager.pomodoroWindow.webContents.send('locale-changed', lang);
-  }
-  if (windowManager.skinSelectorWindow && !windowManager.skinSelectorWindow.isDestroyed() && !windowManager.skinSelectorWindow.webContents?.isDestroyed?.()) {
-    windowManager.skinSelectorWindow.webContents.send('locale-changed', lang);
+  windowManager?.sendToWindow('main', 'locale-changed', lang);
+  windowManager?.sendToWindow('status', 'locale-changed', lang);
+  windowManager?.sendToWindow('pomodoro', 'locale-changed', lang);
+  if (windowManager?.sendToWindow('skinSelector', 'locale-changed', lang)) {
     skinSelectorWindowModule?.sendSkinSelectorData?.({ resetSelection: false });
   }
-  if (windowManager.settingsWindow && !windowManager.settingsWindow.isDestroyed() && !windowManager.settingsWindow.webContents?.isDestroyed?.()) {
-    windowManager.settingsWindow.webContents.send('locale-changed', lang);
-  }
+  windowManager?.sendToWindow('settings', 'locale-changed', lang);
   deps.onLocaleChanged?.(lang);
   return { success: true, locale: lang };
 }
@@ -61,7 +54,8 @@ async function changeLocale(lang) {
  * @returns {'zh'|'en'|'ja'}
  */
 function detectLocale() {
-  const raw = (app.getLocale() || '').toLowerCase();
+  const appRef = deps.app || electronApp;
+  const raw = (appRef?.getLocale?.() || '').toLowerCase();
   if (raw.startsWith('zh')) return 'zh';
   if (raw.startsWith('ja')) return 'ja';
   return 'en';
@@ -73,7 +67,8 @@ function detectLocale() {
  * @returns {'zh'|'en'|'ja'}
  */
 function loadInitialLocale() {
-  const store = StoreManager.getStore();
+  const storeManager = deps.StoreManager || defaultStoreManager;
+  const store = storeManager.getStore();
   const storedLocale = store ? store.get(LOCALE_KEY) : null;
   currentLocale = ['zh', 'en', 'ja'].includes(storedLocale) ? storedLocale : detectLocale();
   return currentLocale;

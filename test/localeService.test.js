@@ -1,9 +1,9 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const Module = require('node:module');
 const test = require('node:test');
 
+const { WindowManager } = require('../src/main/windows/WindowManager');
 const LOCALE_SERVICE_PATH = require.resolve('../src/main/services/LocaleService');
 const { LOCALE_KEY } = require('../src/main/constants');
 
@@ -60,42 +60,23 @@ function loadLocaleServiceFixture({ appLocale = 'zh-CN', initialStore = {} } = {
   const settingsWindow = createFakeWindow(5);
   const foreignWindow = createFakeWindow(99);
 
-  const windowManager = {
-    mainWindow,
-    statusWindow,
-    pomodoroWindow,
-    skinSelectorWindow,
-    settingsWindow,
-  };
+  const windowManager = new WindowManager();
+  windowManager.mainWindow = mainWindow;
+  windowManager.statusWindow = statusWindow;
+  windowManager.pomodoroWindow = pomodoroWindow;
+  windowManager.skinSelectorWindow = skinSelectorWindow;
+  windowManager.settingsWindow = settingsWindow;
 
   delete require.cache[LOCALE_SERVICE_PATH];
-  const originalLoad = Module._load;
-  Module._load = function mockLoader(request, parent, isMain) {
-    if (parent?.filename === LOCALE_SERVICE_PATH) {
-      if (request === 'electron') {
-        return {
-          ipcMain,
-          app: { getLocale: () => appLocale },
-        };
-      }
-      if (request === './StoreManager') {
-        return {
-          initStore: async () => { initStoreCalls += 1; },
-          getStore: () => store,
-        };
-      }
-    }
-    return originalLoad.call(this, request, parent, isMain);
-  };
-
-  let LocaleService;
-  try {
-    LocaleService = require(LOCALE_SERVICE_PATH);
-  } finally {
-    Module._load = originalLoad;
-  }
+  const LocaleService = require(LOCALE_SERVICE_PATH);
 
   LocaleService.init({
+    ipcMain,
+    app: { getLocale: () => appLocale },
+    StoreManager: {
+      initStore: async () => { initStoreCalls += 1; },
+      getStore: () => store,
+    },
     windowManager,
     trayManager: { refreshTrayMenu: () => { trayRefreshes += 1; } },
     skinSelectorWindowModule: {

@@ -60,24 +60,24 @@
 
 ## Phase 2：收口 `WindowManager` 窗口发送能力与主进程 `deps` 边界
 
-- [ ] **Task 2.1：在 `WindowManager` 封装安全推送 helper，消除跨服务 `BrowserWindow` 细节泄漏**
+- [x] **Task 2.1：在 `WindowManager` 封装安全推送 helper，消除跨服务 `BrowserWindow` 细节泄漏**
   - **问题根因**：[PetVisibilityService.js](../../src/main/services/PetVisibilityService.js)、[LocaleService.js](../../src/main/services/LocaleService.js)、[PetScaleService.js](../../src/main/services/PetScaleService.js)、[PomodoroService.js](../../src/main/services/PomodoroService.js)、[SettingsService.js](../../src/main/services/SettingsService.js) 等模块均直接访问 `BrowserWindow` 实例并重复编写 `win && !win.isDestroyed() && !win.webContents?.isDestroyed?.()` 后调用 `win.webContents.send(...)`。
   - **涉及文件**：[WindowManager.js](../../src/main/windows/WindowManager.js)、[PetVisibilityService.js](../../src/main/services/PetVisibilityService.js)、[LocaleService.js](../../src/main/services/LocaleService.js)、[PetScaleService.js](../../src/main/services/PetScaleService.js)、[PomodoroService.js](../../src/main/services/PomodoroService.js)、[SettingsService.js](../../src/main/services/SettingsService.js)、`test/windowManager.test.js` (NEW)、`test/petVisibilityService.behavior.test.js`、`test/petScaleService.behavior.test.js`、`test/settingsService.test.js`、`test/pomodoroService.test.js`、`test/petVisibilityDiagnostics.test.js`
   - **实施要点**：
-    - [ ] 在 [WindowManager.js](../../src/main/windows/WindowManager.js) 新增 `isWindowAlive(win)` 与 `sendToWindow(windowOrKey, channel, ...args)`（支持按窗口 key 如 `'main'` / `'settings'` 或直接传入 `BrowserWindow` 实例，返回 `boolean` 表示是否实际发送）；在保留默认单例导出兼容的同时额外导出 `WindowManager` 类（`module.exports.WindowManager = WindowManager`），供 `test/windowManager.test.js` 隔离实例化。
-    - [ ] 首批替换上述 5 个核心服务中的内联判空与 `webContents.send` 调用，并同步更新对应 4 个服务测试中的 `windowManager` mock（改用 `new WindowManager()` 实例或提供 `sendToWindow`，避免在业务服务内保留双轨兜底判空逻辑）。
-    - [ ] 同步更新 [test/petVisibilityDiagnostics.test.js](../../test/petVisibilityDiagnostics.test.js)（该测试当前通过源码正则硬编码断言 `mainWindow.webContents.send('toggle-pet-visibility', ...)`，迁移后必挂）。
-    - [ ] 登记主进程其余直接调用 `webContents.send` 的模块（[SkinService.js](../../src/main/services/SkinService.js)、[BreakReminderController.js](../../src/main/services/BreakReminderController.js)、[WeatherSyncController.js](../../src/main/services/WeatherSyncController.js)、[WindowAwarenessService.js](../../src/main/services/WindowAwarenessService.js)、[ScreensaverController.js](../../src/main/services/ScreensaverController.js)、[FinalSaveService.js](../../src/main/services/FinalSaveService.js)、[DisplayService.js](../../src/main/DisplayService.js)、[TrayManager.js](../../src/main/TrayManager.js)）作为后续渐进收口清单；若后续迁移 `SkinService.js`，需同步更新 `test/skinSelectorIntegration.test.js` 中的源码正则断言。
-    - [ ] 补充行为测试：覆盖窗口为 `null`、已销毁、`webContents` 已销毁及正常发送场景。
+    - [x] 在 [WindowManager.js](../../src/main/windows/WindowManager.js) 新增 `isWindowAlive(win)` 与 `sendToWindow(windowOrKey, channel, ...args)`（支持按窗口 key 如 `'main'` / `'settings'` 或直接传入 `BrowserWindow` 实例，返回 `boolean` 表示是否实际发送）；在保留默认单例导出兼容的同时额外导出 `WindowManager` 类（`module.exports.WindowManager = WindowManager`），供 `test/windowManager.test.js` 隔离实例化。
+    - [x] 首批替换上述 5 个核心服务中的内联判空与 `webContents.send` 调用，并同步更新对应 4 个服务测试中的 `windowManager` mock（改用 `new WindowManager()` 实例或提供 `sendToWindow`，避免在业务服务内保留双轨兜底判空逻辑）。
+    - [x] 同步更新 [test/petVisibilityDiagnostics.test.js](../../test/petVisibilityDiagnostics.test.js)（该测试当前通过源码正则硬编码断言 `mainWindow.webContents.send('toggle-pet-visibility', ...)`，迁移后必挂）。
+    - [x] 登记主进程其余直接调用 `webContents.send` 的模块（[SkinService.js](../../src/main/services/SkinService.js)、[BreakReminderController.js](../../src/main/services/BreakReminderController.js)、[WeatherSyncController.js](../../src/main/services/WeatherSyncController.js)、[WindowAwarenessService.js](../../src/main/services/WindowAwarenessService.js)、[ScreensaverController.js](../../src/main/services/ScreensaverController.js)、[FinalSaveService.js](../../src/main/services/FinalSaveService.js)、[DisplayService.js](../../src/main/DisplayService.js)、[TrayManager.js](../../src/main/TrayManager.js)）作为后续渐进收口清单；若后续迁移 `SkinService.js`，需同步更新 `test/skinSelectorIntegration.test.js` 中的源码正则断言。
+    - [x] 补充行为测试：覆盖窗口为 `null`、已销毁、`webContents` 已销毁及正常发送场景。
   - **验证命令**：`node --test test/windowManager.test.js test/petVisibilityService.behavior.test.js test/petScaleService.behavior.test.js test/settingsService.test.js test/pomodoroService.test.js test/petVisibilityDiagnostics.test.js`
 
-- [ ] **Task 2.2：收敛过宽 `deps` 注入并统一主进程服务的 DI 回退模式**
+- [x] **Task 2.2：收敛过宽 `deps` 注入并统一主进程服务的 DI 回退模式**
   - **问题根因**：[AppLifecycle.js](../../src/main/AppLifecycle.js) 向 [PomodoroService.js](../../src/main/services/PomodoroService.js) 注入了整包兄弟模块；同时 [LocaleService.js](../../src/main/services/LocaleService.js) 与 [StorageIpc.js](../../src/main/services/StorageIpc.js) 在模块顶层硬编码 `require('./StoreManager')`、`require('./AutoLaunchService')` 并直接读取顶层 `ipcMain` / `app.getLocale()`，导致测试必须依赖 `Module._load` / `setupElectronMock` 打桩。
   - **涉及文件**：[AppLifecycle.js](../../src/main/AppLifecycle.js)、[LocaleService.js](../../src/main/services/LocaleService.js)、[StorageIpc.js](../../src/main/services/StorageIpc.js)、[PomodoroService.js](../../src/main/services/PomodoroService.js)、[SettingsService.js](../../src/main/services/SettingsService.js)、`test/storageIpcAuthorization.test.js`、`test/localeService.test.js`、`test/pomodoroService.test.js`
   - **实施要点**：
-    - [ ] 为 `LocaleService` 补充 `deps.ipcMain` / `deps.StoreManager` / `deps.app` 注入回退，为 `StorageIpc` 补充 `deps.ipcMain` / `deps.StoreManager` / `deps.AutoLaunchService` 注入回退，使新增或迁移的测试可免 `Module._load` / `setupElectronMock` 直接单测。
-    - [ ] 遵守安全门禁约束：`test/ipcPermissionMatrix.test.js` 要求 `'<channel>'` 在源码首次出现后的 420 字符内必须匹配 `isSender(MainWindow|Window|AnyWindow)(`，重构时严禁将 channel 数组或清理列表置于 `ipc.handle(...)` 注册之前。
-    - [ ] 将 `PomodoroService` 对外部服务的方法调用收窄为显式能力接口（如 `resolvePomodoroAsset`、`getCurrentSkinId`、`enterPomodoroPetFocus`、`restorePomodoroPetFocus`、`isPomodoroAlwaysOnTop` 等，保留旧模块字段兼容回退）。`SettingsService` 保持现有按子域分组的窄对象注入（不额外引入多层 `settingsAdapters` 包装），仅通过 JSDoc 明确各依赖的方法契约。
+    - [x] 为 `LocaleService` 补充 `deps.ipcMain` / `deps.StoreManager` / `deps.app` 注入回退，为 `StorageIpc` 补充 `deps.ipcMain` / `deps.StoreManager` / `deps.AutoLaunchService` 注入回退，使新增或迁移的测试可免 `Module._load` / `setupElectronMock` 直接单测。
+    - [x] 遵守安全门禁约束：`test/ipcPermissionMatrix.test.js` 要求 `'<channel>'` 在源码首次出现后的 420 字符内必须匹配 `isSender(MainWindow|Window|AnyWindow)(`，重构时严禁将 channel 数组或清理列表置于 `ipc.handle(...)` 注册之前。
+    - [x] 将 `PomodoroService` 对外部服务的方法调用收窄为显式能力接口（如 `resolvePomodoroAsset`、`getCurrentSkinId`、`enterPomodoroPetFocus`、`restorePomodoroPetFocus`、`isPomodoroAlwaysOnTop` 等，保留旧模块字段兼容回退）。`SettingsService` 保持现有按子域分组的窄对象注入（不额外引入多层 `settingsAdapters` 包装），仅通过 JSDoc 明确各依赖的方法契约。
   - **验证命令**：`node --test test/ipcPermissionMatrix.test.js test/localeService.test.js test/storageIpcAuthorization.test.js test/pomodoroService.test.js test/settingsService.test.js && npm test`
 
 ---

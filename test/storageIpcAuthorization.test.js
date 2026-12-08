@@ -214,3 +214,68 @@ test('StorageIpc rejects non-plain-object petState payloads without writing to s
     delete require.cache[modulePath];
   }
 });
+
+test('StorageIpc works purely via injected deps without Electron or singleton mocks', async () => {
+  const ipcMain = createIpcMain();
+  const mainSender = { isDestroyed: () => false };
+  const foreignSender = { isDestroyed: () => false };
+  const windowManager = {
+    mainWindow: {
+      isDestroyed: () => false,
+      webContents: mainSender,
+    },
+  };
+  const storedValues = new Map();
+  let autoLaunchPref = false;
+
+  const modulePath = require.resolve('../src/main/services/StorageIpc');
+  delete require.cache[modulePath];
+  const StorageIpc = require(modulePath);
+
+  try {
+    StorageIpc.init({
+      ipcMain,
+      windowManager,
+      getConfirmedSkinId: () => 'birds',
+      StoreManager: {
+        initStore: async () => {},
+        getStore: () => ({
+          get: (key) => storedValues.get(key),
+          set: (key, value) => storedValues.set(key, value),
+        }),
+      },
+      AutoLaunchService: {
+        setAutoLaunchPreference: async (enabled) => {
+          autoLaunchPref = Boolean(enabled);
+          return { success: true, preference: autoLaunchPref, loginItem: { openAtLogin: autoLaunchPref } };
+        },
+        getAutoLaunchPreference: async () => ({
+          success: true,
+          preference: autoLaunchPref,
+          loginItem: { openAtLogin: autoLaunchPref },
+        }),
+      },
+    });
+
+    const mainEvent = { sender: mainSender };
+    const foreignEvent = { sender: foreignSender };
+
+    assert.equal(await ipcMain.handlers.get('save-data')(foreignEvent, 'petState', { hunger: 1 }), false);
+    assert.equal(await ipcMain.handlers.get('save-data')(mainEvent, 'petState', { skinId: 'preview', hunger: 66 }), true);
+    assert.deepEqual(await ipcMain.handlers.get('load-data')(mainEvent, 'petState'), { skinId: 'birds', hunger: 66 });
+    assert.equal(await ipcMain.handlers.get('load-data')(foreignEvent, 'petState'), null);
+
+    assert.deepEqual(await ipcMain.handlers.get('set-auto-launch')(mainEvent, true), {
+      success: true,
+      preference: true,
+      loginItem: { openAtLogin: true },
+    });
+    assert.deepEqual(await ipcMain.handlers.get('get-auto-launch')(mainEvent), {
+      success: true,
+      preference: true,
+      loginItem: { openAtLogin: true },
+    });
+  } finally {
+    delete require.cache[modulePath];
+  }
+});

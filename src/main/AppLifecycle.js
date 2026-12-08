@@ -199,12 +199,15 @@ class AppLifecycle {
     });
 
     PomodoroService.init({
-      SkinService,
-      PetVisibilityService,
-      pomodoroWindowModule,
+      getCurrentSkinId: SkinService.getCurrentSkinId,
+      resolvePomodoroAsset: SkinService.resolvePomodoroAsset,
+      enterPomodoroPetFocus: PetVisibilityService.enterPomodoroPetFocus,
+      restorePomodoroPetFocus: PetVisibilityService.restorePomodoroPetFocus,
+      isPomodoroAlwaysOnTop: () => pomodoroWindowModule.isPomodoroAlwaysOnTop(),
+      refreshTrayMenu: () => trayManager.refreshTrayMenu(),
+      initStore: () => StoreManager.initStore(),
+      getStore: () => StoreManager.getStore(),
       windowManager,
-      trayManager,
-      StoreManager,
     });
   }
 

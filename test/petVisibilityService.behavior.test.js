@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
+const { WindowManager } = require('../src/main/windows/WindowManager');
+
 const MODULE_PATH = require.resolve('../src/main/services/PetVisibilityService');
 
 function loadFreshService() {
@@ -20,11 +22,13 @@ function createStubDeps() {
       send: (channel, ...args) => sent.push([channel, ...args]),
     },
   };
+  const windowManager = new WindowManager();
+  windowManager.mainWindow = mainWindow;
   const deps = {
     ipcMain: {
       handle: (channel, handler) => { ipcHandlers[channel] = handler; },
     },
-    windowManager: { mainWindow },
+    windowManager,
     trayManager: {
       refreshTrayMenu: () => { refreshCount += 1; },
     },

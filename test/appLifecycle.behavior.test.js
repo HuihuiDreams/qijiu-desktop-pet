@@ -44,7 +44,7 @@ function createHarness() {
   const services = {
     StoreManager: createCallableModule('StoreManager', ['initStore', 'getStore'], calls),
     AutoLaunchService: createCallableModule('AutoLaunchService', ['syncAutoLaunchPreference'], calls),
-    SkinService: createCallableModule('SkinService', ['init', 'selectSkin', 'getCurrentSkinId', 'getSkinGalleryItems', 'restoreConfirmedSkinFromStore'], calls),
+    SkinService: createCallableModule('SkinService', ['init', 'selectSkin', 'getCurrentSkinId', 'resolvePomodoroAsset', 'getSkinGalleryItems', 'restoreConfirmedSkinFromStore'], calls),
     LocaleService: createCallableModule('LocaleService', ['loadInitialLocale', 'getCurrentLocale', 'init'], calls),
     StorageIpc: createCallableModule('StorageIpc', ['init'], calls),
     DisplayService: createCallableModule('DisplayService', ['init', 'getActiveWindowDisplays', 'getActiveWindowMainBounds', 'getActiveWindowScaleFactor', 'getCurrentPetDisplay', 'migrateWindowToDisplay'], calls),
@@ -59,7 +59,7 @@ function createHarness() {
     statusWindowModule: createCallableModule('statusWindowModule', ['init'], calls),
     settingsWindowModule: createCallableModule('settingsWindowModule', ['init', 'openSettingsWindow', 'closeSettingsWindow'], calls),
     skinSelectorWindowModule: createCallableModule('skinSelectorWindowModule', ['init', 'openSkinSelectorWindow', 'sendSkinSelectorData'], calls),
-    pomodoroWindowModule: createCallableModule('pomodoroWindowModule', ['init', 'openPomodoroWindow'], calls),
+    pomodoroWindowModule: createCallableModule('pomodoroWindowModule', ['init', 'openPomodoroWindow', 'isPomodoroAlwaysOnTop'], calls),
     updateProgressWindowModule: createCallableModule('updateProgressWindowModule', ['init', 'showUpdateProgressWindow', 'setUpdateProgress', 'closeUpdateProgressWindow'], calls),
     petWindowModule: createCallableModule('petWindowModule', ['init', 'createWindow', 'showExistingInstance', 'keepPetWindowOnTop', 'onActiveWindowChanged', 'isHiddenForFullscreenRdp', 'forgetFullscreenRdpRestore', 'isFullscreenRdpSuppressed'], calls),
     trayManager: createCallableModule('trayManager', ['init', 'createTray', 'destroyTray', 'refreshTrayMenu', 'trayT', 'trayText'], calls),
@@ -170,6 +170,24 @@ test('AppLifecycle initializes services before creating the pet window and tears
     assert.equal(trayInitCall?.[1]?.isHiddenForFullscreenRdp, harness.services.petWindowModule.isHiddenForFullscreenRdp);
     const settingsInitCall = harness.calls.find(([name]) => name === 'settingsWindowModule.init');
     assert.equal(settingsInitCall?.[1]?.keepPetWindowOnTop, harness.services.petWindowModule.keepPetWindowOnTop);
+    const pomodoroInitCall = harness.calls.find(([name]) => name === 'PomodoroService.init');
+    assert.equal(pomodoroInitCall?.[1]?.getCurrentSkinId, harness.services.SkinService.getCurrentSkinId);
+    assert.equal(pomodoroInitCall?.[1]?.resolvePomodoroAsset, harness.services.SkinService.resolvePomodoroAsset);
+    assert.equal(pomodoroInitCall?.[1]?.enterPomodoroPetFocus, harness.services.PetVisibilityService.enterPomodoroPetFocus);
+    assert.equal(pomodoroInitCall?.[1]?.restorePomodoroPetFocus, harness.services.PetVisibilityService.restorePomodoroPetFocus);
+    assert.equal(typeof pomodoroInitCall?.[1]?.isPomodoroAlwaysOnTop, 'function');
+    assert.equal(typeof pomodoroInitCall?.[1]?.refreshTrayMenu, 'function');
+    assert.equal(typeof pomodoroInitCall?.[1]?.initStore, 'function');
+    assert.equal(typeof pomodoroInitCall?.[1]?.getStore, 'function');
+    assert.equal(pomodoroInitCall?.[1]?.windowManager, harness.services.windowManager);
+    pomodoroInitCall[1].isPomodoroAlwaysOnTop();
+    pomodoroInitCall[1].refreshTrayMenu();
+    pomodoroInitCall[1].initStore();
+    pomodoroInitCall[1].getStore();
+    assert.notEqual(indexOfCall(harness.calls, 'pomodoroWindowModule.isPomodoroAlwaysOnTop'), -1);
+    assert.notEqual(indexOfCall(harness.calls, 'trayManager.refreshTrayMenu'), -1);
+    assert.notEqual(indexOfCall(harness.calls, 'StoreManager.initStore'), -1);
+    assert.notEqual(indexOfCall(harness.calls, 'StoreManager.getStore'), -1);
     // Without this getter the sampler falls back to unscaled DIP and mixed-DPI window platforms drift again.
     const windowAwarenessInitCall = harness.calls.find(([name]) => name === 'WindowAwarenessService.init');
     assert.equal(windowAwarenessInitCall?.[1]?.getActiveWindowScaleFactor, harness.services.DisplayService.getActiveWindowScaleFactor);

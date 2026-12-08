@@ -549,27 +549,26 @@ test('PomodoroWindow clamps and centers initial bounds on small cursor-display w
 });
 
 test('PomodoroService.sendPomodoroState skips send when webContents is destroyed', () => {
+  const { WindowManager } = require('../src/main/windows/WindowManager');
   const POMODORO_SERVICE_PATH = require.resolve('../src/main/services/PomodoroService');
   delete require.cache[POMODORO_SERVICE_PATH];
   const PomodoroService = require(POMODORO_SERVICE_PATH);
 
   let sendCalls = 0;
+  const windowManager = new WindowManager();
+  windowManager.pomodoroWindow = {
+    isDestroyed: () => false,
+    webContents: {
+      isDestroyed: () => true,
+      send: () => { sendCalls += 1; },
+    },
+  };
   PomodoroService.init({
-    windowManager: {
-      pomodoroWindow: {
-        isDestroyed: () => false,
-        webContents: {
-          isDestroyed: () => true,
-          send: () => { sendCalls += 1; },
-        },
-      },
-    },
-    SkinService: {
-      resolvePomodoroAsset: () => '',
-      getCurrentSkinId: () => 'default',
-    },
-    pomodoroWindowModule: { isPomodoroAlwaysOnTop: () => true },
-    StoreManager: { getStore: () => null },
+    windowManager,
+    resolvePomodoroAsset: () => '',
+    getCurrentSkinId: () => 'default',
+    isPomodoroAlwaysOnTop: () => true,
+    getStore: () => null,
   });
 
   assert.doesNotThrow(() => PomodoroService.sendPomodoroState());

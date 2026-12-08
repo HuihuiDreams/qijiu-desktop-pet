@@ -46,8 +46,8 @@ function getPetVisibilityState() {
 
 function sendPetVisibility(visible) {
   const { windowManager } = deps;
-  if (!windowManager.mainWindow || windowManager.mainWindow.isDestroyed() || windowManager.mainWindow.webContents?.isDestroyed?.()) return;
-  windowManager.mainWindow.webContents.send('toggle-pet-visibility', visible, getPetVisibilityState());
+  if (!windowManager?.isWindowAlive('main')) return;
+  windowManager.sendToWindow('main', 'toggle-pet-visibility', visible, getPetVisibilityState());
 }
 
 function enterPomodoroPetFocus() {
@@ -61,9 +61,7 @@ function enterPomodoroPetFocus() {
   }
   if (!isPaused) {
     isPaused = true;
-    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
-      windowManager.mainWindow.webContents.send('toggle-pause', true);
-    }
+    windowManager?.sendToWindow('main', 'toggle-pause', true);
   }
   sendPetVisibility(false);
   trayManager.refreshTrayMenu();
@@ -76,9 +74,7 @@ function restorePomodoroPetFocus() {
   pomodoroPetHidden = false;
   if (isPaused !== wasPaused) {
     isPaused = wasPaused;
-    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
-      windowManager.mainWindow.webContents.send('toggle-pause', isPaused);
-    }
+    windowManager?.sendToWindow('main', 'toggle-pause', isPaused);
   }
   sendPetVisibility(!isPetCurrentlyHidden());
   pomodoroFocusSnapshot = null;
@@ -133,9 +129,7 @@ function setPaused(val) {
   if (val && typeof deps.cancelScreensaverSession === 'function') {
     deps.cancelScreensaverSession('pet-paused');
   }
-  if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed() && !windowManager.mainWindow.webContents?.isDestroyed?.()) {
-    windowManager.mainWindow.webContents.send('toggle-pause', isPaused);
-  }
+  windowManager?.sendToWindow('main', 'toggle-pause', isPaused);
 }
 
 module.exports = {

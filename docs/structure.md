@@ -127,7 +127,7 @@ qijiu-desktop-pet/
 ├─ src/main/AppLifecycle.js             # 主进程薄编排层（约 350 行）：顶部特权 scheme/Chromium 内存参数/应用菜单禁用引导代码 + 7 个职责清晰的静态方法拆分 whenReady 逻辑 + class AppLifecycle.init() 按依赖顺序调用各模块 init(deps)；零 ipcMain 调用、零业务函数；模块级可变状态仅有 `screensaverController`、`interruptionCoordinator` 两个，由 `initScreensaverSystem()` 赋值；`before-quit` 停止会议检测、久坐提醒（`BreakReminderController.stopBreakReminder()`）、天气同步（`WeatherSyncController.stopWeatherSync()`）与番茄钟 ticker，销毁屏保控制器并调用 `TrayManager.destroyTray()` 销毁托盘图标；`whenReady` 初始化失败时记录错误并调用 `app.quit()`
 ├─ src/main/DisplayService.js           # 多屏几何服务 init(deps) 模块：虚拟桌面边界、屏幕信息广播、窗口锁定/适配/跨屏迁移、拖拽轮询、活动窗口 bounds/displays 查询（与 displayFitScheduler 同归本模块以消除循环依赖）
 ├─ src/main/TrayManager.js              # 系统托盘管理：精简托盘菜单（实时行为控制、状态/静修/选肤/统一设置入口、更新与退出）
-├─ src/main/windows/WindowManager.js    # 窗口实例中心：统一持有和管理所有 BrowserWindow (主窗口、状态窗、番茄钟、选肤窗、统一设置窗、更新进度窗)
+├─ src/main/windows/WindowManager.js    # 窗口实例中心：统一持有和管理所有 BrowserWindow (主窗口、状态窗、番茄钟、选肤窗、统一设置窗、更新进度窗)，并提供 isWindowAlive(windowOrKey) 与 sendToWindow(windowOrKey, channel, ...args) 安全推送 helper（同时导出 WindowManager 类供测试隔离实例化）
 ├─ src/main/windows/PetWindow.js        # 主宠物透明窗口 init(deps) 模块：createWindow/置顶守卫/鼠标穿透/二次启动唤回，deps 注入 app/StoreManager（调试参数与启动缓存清理）及 DisplayService/WindowAwarenessService/PetVisibilityService/MeetingDetectorController/WeatherSyncController；did-finish-load/closed 是全应用集成点；主窗口 `closed` 时一并关闭状态、番茄钟、选肤、统一设置与更新进度窗口；持有 Windows 全屏 RDP 抑制状态（由 `onActiveWindowChanged` 采样驱动，`getPetSubWindows()` 统一涵盖状态、番茄钟、选肤、统一设置与更新进度窗口，任一桌宠子窗口持有焦点时解除；导出 `isFullscreenRdpSuppressed` / `isHiddenForFullscreenRdp` / `forgetFullscreenRdpRestore` 供久坐提醒、屏保、托盘、状态窗与设置窗使用）
 ├─ src/main/services/FinalSaveService.js # 退出前最终保存协议：requestRendererFinalSave/installFinalSaveBeforeClose，向渲染进程请求最后一次保存并等待 ack 或超时后放行窗口关闭；`allowClose` / `finalSaveInProgress` 在 `installFinalSaveBeforeClose()` 内按窗口闭包隔离，ack 只接受目标 `webContents` 发出且 requestId 匹配的回执，窗口 `closed` 或 `render-process-gone` 时立即按失败结算，不再等满 2.5 秒超时
 ├─ src/main/windows/StatusWindow.js     # 独立状态窗口 init(deps) 模块：创建/显示/永久 pop-up-menu 置顶（低于主宠 screen-saver 层）与跨 Space 支持/打开、聚焦及 Windows 下移动/点击时重申主窗置顶/隐藏/更新/尺寸调整 + 对应 IPC，内部持有 lastStatusWindowData
@@ -142,7 +142,7 @@ qijiu-desktop-pet/
 ├─ src/main/services/PetVisibilityService.js # 桌宠可见性状态机 init(deps) 模块：manual/meeting/pomodoro 三来源合并与优先级仲裁、走动暂停状态、get-pet-visibility-state IPC；不直接引入 Electron 模块，electron 能力全部经 deps 注入，可被 node --test 直接单测
 ├─ src/main/services/PetScaleService.js      # 桌宠体型大小服务 init(deps) 模块：50%~150% 缩放持久化存储 (petScalePercent)、实时拖动预览/`confirm(percent)`/`flushPreview()` 状态机、get-pet-scale IPC 与 pet-scale-changed 广播
 ├─ src/main/services/MeetingDetectorController.js # 会议检测控制器 init(deps) 模块：meetingDetector 生命周期，deps 提供 PetVisibilityService 的 hidePetForMeeting/showPetAfterMeeting 回调
-├─ src/main/services/PomodoroService.js # 番茄钟服务 init(deps) 模块：分钟数存取、皮肤素材缓存、tick 定时器（运行中剩余分钟数变化与完成时刷新托盘菜单）、启停会话、状态快照与推送，deps 注入 SkinService/PetVisibilityService/pomodoroWindowModule/windowManager/trayManager/StoreManager
+├─ src/main/services/PomodoroService.js # 番茄钟服务 init(deps) 模块：分钟数存取、皮肤素材缓存、tick 定时器（运行中剩余分钟数变化与完成时刷新托盘菜单）、启停会话、状态快照与推送，优先通过显式能力回调（getCurrentSkinId/resolvePomodoroAsset/enterPomodoroPetFocus/restorePomodoroPetFocus/isPomodoroAlwaysOnTop/refreshTrayMenu/initStore/getStore）与 windowManager 解耦（保留旧整包模块回退）
 ├─ src/main/services/WeatherSyncController.js # 天气同步控制器 init(deps) 模块：设置存取、单次链式周期与降级短退避（10 分钟）同步调度、城市异步查询（`setCityName`）与最新开关仲裁（城市结算合并内存中尚未落盘的开关和刷新间隔）、store.onDidChange 订阅（带自写 `isSavingWeatherSettings` 重入守卫）；勿与根目录 weatherSyncService.js（网络请求/清洗）混淆
 ├─ src/main/services/BreakReminderController.js # 久坐提醒控制器 init(deps) 模块：breakReminderService 生命周期、PresentationGuard 接线（复用 WindowAwarenessService 已归一化为 DIP 的前台窗口坐标；Windows 全屏 RDP 隐藏主窗口期间以 `fullscreen-rdp` 推迟提醒）、powerMonitor 四个事件、break-reminder-dismissed IPC，导出开关/间隔状态存取、`updateBreakReminderSettings` 与 `stopBreakReminder()`；提醒发出后启动 30 秒租约看门狗（`REMINDER_LEASE_WATCHDOG_MS`），期间未收到 `break-reminder-dismissed` 时到期释放打扰租约并调用 `onDismissed()`，关闭久坐提醒时立即释放租约
 ├─ src/main/services/SettingsService.js # 统一设置主进程聚合控制器 init(deps) 模块：快照聚合 (`getSnapshot()`)、全 `settings-*` IPC 注册、逐条 `isSenderWindow(settingsWindow)` 鉴权、参数校验、store 监听与 `settings-updated` 推送（同一 tick 内多源触发经 microtask 合并为一次最新快照；快照平台能力仅保留嵌套字段 `windowAwareness.supported` / `autoLaunch.pendingApproval`）
@@ -575,8 +575,9 @@ npm run test:e2e:ci
 - `test/trayManager.test.js`：托盘菜单结构、各菜单项交互、语言切换与番茄钟托盘标签状态流转（依赖 `getPomodoroSnapshot()` 驱动 running/completed/idle 三种标签）。
 - `test/petWindow.test.js`：宠物窗口 IPC 注册、`set-ignore-mouse-events` 发件方鉴权与鼠标穿透开关归一化。
 - `test/skinService.test.js`：皮肤扫描/缓存、当前皮肤状态、选肤器请求鉴权与番茄钟素材解析。
-- `test/localeService.test.js`：`LocaleService` 的五窗口读取鉴权、语言切换鉴权/持久化/多窗口广播与 OS 语言回退。
-- `test/pomodoroService.test.js`：番茄钟 ticker 生命周期（完成后自停并恢复宠物焦点、运行中剩余分钟数跨分钟变更与完成时刷新托盘，重复启动只保留一个 ticker，停止后不再推送）、分钟数归一化落盘与番茄钟窗口销毁时跳过推送。
+- `test/localeService.test.js`：`LocaleService` 的五窗口读取鉴权、语言切换鉴权/持久化/多窗口广播与 OS 语言回退（纯 DI 注入，无需 Electron/Store mock）。
+- `test/windowManager.test.js`：`WindowManager.isWindowAlive()` / `sendToWindow()` 在 null、未注册 key、已销毁窗口（避免触碰 `webContents` getter）、已销毁 `webContents` 与正常推送下的行为测试。
+- `test/pomodoroService.test.js`：番茄钟 ticker 生命周期（完成后自停并恢复宠物焦点、运行中剩余分钟数跨分钟变更与完成时刷新托盘，重复启动只保留一个 ticker，停止后不再推送）、显式能力回调与旧模块对象回退兼容、分钟数归一化落盘与番茄钟窗口销毁时跳过推送。
 
 ### 4.3 其他自动化覆盖
 
