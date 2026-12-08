@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
+const { WindowManager } = require('../src/main/windows/WindowManager');
 
 const servicePath = path.join(__dirname, '..', 'src', 'main', 'services', 'PomodoroService.js');
 const { POMODORO_LAST_MINUTES_KEY } = require('../src/main/constants');
@@ -17,32 +18,26 @@ function createHarness(t, { windowDestroyed = false } = {}) {
   const calls = [];
   const sent = [];
   const storeData = new Map();
+  const windowManager = new WindowManager();
+  windowManager.pomodoroWindow = {
+    isDestroyed: () => windowDestroyed,
+    webContents: {
+      send: (channel, snapshot) => sent.push([channel, snapshot.status]),
+    },
+  };
   service.init({
-    StoreManager: {
-      initStore: async () => {},
-      getStore: () => ({
-        get: (key) => storeData.get(key),
-        set: (key, value) => storeData.set(key, value),
-      }),
-    },
-    SkinService: {
-      getCurrentSkinId: () => 'default',
-      resolvePomodoroAsset: (skinId, filename) => `pet-asset://skin/${skinId}/${filename}`,
-    },
-    PetVisibilityService: {
-      enterPomodoroPetFocus: () => calls.push('enterFocus'),
-      restorePomodoroPetFocus: () => calls.push('restoreFocus'),
-    },
-    pomodoroWindowModule: { isPomodoroAlwaysOnTop: () => false },
-    trayManager: { refreshTrayMenu: () => calls.push('refreshTray') },
-    windowManager: {
-      pomodoroWindow: {
-        isDestroyed: () => windowDestroyed,
-        webContents: {
-          send: (channel, snapshot) => sent.push([channel, snapshot.status]),
-        },
-      },
-    },
+    initStore: async () => {},
+    getStore: () => ({
+      get: (key) => storeData.get(key),
+      set: (key, value) => storeData.set(key, value),
+    }),
+    getCurrentSkinId: () => 'default',
+    resolvePomodoroAsset: (skinId, filename) => `pet-asset://skin/${skinId}/${filename}`,
+    enterPomodoroPetFocus: () => calls.push('enterFocus'),
+    restorePomodoroPetFocus: () => calls.push('restoreFocus'),
+    isPomodoroAlwaysOnTop: () => false,
+    refreshTrayMenu: () => calls.push('refreshTray'),
+    windowManager,
   });
   t.after(() => service.stopPomodoroTicker());
   return { service, calls, sent, storeData };
@@ -156,4 +151,49 @@ test('a multi-minute session refreshes the tray menu once at each minute boundar
     'restoreFocus',
     'refreshTray',
   ]);
+});
+
+test('PomodoroService retains legacy module-object deps compatibility fallback', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+  const service = loadService();
+  t.after(() => service.stopPomodoroTicker());
+  const calls = [];
+  const sent = [];
+  const storeData = new Map();
+  const windowManager = new WindowManager();
+  windowManager.pomodoroWindow = {
+    isDestroyed: () => false,
+    webContents: {
+      send: (channel, snapshot) => sent.push([channel, snapshot.status]),
+    },
+  };
+
+  service.init({
+    StoreManager: {
+      initStore: async () => {},
+      getStore: () => ({
+        get: (key) => storeData.get(key),
+        set: (key, value) => storeData.set(key, value),
+      }),
+    },
+    SkinService: {
+      getCurrentSkinId: () => 'birds',
+      resolvePomodoroAsset: (skinId, filename) => `pet-asset://skin/${skinId}/${filename}`,
+    },
+    PetVisibilityService: {
+      enterPomodoroPetFocus: () => calls.push('enterFocus'),
+      restorePomodoroPetFocus: () => calls.push('restoreFocus'),
+    },
+    pomodoroWindowModule: { isPomodoroAlwaysOnTop: () => true },
+    trayManager: { refreshTrayMenu: () => calls.push('refreshTray') },
+    windowManager,
+  });
+
+  const snapshot = await service.startPomodoroSession(5);
+  assert.equal(snapshot.status, 'running');
+  const fullSnapshot = service.getPomodoroSnapshot();
+  assert.equal(fullSnapshot.skinId, 'birds');
+  assert.equal(fullSnapshot.isAlwaysOnTop, true);
+  assert.deepEqual(calls, ['enterFocus', 'refreshTray']);
+  assert.deepEqual(sent, [['pomodoro-state', 'running']]);
 });

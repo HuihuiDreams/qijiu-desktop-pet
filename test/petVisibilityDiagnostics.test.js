@@ -16,7 +16,7 @@ test('main process exposes a debug-readable pet visibility state', () => {
 });
 
 test('visibility events include the current visibility state payload', () => {
-  assert.match(mainSource, /mainWindow\.webContents\.send\('toggle-pet-visibility', visible, getPetVisibilityState\(\)\)/);
+  assert.match(mainSource, /sendToWindow\('main', 'toggle-pet-visibility', visible, getPetVisibilityState\(\)\)/);
 });
 
 test('preload exposes pet visibility diagnostics through safe IPC', () => {

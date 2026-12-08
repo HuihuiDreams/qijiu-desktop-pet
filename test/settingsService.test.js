@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const Module = require('node:module');
 const path = require('node:path');
 const test = require('node:test');
+const { WindowManager } = require('../src/main/windows/WindowManager');
 
 const SETTINGS_SERVICE_PATH = require.resolve('../src/main/services/SettingsService');
 const AUTO_LAUNCH_PATH = require.resolve('../src/main/services/AutoLaunchService');
@@ -93,10 +94,9 @@ function createSettingsServiceFixture(overrides = {}) {
   let autoLaunchState = overrides.autoLaunchState || { enabled: false, preference: false, pendingApproval: false };
   let skinId = overrides.skinId || 'default';
 
-  const windowManager = {
-    settingsWindow,
-    mainWindow: createFakeWindow(1),
-  };
+  const windowManager = new WindowManager();
+  windowManager.settingsWindow = settingsWindow;
+  windowManager.mainWindow = createFakeWindow(1);
 
   delete require.cache[SETTINGS_SERVICE_PATH];
   const originalLoad = Module._load;
@@ -460,9 +460,11 @@ test('PetScaleService supports confirm(percent) and flushPreview() while keeping
   const fakeStore = createFakeStore({ petScalePercent: 100 });
   const scaleChanges = [];
 
+  const serviceWindowManager = new WindowManager();
+  serviceWindowManager.mainWindow = createFakeWindow(1);
   const service = createPetScaleService({
     StoreManager: { getStore: () => fakeStore },
-    windowManager: { mainWindow: createFakeWindow(1) },
+    windowManager: serviceWindowManager,
     onScaleChanged: (p) => scaleChanges.push(p),
   }, { registerIpc: false });
 
@@ -641,8 +643,11 @@ test('LocaleService.changeLocale updates settingsWindow alongside other windows'
 
   try {
     const LocaleService = require(LOCALE_SERVICE_PATH);
+    const localeWindowManager = new WindowManager();
+    localeWindowManager.mainWindow = mainWindow;
+    localeWindowManager.settingsWindow = settingsWindow;
     LocaleService.init({
-      windowManager: { mainWindow, settingsWindow },
+      windowManager: localeWindowManager,
       trayManager: { refreshTrayMenu: () => {} },
       onLocaleChanged: () => { localeChangedNotifications += 1; },
     });

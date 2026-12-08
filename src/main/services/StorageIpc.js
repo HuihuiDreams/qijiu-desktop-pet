@@ -1,6 +1,6 @@
-const { ipcMain } = require('electron');
-const StoreManager = require('./StoreManager');
-const AutoLaunchService = require('./AutoLaunchService');
+const { ipcMain: electronIpcMain } = require('electron');
+const defaultStoreManager = require('./StoreManager');
+const defaultAutoLaunchService = require('./AutoLaunchService');
 const { LOCALE_KEY, BREAK_REMINDER_STORE_KEY, POMODORO_LAST_MINUTES_KEY } = require('../constants');
 const { isSenderMainWindow } = require('./IpcSenderAuthorization');
 
@@ -19,16 +19,26 @@ const ALLOWED_STORE_KEYS = [
 // 写入白名单进一步收窄为仅 petState，其余配置项均由主进程专用服务写入
 const ALLOWED_SAVE_STORE_KEYS = ['petState'];
 
-function init({ windowManager, getConfirmedSkinId }) {
-  ipcMain.handle('save-data', async (event, key, value) => {
-    if (!isSenderMainWindow(event, windowManager.mainWindow)) return false;
+function init({
+  windowManager,
+  getConfirmedSkinId,
+  ipcMain,
+  StoreManager,
+  AutoLaunchService,
+} = {}) {
+  const ipc = ipcMain || electronIpcMain;
+  const storeManager = StoreManager || defaultStoreManager;
+  const autoLaunchService = AutoLaunchService || defaultAutoLaunchService;
+
+  ipc.handle('save-data', async (event, key, value) => {
+    if (!isSenderMainWindow(event, windowManager?.mainWindow)) return false;
     if (!ALLOWED_SAVE_STORE_KEYS.includes(key)) {
       console.warn(`[Security] 拦截到非法的数据保存请求: ${key}`);
       return false;
     }
     try {
-      await StoreManager.initStore();
-      const store = StoreManager.getStore();
+      await storeManager.initStore();
+      const store = storeManager.getStore();
       if (!store) return false;
       if (key === 'petState') {
         if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -50,15 +60,15 @@ function init({ windowManager, getConfirmedSkinId }) {
     }
   });
 
-  ipcMain.handle('load-data', async (event, key) => {
-    if (!isSenderMainWindow(event, windowManager.mainWindow)) return null;
+  ipc.handle('load-data', async (event, key) => {
+    if (!isSenderMainWindow(event, windowManager?.mainWindow)) return null;
     if (!ALLOWED_STORE_KEYS.includes(key)) {
       console.warn(`[Security] 拦截到非法的数据读取请求: ${key}`);
       return null;
     }
     try {
-      await StoreManager.initStore();
-      const store = StoreManager.getStore();
+      await storeManager.initStore();
+      const store = storeManager.getStore();
       return store ? store.get(key) : null;
     } catch (error) {
       console.error('Load failed:', error);
@@ -66,18 +76,18 @@ function init({ windowManager, getConfirmedSkinId }) {
     }
   });
 
-  ipcMain.handle('set-auto-launch', async (event, enabled) => {
-    if (!isSenderMainWindow(event, windowManager.mainWindow)) {
+  ipc.handle('set-auto-launch', async (event, enabled) => {
+    if (!isSenderMainWindow(event, windowManager?.mainWindow)) {
       return { success: false, preference: false, loginItem: { openAtLogin: false } };
     }
-    return AutoLaunchService.setAutoLaunchPreference(enabled);
+    return autoLaunchService.setAutoLaunchPreference(enabled);
   });
 
-  ipcMain.handle('get-auto-launch', async (event) => {
-    if (!isSenderMainWindow(event, windowManager.mainWindow)) {
+  ipc.handle('get-auto-launch', async (event) => {
+    if (!isSenderMainWindow(event, windowManager?.mainWindow)) {
       return { success: false, preference: false, loginItem: { openAtLogin: false } };
     }
-    return AutoLaunchService.getAutoLaunchPreference();
+    return autoLaunchService.getAutoLaunchPreference();
   });
 }
 

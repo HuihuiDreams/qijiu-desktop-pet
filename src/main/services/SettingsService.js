@@ -106,11 +106,10 @@ function getSnapshot() {
 
 function sendSettingsUpdated() {
   notifyScheduled = false;
-  const settingsWin = deps.windowManager?.settingsWindow;
-  if (!settingsWin || settingsWin.isDestroyed?.() || !settingsWin.webContents || settingsWin.webContents?.isDestroyed?.()) {
+  if (!deps.windowManager?.isWindowAlive('settings')) {
     return;
   }
-  settingsWin.webContents.send('settings-updated', getSnapshot());
+  deps.windowManager.sendToWindow('settings', 'settings-updated', getSnapshot());
 }
 
 // 同一次变更常被 store.onDidChange、服务回调与 IPC handler 多处触发；合并到当前 tick 末尾只推送一次最新快照。
@@ -129,6 +128,25 @@ function clearStoreSubscriptions() {
   storeUnsubscribers = [];
 }
 
+/**
+ * 初始化统一设置服务并注册 `settings-*` IPC。
+ * 保留按子域分组的窄对象注入契约（避免多余适配器包装层）：
+ * - `windowManager`: `{ settingsWindow, isWindowAlive('settings'), sendToWindow('settings', ...) }`
+ * - `StoreManager`: `{ getStore() }`
+ * - `trayManager`: `{ refreshTrayMenu() }`
+ * - `settingsWindowModule`: `{ closeSettingsWindow() }`
+ * - `skinSelectorWindowModule`: `{ openSkinSelectorWindow({ fromSettings }) }`
+ * - `PetScaleService`: `{ getPreviewPercent(), getCommittedPercent(), preview(percent), confirm(percent?) }`
+ * - `LocaleService`: `{ getCurrentLocale(), changeLocale(lang) }`
+ * - `WeatherSyncController`: `{ getWeatherSyncSettings(), getStoredWeatherSyncSettings(), updateWeatherSyncSettings(next), setCityName(city) }`
+ * - `BreakReminderController`: `{ BREAK_REMINDER_TRAY_INTERVALS, getBreakReminderEnabled(), getBreakReminderIntervalMinutes(), updateBreakReminderSettings(patch) }`
+ * - `WindowAwarenessService`: `{ isEnabled(), isSupported?(), setWindowAwarenessEnabled(enabled) }`
+ * - `AutoLaunchService`: `{ getAutoLaunchState(), setAutoLaunchPreference(enabled) }`
+ * - `SkinService`: `{ getCurrentSkinId(), getSkinDisplayName(skinId) }`
+ * - `getScreensaverSettings` / `updateScreensaverSettings`
+ *
+ * @param {object} [dependencies]
+ */
 function init(dependencies = {}) {
   clearStoreSubscriptions();
   deps = { ...dependencies };
