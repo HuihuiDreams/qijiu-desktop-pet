@@ -4,9 +4,22 @@
 const PERSONAL_BUBBLE_OVERLAP_GAP = 8;
 
 class DialogBubble {
-  constructor() {
+  constructor(deps = {}) {
+    this.getDialogues = typeof deps.getDialogues === 'function' ? deps.getDialogues : null;
     this.activeBubbleTimers = new Map(); // petId -> scheduled fade/remove timers
     this.activeBubbles = new Map(); // petId -> bubble element 气泡元素映射
+  }
+
+  _getDialogues() {
+    if (typeof this.getDialogues === 'function') {
+      return this.getDialogues();
+    }
+    if (typeof I18nHelpers !== 'undefined' && typeof I18nHelpers.getDialogues === 'function') {
+      return I18nHelpers.getDialogues();
+    }
+    if (typeof DIALOGUES !== 'undefined' && DIALOGUES) return DIALOGUES;
+    if (typeof window !== 'undefined' && window.DIALOGUES) return window.DIALOGUES;
+    return null;
   }
 
   /**
@@ -219,13 +232,14 @@ class DialogBubble {
    * 显示宠物的随机闲聊文本。
    */
   showIdleChatter(pet) {
-    let pool = DIALOGUES.idle[pet.id];
+    const dialogues = this._getDialogues();
+    let pool = dialogues?.idle?.[pet.id];
     
     // 有 30% 的概率尝试使用天气相关台词
     if (pet.weatherKind && pet.weatherKind !== 'unknown' && Math.random() < 0.3) {
       const weatherKey = `weather_${pet.weatherKind}`;
-      if (DIALOGUES[weatherKey] && DIALOGUES[weatherKey][pet.id]) {
-        pool = DIALOGUES[weatherKey][pet.id];
+      if (dialogues?.[weatherKey]?.[pet.id]) {
+        pool = dialogues[weatherKey][pet.id];
       }
     }
 
@@ -238,10 +252,11 @@ class DialogBubble {
    * 显示状态过低的警告对话气泡。
    */
   showStatWarning(pet) {
+    const dialogues = this._getDialogues();
     let pool = null;
-    if (pet.isHungry()) pool = DIALOGUES.hungry[pet.id];
-    else if (pet.isLowQi()) pool = DIALOGUES.lowQi[pet.id];
-    else if (pet.isLowMood()) pool = DIALOGUES.lowMood[pet.id];
+    if (pet.isHungry()) pool = dialogues?.hungry?.[pet.id];
+    else if (pet.isLowQi()) pool = dialogues?.lowQi?.[pet.id];
+    else if (pet.isLowMood()) pool = dialogues?.lowMood?.[pet.id];
 
     if (pool && pool.length > 0) {
       const text = pool[Math.floor(Math.random() * pool.length)];
@@ -253,8 +268,9 @@ class DialogBubble {
    * 显示两只宠物互动时的双人对话。
    */
   showInteraction(petA, petB, interactionKey) {
-    const dialoguesA = DIALOGUES[interactionKey]?.yueqi;
-    const dialoguesB = DIALOGUES[interactionKey]?.shenjiu;
+    const dialogues = this._getDialogues();
+    const dialoguesA = dialogues?.[interactionKey]?.yueqi;
+    const dialoguesB = dialogues?.[interactionKey]?.shenjiu;
 
     // 确定哪个是岳七，哪个是沈九
     const yueqi = petA.id === 'yueqi' ? petA : petB;

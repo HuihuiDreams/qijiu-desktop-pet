@@ -310,3 +310,31 @@ test('showNightDream suppresses 2.5s linked reply when canShowAmbientBubble() is
   });
 });
 
+test('AmbientDialogueSystem tracks live locale changes through stable t and getDialogues accessors', () => {
+  withRandomSequence([0], () => {
+    let locale = 'zh';
+    const uiMap = { zh: { morningShenjiu: '哼，起得倒早。' }, en: { morningShenjiu: 'Hmph, up early.' } };
+    const dreamMap = {
+      zh: { dream: { lowAffection: { shenjiu: ['中文梦话'] }, highAffection: {}, linked: {} } },
+      en: { dream: { lowAffection: { shenjiu: ['English dream'] }, highAffection: {}, linked: {} } },
+    };
+    const { deps, calls, shenjiu } = makeDeps({
+      t: (key) => uiMap[locale][key] || key,
+      getDialogues: () => dreamMap[locale],
+    });
+    const system = new AmbientDialogueSystem(deps);
+
+    shenjiu.timePhase = 'morning';
+    system.update(system.chatterTimer);
+    locale = 'en';
+    system.update(system.chatterTimer);
+    system.showNightDream(shenjiu);
+
+    assert.deepEqual(calls.show, [
+      { pet: 'shenjiu', text: '哼，起得倒早。', duration: 5000 },
+      { pet: 'shenjiu', text: 'Hmph, up early.', duration: 5000 },
+      { pet: 'shenjiu', text: 'English dream', duration: 5000 },
+    ]);
+  });
+});
+

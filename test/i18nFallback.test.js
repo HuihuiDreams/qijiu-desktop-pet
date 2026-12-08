@@ -14,6 +14,7 @@ test.afterEach(() => {
   delete global.window;
   delete global.document;
   delete global.I18N;
+  delete global.DIALOGUES;
 });
 
 test('dialogues init falls back without throwing when I18N is absent', () => {
@@ -223,4 +224,55 @@ test('WindowI18n.init catches rejected getLocale() promise cleanly', async () =>
     process.removeListener('unhandledRejection', onUnhandled);
     WindowI18n.currentLocale = 'zh';
   }
+});
+
+test('I18nHelpers.getDialogues follows I18N[locale] -> I18N.zh -> global DIALOGUES -> window.DIALOGUES -> null and updates live', () => {
+  delete require.cache[require.resolve('../src/i18nHelpers')];
+  const { I18nHelpers } = require('../src/i18nHelpers');
+
+  assert.equal(I18nHelpers.getDialogues(), null);
+
+  global.window = { __currentLocale: 'en', DIALOGUES: { idle: { yueqi: ['win-fallback'] } } };
+  assert.deepEqual(I18nHelpers.getDialogues(), { idle: { yueqi: ['win-fallback'] } });
+
+  global.DIALOGUES = { idle: { yueqi: ['global-fallback'] } };
+  assert.deepEqual(I18nHelpers.getDialogues(), { idle: { yueqi: ['global-fallback'] } });
+
+  global.I18N = {
+    zh: { ui: { greet: '你好' }, dialogues: { idle: { yueqi: ['中文闲聊'] } } },
+    en: { ui: { greet: 'Hello' }, dialogues: { idle: { yueqi: ['English idle'] } } },
+    ja: { ui: { greet: 'こんにちは' }, dialogues: { idle: { yueqi: ['日本語の雑談'] } } },
+  };
+
+  assert.deepEqual(I18nHelpers.getDialogues(), { idle: { yueqi: ['English idle'] } });
+
+  global.window.__currentLocale = 'ja';
+  assert.deepEqual(I18nHelpers.getDialogues(), { idle: { yueqi: ['日本語の雑談'] } });
+
+  global.window.__currentLocale = 'fr';
+  assert.deepEqual(I18nHelpers.getDialogues(), { idle: { yueqi: ['中文闲聊'] } });
+});
+
+test('single-arg translateUi wrapper tracks live window.__currentLocale switches and prevents fallback arg from overriding locale', () => {
+  delete require.cache[require.resolve('../src/i18nHelpers')];
+  const { I18nHelpers } = require('../src/i18nHelpers');
+
+  global.window = { __currentLocale: 'zh' };
+  global.I18N = {
+    zh: { ui: { bubbleRestTooHungry: '太饿了，无法休息…' } },
+    en: { ui: { bubbleRestTooHungry: 'Too hungry to rest...' } },
+    ja: { ui: { bubbleRestTooHungry: 'お腹が空きすぎて休めない…' } },
+  };
+
+  const translateUi = (key) => I18nHelpers.translateUi(key);
+  assert.equal(translateUi('bubbleRestTooHungry', 'en-fallback-ignored'), '太饿了，无法休息…');
+
+  global.window.__currentLocale = 'en';
+  assert.equal(translateUi('bubbleRestTooHungry', 'zh-fallback-ignored'), 'Too hungry to rest...');
+
+  global.window.__currentLocale = 'ja';
+  assert.equal(translateUi('bubbleRestTooHungry'), 'お腹が空きすぎて休めない…');
+
+  // Explicit 2-arg call to translateUi itself still overrides locale
+  assert.equal(I18nHelpers.translateUi('bubbleRestTooHungry', 'en'), 'Too hungry to rest...');
 });

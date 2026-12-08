@@ -12,8 +12,7 @@
  *   - timeSystem: TimeSystem 实例（save/deserializePet）
  *   - skinManager: SkinManager 实例（读取当前皮肤 ID 用于存档）
  *   - dialogBubble: DialogBubble 实例（回归气泡）
- *   - getI18nUi(): () => window.I18N_UI，实时读取当前语言 UI 字典（语言切换时会被整体重新赋值，
- *     不能在构造时快照）
+ *   - getI18nUi(): 稳定的当前语言 UI 字典访问器（如 I18nHelpers.getI18nUi，内部实时按当前语言读取）
  *   - CONFIG: 全局配置对象（DECAY_INTERVAL）
  *   - now(): 可注入的墙钟时钟，默认 Date.now，测试时替换为受控时钟
  *   - isDocumentVisible(): 可注入的可见性查询，默认 document.visibilityState === 'visible'

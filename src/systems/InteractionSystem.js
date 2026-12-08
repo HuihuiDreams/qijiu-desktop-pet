@@ -19,12 +19,34 @@ class InteractionSystem {
     return Math.max(effectiveA, effectiveB);
   }
 
-  constructor(getVisualScaleForPet = null) {
-    this.getVisualScaleForPet = typeof getVisualScaleForPet === 'function' ? getVisualScaleForPet : null;
+  constructor(getVisualScaleForPetOrDeps = null) {
+    const isDepsObject = getVisualScaleForPetOrDeps !== null
+      && typeof getVisualScaleForPetOrDeps === 'object'
+      && !Array.isArray(getVisualScaleForPetOrDeps);
+    const deps = isDepsObject
+      ? getVisualScaleForPetOrDeps
+      : { getVisualScaleForPet: getVisualScaleForPetOrDeps };
+
+    this.getVisualScaleForPet = typeof deps.getVisualScaleForPet === 'function'
+      ? deps.getVisualScaleForPet
+      : null;
+    this.getDialogues = typeof deps.getDialogues === 'function' ? deps.getDialogues : null;
     this.cooldownTimer = 0; // 冷却计时器
     this.isInteracting = false; // 是否正在互动
     this.interactionTimer = 0; // 当前互动的剩余时间
     this.currentInteraction = null; // 当前正在进行的互动对象
+  }
+
+  _getDialogues() {
+    if (typeof this.getDialogues === 'function') {
+      return this.getDialogues();
+    }
+    if (typeof I18nHelpers !== 'undefined' && typeof I18nHelpers.getDialogues === 'function') {
+      return I18nHelpers.getDialogues();
+    }
+    if (typeof DIALOGUES !== 'undefined' && DIALOGUES) return DIALOGUES;
+    if (typeof window !== 'undefined' && window.DIALOGUES) return window.DIALOGUES;
+    return null;
   }
 
   /**
@@ -120,8 +142,8 @@ class InteractionSystem {
 
   getPresentation(petA, petB, interaction) {
     if (interaction.key === 'shareFood' && petB.stats.hunger + interaction.hungerB > 100) {
-      // 从 DIALOGUES.throwup 随机取台词（支持多语言），兜底用中文硬编码
-      const pool = (typeof window !== 'undefined' && window.DIALOGUES?.throwup) || null;
+      // 从对话池 throwup 随机取台词（支持多语言），兜底用中文硬编码
+      const pool = this._getDialogues()?.throwup || null;
       const pick = (arr) => (Array.isArray(arr) && arr.length > 0)
         ? arr[Math.floor(Math.random() * arr.length)]
         : null;

@@ -240,3 +240,36 @@ test('InteractionSystem.interrupt() keeps a cooldown instead of clearing it', ()
   system.interrupt();
   assert.strictEqual(system.cooldownTimer, 1234, 'an idle system keeps its remaining cooldown');
 });
+
+test('InteractionSystem - accepts deps object with getVisualScaleForPet and getDialogues without global window', () => {
+  const originalWindow = global.window;
+  delete global.window;
+  try {
+    let locale = 'zh';
+    const dialoguesByLocale = {
+      zh: { throwup: { yueqi: ['中文关心'], shenjiu: ['中文呕吐'] } },
+      ja: { throwup: { yueqi: ['日本語心配'], shenjiu: ['日本語吐き気'] } },
+    };
+    const system = new InteractionSystem({
+      getVisualScaleForPet: () => 1.5,
+      getDialogues: () => dialoguesByLocale[locale],
+    });
+    const petA = new MockPet();
+    const petB = new MockPet();
+    petB.stats.hunger = 95;
+
+    assert.strictEqual(system.getDistance(petA, petB), 0);
+    assert.deepStrictEqual(
+      system.getPresentation(petA, petB, { key: 'shareFood', hungerB: 10 }),
+      { overlayKey: 'throwup', dialogue: { yueqi: '中文关心', shenjiu: '中文呕吐' } },
+    );
+
+    locale = 'ja';
+    assert.deepStrictEqual(
+      system.getPresentation(petA, petB, { key: 'shareFood', hungerB: 10 }),
+      { overlayKey: 'throwup', dialogue: { yueqi: '日本語心配', shenjiu: '日本語吐き気' } },
+    );
+  } finally {
+    global.window = originalWindow;
+  }
+});

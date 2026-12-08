@@ -15,9 +15,8 @@
  *   - interactionSystem: InteractionSystem 实例（可选，触发时取消正在进行的自发互动）
  *   - electronAPI: window.electronAPI（dismissBreakReminder）
  *   - CONFIG: 全局配置对象（PET_SIZE）
- *   - getDialogues(): () => DIALOGUES，实时读取当前语言的对话文案池
- *     （DIALOGUES 会在语言切换时被 initDialogues() 整体重新赋值，必须每次调用时重新读取，
- *     不能在构造时快照，否则语言切换后提醒文案会停留在旧语言）
+ *   - getDialogues(): () => DIALOGUES，稳定的当前语言对话文案池访问器
+ *     （如 I18nHelpers.getDialogues，内部实时按当前语言读取，避免语言切换后停留在旧语言）
  */
 class BreakReminderPresenter {
   constructor(deps = {}) {
