@@ -113,7 +113,7 @@ static SKIN_IMAGE_SCALES = {
 ```
 
 ### 步骤 6：生成受保护皮肤密文与缓存刷新
-本项目使用受保护皮肤资产机制（[ADR-040](docs/decisions/ADR-040-encrypted-skin-assets.md)）。
+本项目使用受保护皮肤资产机制（[ADR-040](../../../docs/decisions/ADR-040-encrypted-skin-assets.md)）。
 
 ```bash
 npm run protect:assets

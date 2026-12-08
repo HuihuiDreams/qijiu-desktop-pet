@@ -23,7 +23,7 @@ test('skin-asset-pipeline skill exists with valid frontmatter', () => {
   assert.ok(links.length > 0, 'Must contain repository relative links');
   for (const link of links) {
     if (!link.startsWith('http://') && !link.startsWith('https://')) {
-      const targetPath = path.resolve(repoRoot, link.split('#')[0]);
+      const targetPath = path.resolve(path.dirname(skillPath), link.split('#')[0]);
       assert.ok(fs.existsSync(targetPath), `Linked path must exist in repo: ${link}`);
     }
   }

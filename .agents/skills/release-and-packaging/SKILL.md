@@ -15,14 +15,14 @@ description: >-
 ## 架构原则与安全防线
 
 1. **ASAR 产物内容隔离（防代码与敏感配置泄露）**
-   - 最终打包的 `app.asar` 必须经过 [`scripts/verify-package-contents.js`](scripts/verify-package-contents.js) 严密审计。
+   - 最终打包的 `app.asar` 必须经过 [`scripts/verify-package-contents.js`](../../../scripts/verify-package-contents.js) 严密审计。
    - 严禁包含 `.agents/`、`.codex/`、`.claude/`、`.kiro/`、`.skillopt-sleep/`、`.vscode/`、`.geminirules`、`AGENTS.md`、`CLAUDE.md`、`backups/`、`dist-update-test/`、`output/`、`playwright.config.js`、`security-scans/`、`test-results/`、`__pycache__/`、`.env*`、`*.log`、证书/私钥文件（`*.pfx`、`*.p12`、`*.key`、`*.pem`、`*.cer`、`*.crt`、`*.der`）、皮肤目录下的明文 WebP/PNG（`src/assets/<skin>/**/*.webp`、`src/assets/<skin>/**/*.png`；`src/assets/` 根目录的书法水印 WebP 按设计明文打包）以及仅仓库保留的托盘模板图标。
 2. **受保护皮肤资产机制**
-   - 打包前必须运行 `npm run protect:assets` 生成 `protected-assets/` 密文；`package.json` 中的 `build.files` 会主动排除 `src/assets/*/**/*.webp`、`src/assets/*/**/*.png` 与 `src/assets/iconTemplate*.png`（详见 [ADR-040](docs/decisions/ADR-040-encrypted-skin-assets.md)）。
+   - 打包前必须运行 `npm run protect:assets` 生成 `protected-assets/` 密文；`package.json` 中的 `build.files` 会主动排除 `src/assets/*/**/*.webp`、`src/assets/*/**/*.png` 与 `src/assets/iconTemplate*.png`（详见 [ADR-040](../../../docs/decisions/ADR-040-encrypted-skin-assets.md)）。
 3. **macOS 二进制执行文件名 ASCII 规范化**
-   - 在 [`scripts/afterPack.js`](scripts/afterPack.js) 中，打包后自动将 `Contents/MacOS/七九爱宠` 重命名为 `Contents/MacOS/DeskPet`，更新 `Info.plist` 的 `CFBundleExecutable` 并执行 ad-hoc 重新签名（`codesign --force --deep --sign -`），杜绝中文执行文件名引发的更新异常及 ARM64 启动崩溃（详见 [ADR-026](docs/decisions/ADR-026-macos-manual-update-executable-name.md)）。
+   - 在 [`scripts/afterPack.js`](../../../scripts/afterPack.js) 中，打包后自动将 `Contents/MacOS/七九爱宠` 重命名为 `Contents/MacOS/DeskPet`，更新 `Info.plist` 的 `CFBundleExecutable` 并执行 ad-hoc 重新签名（`codesign --force --deep --sign -`），杜绝中文执行文件名引发的更新异常及 ARM64 启动崩溃（详见 [ADR-026](../../../docs/decisions/ADR-026-macos-manual-update-executable-name.md)）。
 4. **Windows 代码签名与 PowerShell 安全边界**
-   - 打包脚本调用 PowerShell（如 `scripts/set-win-icon.ps1`）必须通过 `resolveWindowsPowerShellPath` 从 `SystemRoot` 解析绝对路径，杜绝路径劫持（详见 [ADR-020](docs/decisions/ADR-020-windows-release-and-code-signing.md) 与 [ADR-029](docs/decisions/ADR-029-security-audit-and-local-hardening.md)）。
+   - 打包脚本调用 PowerShell（如 `scripts/set-win-icon.ps1`）必须通过 `resolveWindowsPowerShellPath` 从 `SystemRoot` 解析绝对路径，杜绝路径劫持（详见 [ADR-020](../../../docs/decisions/ADR-020-windows-release-and-code-signing.md) 与 [ADR-029](../../../docs/decisions/ADR-029-security-audit-and-local-hardening.md)）。
 5. **本地预检 vs 云端 CI 的互补防线**
    - **本地技能**：执行快速自测（Fail-Fast），在提交前拦截测试失败、CHANGELOG 格式错误、ASAR 漏打文件等本地可查问题。
    - **云端 Preflight**：提供 Windows 与 macOS 真实虚拟机的并发交叉验证、Secrets 证书探测以及自动版本号同步。
@@ -79,7 +79,7 @@ npm run verify:package
 验证解包产物中无内部 Agent / IDE 目录、无本地临时产物、无 `.env*` 或证书私钥、无皮肤目录明文 WebP。
 
 ### 6. (Windows 本地可选) 验证代码签名
-若配置了本地 Windows Authenticode 证书（详见 [`docs/release-code-signing.md`](docs/release-code-signing.md)）：
+若配置了本地 Windows Authenticode 证书（详见 [`docs/release-code-signing.md`](../../../docs/release-code-signing.md)）：
 ```powershell
 npm run verify:signatures
 ```

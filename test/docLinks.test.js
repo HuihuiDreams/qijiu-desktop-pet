@@ -13,6 +13,15 @@ function listMarkdown(relativeDir) {
     .map((name) => path.join(relativeDir, name));
 }
 
+function listSkillMarkdown() {
+  const skillsDir = path.join(ROOT, '.agents', 'skills');
+  if (!fs.existsSync(skillsDir)) return [];
+  return fs.readdirSync(skillsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join('.agents', 'skills', entry.name, 'SKILL.md'))
+    .filter((relativeFile) => fs.existsSync(path.join(ROOT, relativeFile)));
+}
+
 function findBrokenRelativeLinks(relativeFile) {
   const baseDir = path.dirname(path.join(ROOT, relativeFile));
   const broken = [];
@@ -34,6 +43,9 @@ function findBrokenRelativeLinks(relativeFile) {
 test('relative links in the maintained docs resolve to existing files', () => {
   // archive/ 与 performance/ 是历史记录，不在维护范围内
   const files = [
+    'README.md',
+    'CHANGELOG.md',
+    ...listSkillMarkdown(),
     ...listMarkdown('docs'),
     ...listMarkdown(path.join('docs', 'decisions')),
     ...listMarkdown(path.join('docs', 'plan')),

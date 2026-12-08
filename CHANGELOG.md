@@ -7,6 +7,9 @@
 ### Changed
 - **设置窗口滚动条与调试脚本采用现代标准写法 (`Modern Web Guidance Legacy Scan Cleanup`)**：依据 Modern Web Guidance `legacy-scan` 结果，`src/settings.css` 中 `.settings-tabpanel` 的 `::-webkit-scrollbar*` 四条厂商前缀规则改为标准 `scrollbar-width: thin` 与 `scrollbar-color`（置于 `@supports (scrollbar-color: auto)` 内；滚动条略宽于原 5px，且不再有悬停加深效果）；`src/debug.js` 的 `areas.slice().sort(...)` 改为 `areas.toSorted(...)`。`pomodoro.html` 与 `update-progress.html` 的自定义 `role="progressbar"` 经核实属真实命中，但涉及自定义填充、光效与不确定态动画，暂未改为 `<progress>`。见 [ADR-048](docs/decisions/ADR-048-modern-web-standards-adoption.md)。
 
+### Fixed
+- **技能与更新日志相对路径断链修复及链接测试扩展 (`Broken Relative Links Fixed & docLinks Test Expanded`)**：为 [.agents/skills/release-and-packaging/SKILL.md](.agents/skills/release-and-packaging/SKILL.md)（7 处）与 [.agents/skills/skin-asset-pipeline/SKILL.md](.agents/skills/skin-asset-pipeline/SKILL.md)（1 处）中指向仓库根目录的相对链接补全 `../../../` 前缀；将 `CHANGELOG.md` 历史版本中 4 处仍指向旧 ``docs/plan/`` 路径的已归档计划链接（`time-weather-sync-plan.md`、`cangqiong-pomodoro-plan.md`、`meeting-auto-hide-plan.md`）修正为 `docs/archive/` 路径；同时扩展 `test/docLinks.test.js` 覆盖 `README.md`、`CHANGELOG.md` 与 `.agents/skills/*/SKILL.md` 的相对链接校验，并将 `test/releasePackagingSkill.test.js` 与 `test/skinAssetPipeline.test.js` 中的技能链接解析基准由 `repoRoot` 修正为 `path.dirname(skillPath)`，防止断链回流。
+
 ## [0.12.1] - 2026-12-07
 
 ### Added
@@ -770,7 +773,7 @@
   - **CSS 高性能滤镜特效**：利用 `effects.css` 中的 `filter` (brightness, saturate, contrast 等) 实现无感官消耗的晴、雨、雪、夜间全屏环境氛围变化。雨雪粒子作为后续可选增强实现时必须有节点上限，并避免高频 JS 动画循环。
   - **天气特化闲聊台词**：扩展了 `DialogBubble.js` 和 i18n 字典，使桌宠发呆闲聊时有 30% 几率随机触发与当前天气对应的台词（自带防刷屏冷却时间）。
   - **边缘场景与网络保护**：主进程中的请求失败自动进入由 TTL 制导的缓存退避窗口；禁用同步后停止后台轮询；恢复睡眠唤醒后不突发请求；实现平滑静默降级以避免弹窗打扰用户。
-  - **天气感知与时空同步计划**：新增 [time-weather-sync-plan.md](docs/plan/time-weather-sync-plan.md)，拆分本地时段、天气服务、设置入口、视觉表现、性能/失败场景和文档硬化任务。
+  - **天气感知与时空同步计划**：新增 [time-weather-sync-plan.md](docs/archive/time-weather-sync-plan.md)，拆分本地时段、天气服务、设置入口、视觉表现、性能/失败场景和文档硬化任务。
 - **城市设置独立 UI 窗口**：废弃了原托盘菜单“修改城市”直接调用 `store.openInEditor()` 暴露底层 `config.json` 的粗暴方式，新增了专用的、高颜值的城市设置浮窗 (`citySettingWindow`)。
   - **交互体验升级**：在沙箱窗口内输入城市名后，敲击回车或点击确认即可实时看到 Open-Meteo geocoding 的“查找中”、“已设置”或“未找到”的验证反馈，并在成功后自动延时关闭。
   - **视觉设计复用**：UI 样式完全复用并对齐了番茄钟的仙侠 glassmorphism 设计系统（玉色与金色渐变），确保全局设计语言统一。
@@ -780,7 +783,7 @@
 
 ### Changed
 - **托盘菜单架构重组与分类优化**：移除了之前过于零碎的分割线，将托盘菜单的所有功能按“独立功能/窗口”、“桌宠交互与控制”、“环境感知与自动化”、“系统与应用设置”以及“退出与版本”五大逻辑区块进行了重新聚合与排版，提升了设置项的视觉动线和查找效率。
-- **天气候选功能边界**：更新 [feature-ideas-plan.md](docs/plan/feature-ideas-plan.md)，将天气 / 时空同步标记为已拆分；在 [time-weather-sync-plan.md](docs/plan/time-weather-sync-plan.md) 补充 Open-Meteo 中国大陆可达性不保证、天气 provider 可替换、性能预算、失败降级和不新增逐皮肤天气素材的约束。
+- **天气候选功能边界**：更新 [feature-ideas-plan.md](docs/plan/feature-ideas-plan.md)，将天气 / 时空同步标记为已拆分；在 [time-weather-sync-plan.md](docs/archive/time-weather-sync-plan.md) 补充 Open-Meteo 中国大陆可达性不保证、天气 provider 可替换、性能预算、失败降级和不新增逐皮肤天气素材的约束。
 
 ### Fixed
 - **城市设置窗口英文布局与唤起修复**：修复英文界面 `Confirm` 按钮文字溢出边框的问题；同时在城市设置窗口被任务栏重新激活时短暂提升层级并抬到前台，随后恢复普通窗口层级，避免空输入后切走再点任务栏图标时窗口留在后方。
@@ -805,7 +808,7 @@
 ### Changed
 - **番茄钟修炼画面切换**：保留初始页两张单人打坐图；倒计时开始后改用当前皮肤的 `cultivate.webp` 单张组合图并移除角色名；静修圆满后改用 `kiss.webp`。
 - **番茄钟提示文案精简**：移除番茄钟窗口中“上次时长会自动记住 / Previous duration is remembered / 前回の時間を自動で記憶します”的辅助提示，保留上次时长自动填入行为但不再显示说明文字。
-- **番茄钟计划与架构文档同步**：更新 [cangqiong-pomodoro-plan.md](docs/plan/cangqiong-pomodoro-plan.md)、[structure.md](docs/structure.md) 和 [ADR-037](docs/decisions/ADR-037-lightweight-pomodoro-companion.md)，记录 MVP 范围、UI 设计规格、隐私边界、窗口生命周期和不检查前台窗口/URL/进程的约束。
+- **番茄钟计划与架构文档同步**：更新 [cangqiong-pomodoro-plan.md](docs/archive/cangqiong-pomodoro-plan.md)、[structure.md](docs/structure.md) 和 [ADR-037](docs/decisions/ADR-037-lightweight-pomodoro-companion.md)，记录 MVP 范围、UI 设计规格、隐私边界、窗口生命周期和不检查前台窗口/URL/进程的约束。
 - **番茄钟与打坐文案/Emoji 优化**：将托盘与打坐状态的 Emoji 替换为黑头发白皮肤的 `🧘🏻‍♂️`；番茄钟（苍穹静修）窗口的“结束本次”按钮改简称为“结束”（后进一步修改为更有修仙氛围的“提前出关 / Exit Early / 早期出関”），“收起静室”关闭按钮改为“出关”；完成语改为更符合修仙设定的“闭关结束，修为又大有精进。”；界面角色名由“岳七”、“沈九”改为正式大名“岳清源”、“沈清秋”。
 - **番茄钟多语言地道化**：同步适配中日英三语翻译，将英语中“闭关”的翻译由 Retreat 修正为仙侠地道的 Seclusion，并将日语询问时间过长的现代文案精简为文言古风的“此度の閉関、幾何ぞ”，彻底消除换行折叠问题，整体提升修仙沉浸感。
 - **番茄钟提示词精简**：根据反馈将番茄钟闭关时间输入提示词进一步改得更简洁，英语从 `How long is this seclusion?` 修改为 `Seclusion Duration`，日语从 `此度の閉関、幾何ぞ` 修改为 `閉関期間`。
@@ -833,7 +836,7 @@
 - **README 与三语说明同步实际托盘菜单**：更新 `README.md`、`readme.txt`、`readme_en.txt` 和 `readme_ja.txt`，按 `main.js` 实际托盘菜单顺序和 `src/data/i18n.js` 中日英文案统一状态面板、切换屏幕、久坐提醒、界面感知、语言、开机启动、检查更新、开发者工具、退出和版本号等菜单项说明。
 - **跨平台换行配置**：新增 `.gitattributes` 固定文本文件使用 LF，并在 [git-workflow.md](docs/git-workflow.md) 记录 Windows、WSL 和 macOS 新机器建议执行的 Git 配置，减少换行符导致的全仓库 modified 噪音。
 - **文档维护与 ADR 格式校验**：将 [ADR-036](docs/decisions/ADR-036-cp-interaction-anti-overlap.md) 统一为项目要求的 ADR 标题格式，收紧 `scripts/fix_adrs.py`，避免标题规范化时吞掉空行，并同步保持当前计划文档与已归档、已验证工作一致。
-- **会议自动隐藏测试与计划同步**：补充 `test/meetingDetector.test.js` 自动测试，覆盖 Windows 未达 UDP 阈值、macOS `pgrep`/`lsof` 路径、非支持平台 fallback，以及扫描失败时保持当前会议状态；同步更新 [meeting-auto-hide-plan.md](docs/plan/meeting-auto-hide-plan.md)，勾选已由自动测试和文档检查证明的任务，保留真实会议、EDR、CPU 和 macOS 权限等手动 QA 项。
+- **会议自动隐藏测试与计划同步**：补充 `test/meetingDetector.test.js` 自动测试，覆盖 Windows 未达 UDP 阈值、macOS `pgrep`/`lsof` 路径、非支持平台 fallback，以及扫描失败时保持当前会议状态；同步更新 [meeting-auto-hide-plan.md](docs/archive/meeting-auto-hide-plan.md)，勾选已由自动测试和文档检查证明的任务，保留真实会议、EDR、CPU 和 macOS 权限等手动 QA 项。
 - **macOS 低心境透明度调整**：在 macOS 上由于 Electron 透明窗口与系统混合渲染的差异，低心境下的半透明角色可能显得过于透明难辨。现已在 `preload.js` 中暴露 `platform` 并由 `app.js` 为 `document.body` 附加平台类，单独针对 macOS 调整了 `moodFade` 动画的 `opacity` 范围（从 `0.8 - 0.5` 优化至 `0.85 - 0.6`），防止其过高透明度，实现更和谐的视觉还原。
 - **macOS 未签名发布流程加固**：调整 Build Installers workflow 的 macOS 发布顺序，先本地构建未签名 DMG/ZIP 并校验 `七九爱宠.app` 外层中文应用名、`DeskPet` 包内可执行文件名和 `CFBundleExecutable`，校验通过后才上传 Release 资产，避免坏包在检查前进入 GitHub Release。
 
