@@ -116,7 +116,7 @@ test('ContextMenu header text does not duplicate displayName in real DOM', () =>
   };
 
   try {
-    const contextMenu = new ContextMenu({}, () => 1);
+    const contextMenu = new ContextMenu({ getVisualScaleForPoint: () => 1 });
     contextMenu.show({ id: 'yueqi', name: 'Yue Qingyuan', nickname: 'Yue Qi', isBusy: () => false }, 10, 10);
 
     const textSpan = headerEl.children.find(c => c.className === 'menu-header-text');

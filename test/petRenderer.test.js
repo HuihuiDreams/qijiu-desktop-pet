@@ -74,10 +74,13 @@ function createFakeClassList(initialClasses = []) {
 test('qi aura size follows the pet visual scale', () => {
   const appended = [];
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
-  }, null, () => 2 / 3);
+    getVisualScaleForPet: () => 2 / 3,
+  });
   const pet = {
     x: 100,
     y: 100,
@@ -110,8 +113,10 @@ test('pet hover keeps mouse events enabled until the cursor leaves', () => {
   const appended = [];
   const bodyClassList = createFakeClassList();
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
   });
   const pet = {
@@ -176,8 +181,10 @@ test('PetRenderer mouseleave does not throw and restores mouse passthrough when 
   const listeners = {};
   const appended = [];
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
   });
   const pet = {
@@ -235,8 +242,10 @@ test('PetRenderer mouseleave does not throw and restores mouse passthrough when 
 test('pet image scale is exposed as a CSS variable', () => {
   const appended = [];
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
   });
   const pet = {
@@ -295,10 +304,13 @@ test('pet image scale is exposed as a CSS variable', () => {
 test('interaction overlay image follows the pet visual scale', () => {
   const appended = [];
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
-  }, null, () => 2 / 3);
+    getVisualScaleForPet: () => 2 / 3,
+  });
   const petA = {
     x: 2600,
     y: 240,
@@ -336,8 +348,10 @@ test('interaction overlay image follows the pet visual scale', () => {
 test('interaction overlay bubbles follow the overlay visual scale', () => {
   const appended = [];
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
   });
   const overlayPos = {
@@ -384,7 +398,7 @@ test('interaction overlay bubbles follow the overlay visual scale', () => {
 });
 
 test('PetRenderer falls back to scale 1 for invalid visual and image scales', () => {
-  const renderer = new PetRenderer(null, null, () => -2);
+  const renderer = new PetRenderer({ getVisualScaleForPet: () => -2 });
 
   assert.equal(renderer.getPetVisualScale({ imageScale: 0 }), 1);
   assert.equal(renderer.getPetImageScale({ imageScale: 'not-a-number' }), 1);
@@ -398,8 +412,10 @@ test('PetRenderer falls back to scale 1 for invalid visual and image scales', ()
 test('createPetElement renders emoji pets and updates state classes', () => {
   const appended = [];
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
   });
   const pet = {
@@ -464,7 +480,7 @@ test('createPetElement renders emoji pets and updates state classes', () => {
 });
 
 test('hideOverlay fades overlay and restores pet body visibility', () => {
-  const renderer = new PetRenderer(null);
+  const renderer = new PetRenderer();
   const overlay = createFakeDomElement();
   overlay.style.opacity = '1';
   overlay.style.transform = 'scale(1)';
@@ -509,7 +525,7 @@ test('a new overlay shown during the previous overlay fade-out is the one found 
     appendChild(el) { nodes.push(el); },
     querySelectorAll() { return []; },
   };
-  const renderer = new PetRenderer(stage);
+  const renderer = new PetRenderer({ stage });
   const makePet = () => {
     const body = { style: {} };
     return { element: { querySelector: () => body }, x: 100, y: 100, size: 96, body };
@@ -576,7 +592,7 @@ test('hideOverlay clears overlay bubbles and cancels timers', () => {
       return selector === '.overlay-bubble' ? [...activeBubbles] : [];
     }
   };
-  const renderer = new PetRenderer(stage);
+  const renderer = new PetRenderer({ stage });
 
   const originalSetTimeout = global.setTimeout;
   const originalClearTimeout = global.clearTimeout;
@@ -649,8 +665,10 @@ test('setSkinPrefix cleans up previous preloads and handles load events', () => 
 test('pet image onerror fallback to emoji', () => {
   const appended = [];
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
   });
   const pet = {
@@ -690,8 +708,10 @@ test('pet image onerror fallback to emoji', () => {
 test('pet dragging updates position and limits to screen bounds', () => {
   const appended = [];
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
   });
   const pet = {
@@ -794,7 +814,7 @@ test('PetRenderer.update sets --pet-size when size changes and caches rendered s
     },
   };
 
-  const renderer = new PetRenderer({}, null, () => 1);
+  const renderer = new PetRenderer({ stage: {}, getVisualScaleForPet: () => 1 });
   const pet = {
     x: 10,
     y: 20,
@@ -823,10 +843,13 @@ test('PetRenderer.update sets --pet-size when size changes and caches rendered s
 test('PetRenderer.showOverlay scales overlay width proportionally to pet size', () => {
   const appended = [];
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
-  }, null, () => 1.5); // visualScale = 1.5
+    getVisualScaleForPet: () => 1.5,
+  }); // visualScale = 1.5
 
   const petA = { x: 100, y: 100, size: 48 };
   const petB = { x: 200, y: 100, size: 48 };
@@ -867,7 +890,7 @@ test('showOverlayBubbles lifts right bubble when interaction bubbles overlap hor
       return [];
     },
   };
-  const renderer = new PetRenderer(stage);
+  const renderer = new PetRenderer({ stage });
   const overlayPos = {
     x: 500,
     y: 300,
@@ -941,7 +964,7 @@ test('showOverlayBubbles keeps bubbles side-by-side when they do not overlap', (
       return [];
     },
   };
-  const renderer = new PetRenderer(stage);
+  const renderer = new PetRenderer({ stage });
   const overlayPos = {
     x: 500,
     y: 300,
@@ -1018,7 +1041,7 @@ test('updateOverlay dynamically adjusts overlay bubble stack offset on pet scale
     },
   };
 
-  const renderer = new PetRenderer(stage);
+  const renderer = new PetRenderer({ stage });
   const originalDocument = global.document;
   const originalSetTimeout = global.setTimeout;
   global.setTimeout = (cb) => {
@@ -1085,10 +1108,13 @@ test('updateOverlay dynamically adjusts overlay bubble stack offset on pet scale
 test('spawnOverlayQiAura scales aura center Y offset and diameter proportionally with pet size and visual scale', () => {
   const appended = [];
   const renderer = new PetRenderer({
-    appendChild(element) {
-      appended.push(element);
+    stage: {
+      appendChild(element) {
+        appended.push(element);
+      },
     },
-  }, null, () => 1.5);
+    getVisualScaleForPet: () => 1.5,
+  });
 
   const petA = { x: 100, y: 200, size: 48 };
   const petB = { x: 180, y: 200, size: 48 };
@@ -1145,7 +1171,7 @@ test('PetRenderer dirty checks transform and imageScale on update', () => {
   };
 
   let visualScaleToReturn = 1;
-  const renderer = new PetRenderer({ appendChild() {} }, null, () => visualScaleToReturn);
+  const renderer = new PetRenderer({ stage: { appendChild() {} }, getVisualScaleForPet: () => visualScaleToReturn });
   const pet = {
     id: 'testpet',
     x: 10,
@@ -1265,7 +1291,7 @@ test('showOverlayBubbles coordinates exit with getAnimations() and cleans up tim
       return selector === '.overlay-bubble' ? [...appended] : [];
     },
   };
-  const renderer = new PetRenderer(stage);
+  const renderer = new PetRenderer({ stage });
 
   const originalDocument = global.document;
   global.document = {
@@ -1335,7 +1361,7 @@ test('hideOverlay cancels active getAnimations on overlay bubbles', () => {
       return selector === '.overlay-bubble' ? [...activeBubbles] : [];
     },
   };
-  const renderer = new PetRenderer(stage);
+  const renderer = new PetRenderer({ stage });
 
   const originalDocument = global.document;
   global.document = {
@@ -1434,7 +1460,7 @@ function createDragHarness({
   global.setTimeout = (callback, delay) => { timers.push({ callback, delay }); return timers.length; };
   global.clearTimeout = () => {};
 
-  const renderer = new PetRenderer({ appendChild() {} }, null, null, canStartDrag);
+  const renderer = new PetRenderer({ stage: { appendChild() {} }, canStartDrag });
   const el = renderer.createPetElement(pet);
   if (startDrag) {
     el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
@@ -1777,4 +1803,122 @@ test('activated drag suppresses the trailing click, while stationary taps and po
   } finally {
     harness.restore();
   }
+});
+
+test('PetRenderer supports (deps = {}) constructor and injected electronAPI without window.electronAPI', () => {
+  const originalWindow = global.window;
+  const originalDocument = global.document;
+  const appended = [];
+  const docListeners = {};
+  const winListeners = {};
+  const mouseEvents = [];
+  const dragCalls = { started: 0, ended: 0 };
+  const reachableCalls = [];
+  let allowDrag = true;
+
+  const injectedStage = {
+    appendChild(el) {
+      appended.push(el);
+    },
+  };
+  const injectedApi = {
+    setIgnoreMouseEvents(...args) {
+      mouseEvents.push(args);
+    },
+    notifyDragStarted() {
+      dragCalls.started += 1;
+    },
+    notifyDragEnded() {
+      dragCalls.ended += 1;
+    },
+  };
+
+  global.document = {
+    body: { classList: createFakeClassList() },
+    createElement() {
+      const el = createFakeDomElement();
+      el.matches = () => false;
+      return el;
+    },
+    addEventListener(type, cb) {
+      docListeners[type] = cb;
+    },
+    getElementById() {
+      return createFakeElement(['hidden']);
+    },
+  };
+  global.window = {
+    innerWidth: 1200,
+    innerHeight: 800,
+    addEventListener(type, cb) {
+      winListeners[type] = cb;
+    },
+    // Intentionally omit electronAPI on window to verify injected API is used everywhere
+  };
+
+  try {
+    const renderer = new PetRenderer({
+      stage: injectedStage,
+      keepPetReachable: (p) => reachableCalls.push(p.id),
+      getVisualScaleForPet: () => 1.5,
+      canStartDrag: () => allowDrag,
+      electronAPI: injectedApi,
+    });
+    const pet = {
+      id: 'yueqi',
+      x: 100,
+      y: 120,
+      size: 96,
+      isDragging: false,
+      state: 'idle',
+      idleTimer: 0,
+      stateTimer: 0,
+      isBusy: () => false,
+      isHungry: () => false,
+      isLowMood: () => false,
+      setState(state) {
+        this.state = state;
+      },
+    };
+
+    const el = renderer.createPetElement(pet);
+    assert.equal(appended.length, 1);
+    assert.equal(el.style.transform, 'translate3d(100px, 120px, 0) scale(1.5)');
+
+    el.listeners.mouseenter();
+    assert.deepEqual(mouseEvents.at(-1), [false]);
+
+    el.listeners.mouseleave();
+    assert.deepEqual(mouseEvents.at(-1), [true, { forward: true }]);
+
+    el.listeners.mousedown({ button: 0, clientX: 50, clientY: 50, preventDefault() {} });
+    docListeners.mousemove({ clientX: 60, clientY: 55 });
+    assert.equal(pet.isDragging, true);
+    assert.equal(dragCalls.started, 1);
+    assert.deepEqual(mouseEvents.at(-1), [false, { leaseMs: 1000 }]);
+
+    allowDrag = false;
+    winListeners.blur();
+    assert.equal(pet.isDragging, false);
+    assert.equal(dragCalls.ended, 1);
+    assert.deepEqual(reachableCalls, ['yueqi']);
+    assert.deepEqual(mouseEvents.at(-1), [true, { forward: true }]);
+
+    // canStartDrag prevents new drag when false
+    el.listeners.mousedown({ button: 0, clientX: 60, clientY: 55, preventDefault() {} });
+    docListeners.mousemove({ clientX: 80, clientY: 55 });
+    assert.equal(pet.isDragging, false);
+  } finally {
+    global.window = originalWindow;
+    global.document = originalDocument;
+  }
+});
+
+test('PetRenderer constructor takes stage and electronAPI from the deps object', () => {
+  const realStage = { appendChild() {} };
+  const fakeApi = { setIgnoreMouseEvents() {} };
+  const renderer = new PetRenderer({ stage: realStage, electronAPI: fakeApi });
+  assert.equal(renderer.stage, realStage);
+  assert.equal(renderer.electronAPI, fakeApi);
+  assert.equal(new PetRenderer().stage, null);
 });

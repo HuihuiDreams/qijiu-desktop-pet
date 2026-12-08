@@ -807,3 +807,53 @@ test('ScreensaverSystem - reset(true) preserves caught bubbles while reset() rem
   delete global.DIALOGUES;
 });
 
+test('ScreensaverSystem - showCaughtBubbles reads injected getDialogues() without global DIALOGUES', () => {
+  const { documentMock } = createFakeDom();
+  global.document = documentMock;
+  delete global.DIALOGUES;
+
+  const electronAPI = createFakeElectronApi();
+  const petA = createFakePet('yueqi', 100, 100);
+  const petB = createFakePet('shenjiu', 300, 100);
+  const bubbleCalls = [];
+  let locale = 'en';
+  const pools = {
+    en: { screensaverCaught: { yueqi: ['Oh no!'], shenjiu: ['Caught!'] } },
+    ja: { screensaverCaught: { yueqi: ['しまった！'], shenjiu: ['見つかった！'] } },
+  };
+
+  try {
+    const system = new ScreensaverSystem({
+      electronAPI,
+      getPets: () => [petA, petB],
+      renderer: { stage: documentMock.body },
+      getDialogues: () => pools[locale],
+      dialogBubble: {
+        show: (pet, text, duration) => bubbleCalls.push({ pet: pet.id, text, duration }),
+        removeForPets: () => {},
+        remove: () => {},
+      },
+    });
+    system.init();
+
+    electronAPI.emitStart({ sessionId: 801, startedAt: Date.now() });
+    electronAPI.emitStop({ sessionId: 801, reason: 'input' });
+    assert.deepEqual(bubbleCalls, [
+      { pet: 'yueqi', text: 'Oh no!', duration: 4000 },
+      { pet: 'shenjiu', text: 'Caught!', duration: 4000 },
+    ]);
+
+    locale = 'ja';
+    bubbleCalls.length = 0;
+    system.reset();
+    electronAPI.emitStart({ sessionId: 802, startedAt: Date.now() });
+    electronAPI.emitStop({ sessionId: 802, reason: 'input' });
+    assert.deepEqual(bubbleCalls, [
+      { pet: 'yueqi', text: 'しまった！', duration: 4000 },
+      { pet: 'shenjiu', text: '見つかった！', duration: 4000 },
+    ]);
+  } finally {
+    delete global.document;
+  }
+});
+

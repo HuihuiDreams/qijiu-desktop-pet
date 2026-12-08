@@ -8,9 +8,8 @@
  * deps：
  *   - getPets(): 返回 [yueqi, shenjiu]（顺序固定，与 app.js 创建顺序一致）
  *   - dialogBubble: DialogBubble 实例
- *   - t(key): 实时读取 window.t 的转发函数（语言切换后 window.t 会被重新赋值，
- *     因此这里传入的必须是每次调用都重新读取 window.t 的转发函数，而不是构造时的快照）
- *   - getDialogues(): () => DIALOGUES，实时读取当前语言的对话文案池（同样因语言切换重新赋值而需要实时读取）
+ *   - t(key): 稳定的单参翻译访问器（内部实时读取当前语言字典，语言切换后引用保持不变）
+ *   - getDialogues(): () => DIALOGUES，稳定的当前语言对话文案池访问器
  */
 class AmbientDialogueSystem {
   constructor(deps = {}) {

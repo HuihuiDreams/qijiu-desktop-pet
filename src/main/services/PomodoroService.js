@@ -1,17 +1,17 @@
 /**
  * src/main/services/PomodoroService.js
  * 番茄钟会话状态机：分钟数存取、皮肤素材缓存、tick 定时器、启停会话、
- * 状态快照与推送。init(deps) 模式，优先接收显式能力回调（兼容旧整包服务对象回退）。
+ * 状态快照与推送。init(deps) 模式，通过显式能力回调注入跨模块依赖。
  *
  * @typedef {object} PomodoroServiceDeps
- * @property {() => string} [getCurrentSkinId]
- * @property {(skinId: string, filename: string) => string} [resolvePomodoroAsset]
- * @property {() => void} [enterPomodoroPetFocus]
- * @property {() => void} [restorePomodoroPetFocus]
- * @property {() => boolean} [isPomodoroAlwaysOnTop]
- * @property {() => void} [refreshTrayMenu]
- * @property {() => Promise<void>} [initStore]
- * @property {() => object|null} [getStore]
+ * @property {() => string} getCurrentSkinId
+ * @property {(skinId: string, filename: string) => string} resolvePomodoroAsset
+ * @property {() => void} enterPomodoroPetFocus
+ * @property {() => void} restorePomodoroPetFocus
+ * @property {() => boolean} isPomodoroAlwaysOnTop
+ * @property {() => void} refreshTrayMenu
+ * @property {() => Promise<void>} initStore
+ * @property {() => object|null} getStore
  * @property {object} windowManager
  */
 const { normalizePomodoroMinutes } = require('../../../ipcContracts');
@@ -31,77 +31,26 @@ function getRunningTrayMinutes(snapshot) {
     : null;
 }
 
-function getStoreInstance() {
-  if (typeof deps.getStore === 'function') return deps.getStore();
-  return deps.StoreManager?.getStore?.();
-}
-
-function initStoreInstance() {
-  if (typeof deps.initStore === 'function') return deps.initStore();
-  return deps.StoreManager?.initStore?.();
-}
-
-function resolveCurrentSkinId() {
-  if (typeof deps.getCurrentSkinId === 'function') return deps.getCurrentSkinId();
-  return deps.SkinService?.getCurrentSkinId?.();
-}
-
-function resolveAssetUrl(skinId, filename) {
-  if (typeof deps.resolvePomodoroAsset === 'function') {
-    return deps.resolvePomodoroAsset(skinId, filename);
-  }
-  return deps.SkinService?.resolvePomodoroAsset?.(skinId, filename);
-}
-
-function isAlwaysOnTop() {
-  if (typeof deps.isPomodoroAlwaysOnTop === 'function') return deps.isPomodoroAlwaysOnTop();
-  return deps.pomodoroWindowModule?.isPomodoroAlwaysOnTop?.();
-}
-
-function enterPetFocus() {
-  if (typeof deps.enterPomodoroPetFocus === 'function') {
-    deps.enterPomodoroPetFocus();
-    return;
-  }
-  deps.PetVisibilityService?.enterPomodoroPetFocus?.();
-}
-
-function restorePetFocus() {
-  if (typeof deps.restorePomodoroPetFocus === 'function') {
-    deps.restorePomodoroPetFocus();
-    return;
-  }
-  deps.PetVisibilityService?.restorePomodoroPetFocus?.();
-}
-
-function refreshTray() {
-  if (typeof deps.refreshTrayMenu === 'function') {
-    deps.refreshTrayMenu();
-    return;
-  }
-  deps.trayManager?.refreshTrayMenu?.();
-}
-
 /** @param {PomodoroServiceDeps} dependencies */
 function init(dependencies = {}) {
   deps = { ...dependencies };
 }
 
 function getStoredPomodoroMinutes() {
-  const store = getStoreInstance();
+  const store = deps.getStore();
   if (!store) return normalizePomodoroMinutes(null);
   return normalizePomodoroMinutes(store.get(POMODORO_LAST_MINUTES_KEY));
 }
 
 function savePomodoroMinutes(minutes) {
-  const store = getStoreInstance();
+  const store = deps.getStore();
   if (!store) return;
   store.set(POMODORO_LAST_MINUTES_KEY, normalizePomodoroMinutes(minutes));
 }
 
 function getPomodoroAssets() {
-  const resolvePomodoroAsset = resolveAssetUrl;
-  const currentSkinId = resolveCurrentSkinId();
+  const { resolvePomodoroAsset } = deps;
+  const currentSkinId = deps.getCurrentSkinId();
   if (cachedPomodoroAssets && cachedPomodoroAssetsSkinId === currentSkinId) {
     return cachedPomodoroAssets;
   }
@@ -121,8 +70,8 @@ function getPomodoroSnapshot(now) {
   return {
     ...snapshot,
     lastPomodoroMinutes: snapshot.durationMinutes || getStoredPomodoroMinutes(),
-    isAlwaysOnTop: isAlwaysOnTop(),
-    skinId: resolveCurrentSkinId(),
+    isAlwaysOnTop: deps.isPomodoroAlwaysOnTop(),
+    skinId: deps.getCurrentSkinId(),
     assets: getPomodoroAssets(),
   };
 }
@@ -149,26 +98,26 @@ function startPomodoroTicker() {
     sendPomodoroState();
     if (snapshot.status === 'completed') {
       stopPomodoroTicker();
-      restorePetFocus();
-      refreshTray();
+      deps.restorePomodoroPetFocus();
+      deps.refreshTrayMenu();
       return;
     }
     const currentMinutes = getRunningTrayMinutes(snapshot);
     if (currentMinutes !== null && currentMinutes !== lastTrayRemainingMinutes) {
       lastTrayRemainingMinutes = currentMinutes;
-      refreshTray();
+      deps.refreshTrayMenu();
     }
   }, 1000);
 }
 
 async function startPomodoroSession(minutes) {
-  await initStoreInstance();
+  await deps.initStore();
   const normalizedMinutes = normalizePomodoroMinutes(minutes, getStoredPomodoroMinutes());
   savePomodoroMinutes(normalizedMinutes);
   const snapshot = pomodoroSystem.start(normalizedMinutes);
-  enterPetFocus();
+  deps.enterPomodoroPetFocus();
   startPomodoroTicker();
-  refreshTray();
+  deps.refreshTrayMenu();
   sendPomodoroState();
   return snapshot;
 }
@@ -176,8 +125,8 @@ async function startPomodoroSession(minutes) {
 function stopPomodoroSession() {
   stopPomodoroTicker();
   const snapshot = pomodoroSystem.stop();
-  restorePetFocus();
-  refreshTray();
+  deps.restorePomodoroPetFocus();
+  deps.refreshTrayMenu();
   sendPomodoroState();
   return snapshot;
 }

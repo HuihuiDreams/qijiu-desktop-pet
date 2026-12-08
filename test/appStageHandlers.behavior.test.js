@@ -146,7 +146,7 @@ const GAME_LOOP_DEPS = [
   'nurtureSystemA', 'nurtureSystemB', 'yueqi', 'shenjiu', 'timeSystem', 'weatherParticleLayer',
   'weatherAwarenessSystem', 'syncBodyWeatherDataset', 'movementSystem', 'getSurfacePlatforms', 'window',
   'stageGeometry', 'MovementSystem', 'pets', 'interactionSystem', 'InteractionSystem', 'getVisualScaleForPet',
-  'renderer', 'getVisualScaleForPoint', 'DIALOGUES', 'dialogBubble', 'getWeatherEffectScale', 'contextMenu',
+  'renderer', 'getVisualScaleForPoint', 'getDialogues', 'dialogBubble', 'getWeatherEffectScale', 'contextMenu',
   'ambientDialogueSystem', 'spriteView', 'statusBar', 'scheduleGameLoop', 'console',
 ];
 const runGameLoop = new Function(
@@ -199,7 +199,7 @@ function createGameLoopScope({ screensaverActive = false } = {}) {
     getVisualScaleForPet: () => 1,
     renderer: { update: () => {}, hideOverlay: () => {} },
     getVisualScaleForPoint: () => 1,
-    DIALOGUES: {},
+    getDialogues: () => ({}),
     dialogBubble: { removeForPets: () => {} },
     getWeatherEffectScale: () => 1,
     contextMenu: {},
@@ -252,4 +252,58 @@ test('game loop hands sleep-sized gaps to offline return and steps one normal fr
   assert.deepEqual(deltasFor(calls, 'offline'), [70000]);
   assert.deepEqual(deltasFor(calls, 'movement'), [16, 16]);
   assert.deepEqual(deltasFor(calls, 'nurture'), [16, 16]);
+});
+
+test('game loop executes queuedAction via contextMenu.handleAction without mutating contextMenu.nurtureSystem', () => {
+  const { scope, errors } = createGameLoopScope();
+  scope.state.lastTime = 1000;
+  scope.shenjiu.queuedAction = 'feed';
+  const handled = [];
+  scope.contextMenu = {
+    nurtureSystem: null,
+    handleAction(action, pet) {
+      handled.push([action, pet.id]);
+    },
+  };
+
+  runGameLoop(scope, 1016);
+
+  assert.deepEqual(errors, []);
+  assert.deepEqual(handled, [['feed', 'shenjiu']]);
+  assert.equal(scope.shenjiu.queuedAction, null);
+  assert.equal(scope.contextMenu.nurtureSystem, null);
+});
+
+test('game loop overlay interaction reads dialogue pool via getDialogues() accessor', () => {
+  const { scope, errors } = createGameLoopScope();
+  scope.state.lastTime = 1000;
+  let currentLocale = 'zh';
+  const pools = {
+    zh: { hug: { yueqi: ['小九，抱一下'], shenjiu: ['……'] } },
+    en: { hug: { yueqi: ['Xiao Jiu, hug'], shenjiu: ['...'] } },
+  };
+  const overlayBubbles = [];
+  scope.getDialogues = () => pools[currentLocale];
+  scope.interactionSystem = {
+    isInteracting: true,
+    update: () => ({ key: 'hug', overlayKey: 'hug' }),
+  };
+  scope.movementSystem = {
+    ...scope.movementSystem,
+    clampPetToWalkAreas: () => {},
+    separatePetsWithinWalkAreas: () => {},
+  };
+  scope.renderer = {
+    update: () => {},
+    hideOverlay: () => {},
+    showOverlay: () => ({ x: 100, y: 100 }),
+    spawnOverlayQiAura: () => {},
+    showOverlayBubbles: (shenjiuText, yueqiText) => overlayBubbles.push({ shenjiuText, yueqiText }),
+  };
+
+  currentLocale = 'en';
+  runGameLoop(scope, 1016);
+
+  assert.deepEqual(errors, []);
+  assert.deepEqual(overlayBubbles, [{ shenjiuText: '...', yueqiText: 'Xiao Jiu, hug' }]);
 });

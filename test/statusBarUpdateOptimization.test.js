@@ -443,3 +443,51 @@ test('statusWindow.js toggles data-low in-place without .pet-status-hints or ext
   assert.equal(replaceChildrenCount, 1);
   assert.equal(resizeCount, 1);
 });
+
+test('StatusBar works via injected deps.electronAPI without global window', () => {
+  const originalWindow = global.window;
+  delete global.window;
+
+  const calls = [];
+  let closedCallback = null;
+  const electronAPI = {
+    onStatusWindowClosed(cb) {
+      closedCallback = cb;
+    },
+    showStatusWindow(snapshot) {
+      calls.push(['show', snapshot]);
+    },
+    hideStatusWindow() {
+      calls.push(['hide']);
+    },
+    updateStatusWindow(snapshot) {
+      calls.push(['update', snapshot]);
+    },
+  };
+
+  try {
+    const statusBar = new StatusBar({ electronAPI });
+    const petA = { id: 'yueqi', name: '克劳利', nickname: 'Crowley', emoji: '🐍', image: null, stats: { affection: 10, hunger: 20, qi: 30, mood: 40 } };
+    const petB = { id: 'shenjiu', name: '亚茨拉斐尔', nickname: 'Aziraphale', emoji: '🪽', image: null, stats: { affection: 50, hunger: 60, qi: 70, mood: 80 } };
+
+    statusBar.show(petA, petB);
+    statusBar.update(petA, petB);
+    petA.stats.mood = 45;
+    statusBar.update(petA, petB);
+    statusBar.hide();
+
+    assert.equal(calls.length, 3);
+    assert.equal(calls[0][0], 'show');
+    assert.equal(calls[1][0], 'update');
+    assert.equal(calls[1][1].pets[0].stats.mood, 45);
+    assert.deepEqual(calls[2], ['hide']);
+
+    statusBar.show(petA, petB);
+    assert.equal(statusBar.visible, true);
+    closedCallback();
+    assert.equal(statusBar.visible, false);
+    assert.equal(statusBar._lastSnapshotJson, null);
+  } finally {
+    global.window = originalWindow;
+  }
+});

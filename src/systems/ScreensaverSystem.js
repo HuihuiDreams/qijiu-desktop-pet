@@ -20,6 +20,7 @@ class ScreensaverSystem {
       : null;
     this.skinManager = deps.skinManager || null;
     this.particleLayer = deps.particleLayer || null;
+    this.getDialogues = typeof deps.getDialogues === 'function' ? deps.getDialogues : null;
     this.onScreensaverEnd = typeof deps.onScreensaverEnd === 'function' ? deps.onScreensaverEnd : null;
 
     this.state = 'inactive';
@@ -469,9 +470,18 @@ class ScreensaverSystem {
     }
   }
 
+  _getDialogues() {
+    if (typeof this.getDialogues === 'function') {
+      return this.getDialogues();
+    }
+    return (typeof DIALOGUES !== 'undefined' && DIALOGUES)
+      || (typeof window !== 'undefined' && window.DIALOGUES)
+      || null;
+  }
+
   /**
    * 在两只宠物头顶分别弹出"被抓包"对话气泡。
-   * 文案来自 `DIALOGUES.screensaverCaught.{yueqi,shenjiu}`，由各语言 i18n 字典提供。
+   * 文案优先读取注入的 `getDialogues()`，未注入时回退到全局 `DIALOGUES.screensaverCaught.{yueqi,shenjiu}`。
    */
   showCaughtBubbles() {
     if (!this.dialogBubble || typeof this.dialogBubble.show !== 'function') return;
@@ -479,9 +489,7 @@ class ScreensaverSystem {
     const pets = this.getPets();
     if (!Array.isArray(pets) || pets.length === 0) return;
 
-    const dialogues = (typeof DIALOGUES !== 'undefined' && DIALOGUES)
-      || (typeof window !== 'undefined' && window.DIALOGUES)
-      || null;
+    const dialogues = this._getDialogues();
     const caught = dialogues && dialogues.screensaverCaught ? dialogues.screensaverCaught : null;
     if (!caught) return;
 

@@ -5,14 +5,19 @@
  * instead of trying to drag a DOM overlay inside the transparent pet window.
  */
 class StatusBar {
-  constructor() {
+  constructor(deps = {}) {
+    this.electronAPI = deps?.electronAPI ?? null;
     this.visible = false;
     this._lastSnapshotJson = null;
 
-    window.electronAPI.onStatusWindowClosed(() => {
+    this._getElectronAPI()?.onStatusWindowClosed?.(() => {
       this.visible = false;
       this._lastSnapshotJson = null;
     });
+  }
+
+  _getElectronAPI() {
+    return this.electronAPI ?? (typeof window !== 'undefined' ? window.electronAPI : null);
   }
 
   createSnapshot(petA, petB) {
@@ -37,13 +42,13 @@ class StatusBar {
     this.visible = true;
     const snapshot = this.createSnapshot(petA, petB);
     this._lastSnapshotJson = JSON.stringify(snapshot);
-    window.electronAPI.showStatusWindow(snapshot);
+    this._getElectronAPI()?.showStatusWindow?.(snapshot);
   }
 
   hide() {
     this.visible = false;
     this._lastSnapshotJson = null;
-    window.electronAPI.hideStatusWindow();
+    this._getElectronAPI()?.hideStatusWindow?.();
   }
 
   toggle(petA, petB) {
@@ -62,7 +67,7 @@ class StatusBar {
       return;
     }
     this._lastSnapshotJson = json;
-    window.electronAPI.updateStatusWindow(snapshot);
+    this._getElectronAPI()?.updateStatusWindow?.(snapshot);
   }
 }
 

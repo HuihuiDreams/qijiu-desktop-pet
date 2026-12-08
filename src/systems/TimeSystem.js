@@ -2,10 +2,15 @@
  * TimeSystem — 时间系统，管理状态的保存/加载以及离线时间带来的属性衰减计算。
  */
 class TimeSystem {
-  constructor() {
+  constructor(deps = {}) {
+    this.electronAPI = deps?.electronAPI ?? null;
     this.lastSaveTime = Date.now();
     this.saveInterval = 60000; // 每 60 秒自动保存一次
     this.saveAccumulator = 0;
+  }
+
+  _getElectronAPI() {
+    return this.electronAPI ?? (typeof window !== 'undefined' ? window.electronAPI : null);
   }
 
   /**
@@ -79,7 +84,7 @@ class TimeSystem {
       savedAt: Date.now(),
       lastVisibleTime: lastVisibleTime ?? Date.now()
     };
-    const result = await window.electronAPI.saveData('petState', data);
+    const result = await this._getElectronAPI().saveData('petState', data);
     if (result === false) {
       return false;
     }
@@ -91,7 +96,7 @@ class TimeSystem {
    * 加载保存的状态。返回 { petAData, petBData, offlineMs } 或者 null。
    */
   async load() {
-    const data = await window.electronAPI.loadData('petState');
+    const data = await this._getElectronAPI().loadData('petState');
     if (!data) return null;
     return {
       petAData: data.petA,

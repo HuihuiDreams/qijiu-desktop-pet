@@ -1,30 +1,53 @@
 /**
  * ContextMenu — 用于宠物互动的自定义右键菜单。
- * 所有动态字符串均通过 window.t() 获取以支持多语言。
+ * 支持通过 deps 注入 t()、electronAPI、养成系统与 UI 展示回调。
  */
+const NURTURE_ACTIONS = new Set(['feed', 'meditate', 'pet', 'rest']);
+
 class ContextMenu {
-  constructor(nurtureSystem, getVisualScaleForPoint = null, getMenuBoundsForPet = null) {
-    this.nurtureSystem = nurtureSystem;
-    this.getVisualScaleForPoint = typeof getVisualScaleForPoint === 'function' ? getVisualScaleForPoint : null;
-    this.getMenuBoundsForPet = typeof getMenuBoundsForPet === 'function' ? getMenuBoundsForPet : null;
+  constructor(deps = {}) {
+    this.nurtureSystem = deps.nurtureSystem ?? null;
+    this.getNurtureSystem = typeof deps.getNurtureSystem === 'function' ? deps.getNurtureSystem : null;
+    this.showBubble = typeof deps.showBubble === 'function' ? deps.showBubble : null;
+    this.spawnEffect = typeof deps.spawnEffect === 'function' ? deps.spawnEffect : null;
+    this.getVisualScaleForPoint = typeof deps.getVisualScaleForPoint === 'function' ? deps.getVisualScaleForPoint : null;
+    this.getMenuBoundsForPet = typeof deps.getMenuBoundsForPet === 'function' ? deps.getMenuBoundsForPet : null;
     this.menuEl = document.getElementById('context-menu');
     this.headerEl = document.getElementById('menu-header');
     this.currentPet = null;
-    this.onStatusClick = null; // 状态按钮点击回调
+    this.onStatusClick = typeof deps.onStatusClick === 'function' ? deps.onStatusClick : null; // 状态按钮点击回调
+    this.t = typeof deps.t === 'function' ? deps.t : null;
+    this.electronAPI = deps.electronAPI ?? null;
 
     this.setupEvents();
 
     // 当鼠标悬停在菜单上时，保持禁用点击穿透
     this.menuEl.addEventListener('mouseenter', () => {
       if (this.isOpen()) {
-        window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
+        this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
       }
     });
     this.menuEl.addEventListener('mousemove', () => {
       if (this.isOpen()) {
-        window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
+        this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
       }
     });
+  }
+
+  _getElectronAPI() {
+    return this.electronAPI ?? (typeof window !== 'undefined' ? window.electronAPI : null);
+  }
+
+  _getTranslator() {
+    if (typeof this.t === 'function') return this.t;
+    return typeof window !== 'undefined' && typeof window.t === 'function' ? window.t : null;
+  }
+
+  _resolveNurtureSystem(pet) {
+    if (typeof this.getNurtureSystem === 'function') {
+      return this.getNurtureSystem(pet);
+    }
+    return this.nurtureSystem;
   }
 
   static clampPosition(value, itemSize, boundsStart, boundsSize, margin) {
@@ -195,10 +218,11 @@ class ContextMenu {
     this.menuEl.classList.remove('context-menu--yueqi', 'context-menu--shenjiu');
     this.menuEl.classList.add(`context-menu--${pet.id}`);
 
+    const translateFn = this._getTranslator();
     const nameKey = 'name' + pet.id.charAt(0).toUpperCase() + pet.id.slice(1);
     const nicknameKey = 'nickname' + pet.id.charAt(0).toUpperCase() + pet.id.slice(1);
-    const name = window.t && window.t(nameKey) !== nameKey ? window.t(nameKey) : pet.name;
-    const nickname = window.t && window.t(nicknameKey) !== nicknameKey ? window.t(nicknameKey) : pet.nickname;
+    const name = translateFn && translateFn(nameKey) !== nameKey ? translateFn(nameKey) : pet.name;
+    const nickname = translateFn && translateFn(nicknameKey) !== nicknameKey ? translateFn(nicknameKey) : pet.nickname;
     const displayName = name || nickname || '';
 
     this.headerEl.textContent = '';
@@ -221,8 +245,8 @@ class ContextMenu {
     this.headerEl.appendChild(textSpan);
 
     const translate = (key, fallback) => {
-      if (window.t) {
-        const translated = window.t(key);
+      if (translateFn) {
+        const translated = translateFn(key);
         if (translated && translated !== key) return translated;
       }
       return fallback;
@@ -230,7 +254,7 @@ class ContextMenu {
 
     // 先刷新带 data-i18n 属性的菜单标签，再按当前角色覆写个性化条目与紧急状态
     this.menuEl.querySelectorAll('[data-i18n]').forEach(el => {
-      if (window.t) el.textContent = window.t(el.dataset.i18n);
+      if (translateFn) el.textContent = translateFn(el.dataset.i18n);
     });
 
     // 动态更新抚摸/关怀动作的菜单文本（语言敏感）
@@ -238,13 +262,13 @@ class ContextMenu {
     if (petActionEl) {
       const key = pet.id === 'shenjiu' ? 'petShenjiu' : 'petYueqi';
       const petLabelEl = petActionEl.querySelector?.('.menu-item-label') || petActionEl;
-      petLabelEl.textContent = window.t ? window.t(key) : (pet.id === 'shenjiu' ? '🤚 恶魔偏宠' : '🤚 天使关怀');
+      petLabelEl.textContent = translateFn ? translateFn(key) : (pet.id === 'shenjiu' ? '🤚 恶魔偏宠' : '🤚 天使关怀');
     }
 
     const meditateActionEl = this.menuEl.querySelector('.menu-item[data-action="meditate"]');
     if (meditateActionEl) {
       const key = pet.id === 'shenjiu' ? 'meditateShenjiu' : 'meditateYueqi';
-      const text = window.t ? window.t(key) : null;
+      const text = translateFn ? translateFn(key) : null;
       if (text && text !== key) {
         const meditateLabelEl = meditateActionEl.querySelector?.('.menu-item-label') || meditateActionEl;
         meditateLabelEl.textContent = text;
@@ -332,7 +356,7 @@ class ContextMenu {
     this.menuEl.style.top = `${posY}px`;
 
     // 确保窗口进入交互模式（保持租期）
-    window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
+    this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
   }
 
   hide() {
@@ -351,11 +375,11 @@ class ContextMenu {
     // 若直接恢复穿透，下一次点击会落到宠物下方的应用。保持可交互（不带 leaseMs，
     // 同时取消菜单的 10 秒租约），交给宠物的 mouseleave 恢复穿透。
     if (document.querySelector?.('.pet:hover')) {
-      window.electronAPI?.setIgnoreMouseEvents?.(false);
+      this._getElectronAPI()?.setIgnoreMouseEvents?.(false);
       return;
     }
     document.body?.classList?.remove('weather-interaction-muted');
-    window.electronAPI?.setIgnoreMouseEvents?.(true, { forward: true });
+    this._getElectronAPI()?.setIgnoreMouseEvents?.(true, { forward: true });
   }
 
   handleAction(action, targetPet = null) {
@@ -368,45 +392,51 @@ class ContextMenu {
       return;
     }
 
-    const t = (key, fallback) => (window.t ? window.t(key) : fallback);
+    const translate = this._getTranslator();
+    const t = (key, fallback) => (translate ? translate(key) : fallback);
+    const nurtureSystem = this._resolveNurtureSystem(pet);
+    if (NURTURE_ACTIONS.has(action) && !nurtureSystem) {
+      console.warn(`[ContextMenu] 缺少养成系统，已忽略动作: ${action}`);
+      return;
+    }
 
     switch (action) {
       case 'feed':
-        if (this.nurtureSystem.feed(pet)) {
+        if (nurtureSystem.feed(pet)) {
           const feedBubble = pet.id === 'yueqi'
             ? t('bubbleFeedYueqi', '（大口咀嚼中…）')
             : t('bubbleFeedShenjiu', '（优雅品尝）…美味至极。');
-          if (pet._showBubble) pet._showBubble(feedBubble);
-          if (pet._spawnEffect) pet._spawnEffect('🍎', 'feed');
+          this.showBubble?.(pet, feedBubble);
+          this.spawnEffect?.(pet, '🍎', 'feed');
         }
         break;
       case 'meditate':
-        if (this.nurtureSystem.meditate(pet)) {
+        if (nurtureSystem.meditate(pet)) {
           const meditateBubble = pet.id === 'yueqi'
             ? t('bubbleMeditateYueqi', '（拿着喷水壶严肃巡视）长快点！听到没有！')
             : t('bubbleMeditateShenjiu', '（翻开泛黄的初版本）…真是无可替代的文字。');
-          if (pet._showBubble) pet._showBubble(meditateBubble);
-          if (pet._spawnEffect) pet._spawnEffect('✨', 'meditate');
+          this.showBubble?.(pet, meditateBubble);
+          this.spawnEffect?.(pet, '✨', 'meditate');
         }
         break;
       case 'pet':
-        if (this.nurtureSystem.headPat(pet)) {
+        if (nurtureSystem.headPat(pet)) {
           const patBubble = pet.id === 'yueqi'
             ? t('bubblePetYueqi', '（故作冷哼，却悄悄把头蹭过来）')
             : t('bubblePetShenjiu', '哦，你真是太体贴了，亲爱的。');
-          if (pet._showBubble) pet._showBubble(patBubble);
-          if (pet._spawnEffect) pet._spawnEffect('💕', 'pet');
+          this.showBubble?.(pet, patBubble);
+          this.spawnEffect?.(pet, '💕', 'pet');
         }
         break;
       case 'rest':
-        if (this.nurtureSystem.rest(pet)) {
+        if (nurtureSystem.rest(pet)) {
           const restBubble = pet.id === 'yueqi'
             ? t('bubbleRestYueqi', '（窝在沙发里补眠…）')
             : t('bubbleRestShenjiu', '（靠在扶手椅上假寐）');
-          if (pet._showBubble) pet._showBubble(restBubble);
-          if (pet._spawnEffect) pet._spawnEffect('💤', 'rest');
+          this.showBubble?.(pet, restBubble);
+          this.spawnEffect?.(pet, '💤', 'rest');
         } else {
-          if (pet._showBubble) pet._showBubble(t('bubbleRestTooHungry', '太饿了，无法休息…'));
+          this.showBubble?.(pet, t('bubbleRestTooHungry', '太饿了，无法休息…'));
         }
         break;
       case 'status':

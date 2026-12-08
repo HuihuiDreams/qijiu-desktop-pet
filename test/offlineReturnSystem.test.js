@@ -656,3 +656,29 @@ test('macOS Dark Wake settles decay while hidden and shows overdue return greeti
     assert.equal(saveCalls.length, 2);
   });
 });
+
+test('OfflineReturnSystem picks up live locale switches through stable getI18nUi accessor', () => {
+  withStubbedSetTimeout((scheduled) => {
+    const fourHoursMs = 4 * 3_600_000;
+    let locale = 'zh';
+    const uiMap = {
+      zh: { returnYueqi: (n) => `走了${n}个小时`, returnShenjiu: '终于回来了' },
+      ja: { returnYueqi: (n) => `${n}時間ぶり`, returnShenjiu: 'やっと戻ったか' },
+    };
+    const { deps, dialogBubbleCalls } = makeDeps({
+      now: () => 20_000_000,
+      initialLastVisibleTime: 20_000_000 - fourHoursMs,
+      getI18nUi: () => uiMap[locale],
+    });
+    const system = new OfflineReturnSystem(deps);
+
+    locale = 'ja';
+    system.handleOfflineReturn(1000);
+    scheduled.forEach((s) => s.cb());
+
+    assert.deepEqual(dialogBubbleCalls, [
+      { pet: 'yueqi', text: '4時間ぶり', duration: 4000 },
+      { pet: 'shenjiu', text: 'やっと戻ったか', duration: 4000 },
+    ]);
+  });
+});

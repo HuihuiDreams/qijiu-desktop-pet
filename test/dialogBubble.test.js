@@ -574,3 +574,57 @@ for (const scale of [1, 2 / 3, 1.5]) {
   });
 }
 
+test('DialogBubble uses injected getDialogues() and reflects dynamic locale changes without global DIALOGUES', () => {
+  withFakeDocument(() => {
+    const originalDialogues = global.DIALOGUES;
+    const originalConfig = global.CONFIG;
+    delete global.DIALOGUES;
+    global.CONFIG = { INTERACTION_DURATION: 4000 };
+
+    let currentLocale = 'zh';
+    const pools = {
+      zh: {
+        idle: { yueqi: ['中文闲聊'] },
+        hungry: { yueqi: ['饿了'] },
+        greet: { yueqi: ['你好'], shenjiu: ['嗯'] },
+      },
+      en: {
+        idle: { yueqi: ['English chatter'] },
+        hungry: { yueqi: ['Hungry'] },
+        greet: { yueqi: ['Hello'], shenjiu: ['Hmph'] },
+      },
+    };
+
+    try {
+      const dialogBubble = new DialogBubble({ getDialogues: () => pools[currentLocale] });
+      const yueqi = {
+        id: 'yueqi',
+        x: 100,
+        size: 96,
+        element: createFakeElement(),
+        isHungry: () => true,
+        isLowQi: () => false,
+        isLowMood: () => false,
+      };
+      const shenjiu = { id: 'shenjiu', x: 260, size: 96, element: createFakeElement() };
+
+      dialogBubble.showIdleChatter(yueqi);
+      assert.equal(dialogBubble.activeBubbles.get('yueqi').textContent, '中文闲聊');
+
+      currentLocale = 'en';
+      dialogBubble.showIdleChatter(yueqi);
+      assert.equal(dialogBubble.activeBubbles.get('yueqi').textContent, 'English chatter');
+
+      dialogBubble.showStatWarning(yueqi);
+      assert.equal(dialogBubble.activeBubbles.get('yueqi').textContent, 'Hungry');
+
+      dialogBubble.showInteraction(yueqi, shenjiu, 'greet');
+      assert.equal(dialogBubble.activeBubbles.get('yueqi').textContent, 'Hello');
+      assert.equal(dialogBubble.activeBubbles.get('shenjiu').textContent, 'Hmph');
+    } finally {
+      global.DIALOGUES = originalDialogues;
+      global.CONFIG = originalConfig;
+    }
+  });
+});
+

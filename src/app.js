@@ -32,12 +32,17 @@
   const platform = window.electronAPI.platform || 'win32';
   document.body.classList.add(`platform-${platform}`);
 
-  // 建立 window.t() 翻译函数
-  window.t = (key) => I18nHelpers.translateUi(key);
+  // 稳定的语言与文案访问器（内部实时读取 window.__currentLocale / I18N，
+  // 语言切换后引用不变，避免各模块持有的回调快照过期；translateUi 固定为单参包装，
+  // 防止调用方的 fallback 误传给 I18nHelpers.translateUi 的第二参数 locale）
+  const translateUi = (key) => I18nHelpers.translateUi(key);
+  const getI18nUi = () => I18nHelpers.getI18nUi();
+  const getDialogues = () => I18nHelpers.getDialogues();
+  window.t = translateUi;
 
-  // 建立 window.I18N_UI （气泡等需要函数类型字符串的入口）
+  // 同步 window.I18N_UI / window.DIALOGUES 只读兼容别名（供 debug.js 等消费）并刷新静态 DOM
   const updateI18nRefs = () => {
-    window.I18N_UI = I18nHelpers.getI18nUi();
+    window.I18N_UI = getI18nUi();
     if (typeof initDialogues === 'function') {
       initDialogues(window.__currentLocale);
     }
@@ -71,12 +76,13 @@
   let breakReminderPresenter = null;
   let screensaverSystem = null;
   const stage = document.getElementById('pet-stage');
-  const renderer = new PetRenderer(
+  const renderer = new PetRenderer({
     stage,
     keepPetReachable,
     getVisualScaleForPet,
-    () => !(screensaverSystem?.isActive?.() || breakReminderPresenter?.isActive?.()),
-  );
+    canStartDrag: () => !(screensaverSystem?.isActive?.() || breakReminderPresenter?.isActive?.()),
+    electronAPI: window.electronAPI,
+  });
   const spriteView = new SpriteView();
   const movementSystem = new MovementSystem(stageGeometry.width, stageGeometry.height);
   const windowAwarenessSystem = new WindowAwarenessSystem(window.electronAPI, {
@@ -89,8 +95,8 @@
   }
   const nurtureSystemA = new NurtureSystem();
   const nurtureSystemB = new NurtureSystem();
-  const interactionSystem = new InteractionSystem(getVisualScaleForPet);
-  const timeSystem = new TimeSystem();
+  const interactionSystem = new InteractionSystem({ getVisualScaleForPet, getDialogues });
+  const timeSystem = new TimeSystem({ electronAPI: window.electronAPI });
   const skinManager = new SkinManager();
   let isUserPaused = false;
   let isVisible = true;
@@ -220,10 +226,18 @@
   shenjiu.idleTimer = movementSystem.randomIdleDuration();
 
   // === 初始化 UI ===
-  const contextMenu = new ContextMenu(null, getVisualScaleForPoint); // 我们将在后续为每个宠物设置养成系统
-  contextMenu.getMenuBoundsForPet = getMenuBoundsForPet;
-  const statusBar = new StatusBar();
-  const dialogBubble = new DialogBubble();
+  const statusBar = new StatusBar({ electronAPI: window.electronAPI });
+  const dialogBubble = new DialogBubble({ getDialogues });
+  const contextMenu = new ContextMenu({
+    getNurtureSystem: (pet) => (pet?.id === 'yueqi' ? nurtureSystemA : nurtureSystemB),
+    showBubble: (pet, text) => dialogBubble.show(pet, text),
+    spawnEffect: (pet, _emoji, tone) => renderer.spawnQiAura(pet, tone),
+    onStatusClick: () => statusBar.toggle(yueqi, shenjiu),
+    getVisualScaleForPoint,
+    getMenuBoundsForPet,
+    t: translateUi,
+    electronAPI: window.electronAPI,
+  });
   const weatherParticleLayer = new WeatherParticleLayer(document.body, CONFIG);
 
   const skinTargets = {
@@ -240,7 +254,7 @@
     timeSystem,
     skinManager,
     dialogBubble,
-    getI18nUi: () => window.I18N_UI,
+    getI18nUi,
     CONFIG,
     isScreensaverActive: () => screensaverSystem.isActive(),
   });
@@ -273,8 +287,8 @@
   const ambientDialogueSystem = new AmbientDialogueSystem({
     getPets: () => pets,
     dialogBubble,
-    t: (key) => window.t(key),
-    getDialogues: () => DIALOGUES,
+    t: translateUi,
+    getDialogues,
     canShowAmbientBubble,
   });
 
@@ -289,7 +303,7 @@
     interactionSystem,
     electronAPI: window.electronAPI,
     CONFIG,
-    getDialogues: () => DIALOGUES,
+    getDialogues,
   });
 
   const screensaverParticleLayer = new ScreensaverParticleLayer(document.body);
@@ -304,6 +318,7 @@
     clearInteractionOverlay,
     skinManager,
     particleLayer: screensaverParticleLayer,
+    getDialogues,
     // 屏保结束的事件钩子：屏保结束时事件驱动 flush 回归气泡，不依赖游戏循环。
     onScreensaverEnd: () => offlineReturnSystem.flushPendingReturnBubble(),
   });
@@ -314,21 +329,11 @@
   renderer.createPetElement(shenjiu);
   await Promise.all([spriteView.attach(yueqi), spriteView.attach(shenjiu)]);
 
-  // === 将 UI 辅助方法附加到宠物实例上 ===
-  yueqi._showBubble = (text) => dialogBubble.show(yueqi, text);
-  shenjiu._showBubble = (text) => dialogBubble.show(shenjiu, text);
-  yueqi._spawnEffect = (_emoji, tone) => renderer.spawnQiAura(yueqi, tone);
-  shenjiu._spawnEffect = (_emoji, tone) => renderer.spawnQiAura(shenjiu, tone);
-
   // === 右键菜单处理 ===
   [yueqi, shenjiu].forEach(pet => {
     pet.element.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       e.stopPropagation();
-
-      // 为当前宠物设置正确的养成系统
-      const ns = pet.id === 'yueqi' ? nurtureSystemA : nurtureSystemB;
-      contextMenu.nurtureSystem = ns;
       contextMenu.show(pet, e.clientX, e.clientY);
     });
 
@@ -350,11 +355,6 @@
       }
     });
   });
-
-  // === 状态面板回调 ===
-  contextMenu.onStatusClick = () => {
-    statusBar.toggle(yueqi, shenjiu);
-  };
 
   // === IPC 监听器 (监听来自主进程的消息) ===
   window.electronAPI.onToggleStatusPanel(() => {
@@ -594,7 +594,7 @@
               const overlayPos = renderer.showOverlay(yueqi, shenjiu, overlayKey);
               renderer.spawnOverlayQiAura(overlayPos, overlayKey, getVisualScaleForPoint);
 
-              const pool = DIALOGUES[interaction.key];
+              const pool = getDialogues()?.[interaction.key];
               const shenjuText = interaction.dialogue?.shenjiu || (pool?.shenjiu?.length
                 ? pool.shenjiu[Math.floor(Math.random() * pool.shenjiu.length)]
                 : null);
@@ -622,11 +622,10 @@
             isInteracting: interactionSystem.isInteracting,
           });
 
-          [ { pet: yueqi, ns: nurtureSystemA }, { pet: shenjiu, ns: nurtureSystemB } ].forEach(({ pet, ns }) => {
+          pets.forEach((pet) => {
             if (pet.state === 'idle' && pet.queuedAction) {
               const action = pet.queuedAction;
               pet.queuedAction = null;
-              contextMenu.nurtureSystem = ns;
               contextMenu.handleAction(action, pet);
             }
           });

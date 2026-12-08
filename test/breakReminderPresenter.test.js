@@ -338,3 +338,25 @@ test('handleTriggered preserves the remaining cooldown when no interaction was r
     assert.equal(interactionSystem.cooldownTimer, 12000);
   });
 });
+
+test('BreakReminderPresenter reads updated locale pool via stable getDialogues() without re-instantiation', () => {
+  withStubbedTimers(({ runDueByDelay }) => {
+    let locale = 'zh';
+    const pools = {
+      zh: { breakReminder: { yueqi: ['休息一下'], shenjiu: ['别坐太久'] } },
+      en: { breakReminder: { yueqi: ['Take a break'], shenjiu: ['Move around'] } },
+    };
+    const { deps, dialogBubbleCalls } = makeDeps({ getDialogues: () => pools[locale] });
+    const presenter = new BreakReminderPresenter(deps);
+
+    locale = 'en';
+    presenter.handleTriggered({});
+    runDueByDelay(300);
+    runDueByDelay(800);
+
+    assert.deepEqual(dialogBubbleCalls.show, [
+      { pet: 'yueqi', text: 'Take a break', duration: 18000 },
+      { pet: 'shenjiu', text: 'Move around', duration: 17500 },
+    ]);
+  });
+});

@@ -38,9 +38,13 @@ test('AmbientDialogueSystem receives this gate', () => {
   const optionsBody = extractBlockBody('const ambientDialogueSystem = new AmbientDialogueSystem({');
   const buildOptions = new Function(
     'scope',
-    `const { pets, dialogBubble, window, DIALOGUES, canShowAmbientBubble } = scope;\nreturn ({${optionsBody}});`,
+    `const { pets, dialogBubble, translateUi, getDialogues, canShowAmbientBubble } = scope;\nreturn ({${optionsBody}});`,
   );
   const gate = () => true;
-  const options = buildOptions({ pets: [], dialogBubble: {}, window: { t: () => '' }, DIALOGUES: {}, canShowAmbientBubble: gate });
+  const translateUi = (key) => key;
+  const getDialogues = () => ({});
+  const options = buildOptions({ pets: [], dialogBubble: {}, translateUi, getDialogues, canShowAmbientBubble: gate });
+  assert.equal(options.t, translateUi);
+  assert.equal(options.getDialogues, getDialogues);
   assert.equal(options.canShowAmbientBubble, gate);
 });

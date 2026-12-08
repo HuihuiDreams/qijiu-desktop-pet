@@ -84,7 +84,7 @@ test('scale preview and cancel resize the active overlay and bubbles without res
   pets[1].x = 200;
   pets.forEach((pet) => { pet.y = 300; });
   const dpi = 2 / 3;
-  const renderer = new PetRenderer(stage, null, () => dpi);
+  const renderer = new PetRenderer({ stage, getVisualScaleForPet: () => dpi });
   const initialPos = renderer.showOverlay(...pets, 'hug');
   renderer.showOverlayBubbles('left text', 'right text', initialPos, 2000);
   const [overlay, leftBubble, rightBubble] = elements;

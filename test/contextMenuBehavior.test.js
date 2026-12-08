@@ -161,7 +161,6 @@ function withContextMenuHarness(callback) {
 }
 
 function createPet(overrides = {}) {
-  const calls = [];
   return {
     id: 'yueqi',
     x: 100,
@@ -172,19 +171,15 @@ function createPet(overrides = {}) {
     image: 'pet.webp',
     emoji: ':)',
     isBusy: () => false,
-    _showBubble(message) {
-      calls.push(['bubble', message]);
-    },
-    _spawnEffect(symbol, kind) {
-      calls.push(['effect', symbol, kind]);
-    },
-    calls,
     ...overrides,
   };
 }
 
 test('ContextMenu.show renders a localized pet header and enables busy-state disabling', () => withContextMenuHarness(({ menu, header, items, i18nItem, bodyClassList }) => {
-  const contextMenu = new ContextMenu({}, () => 1.25, () => ({ x: 0, y: 0, width: 800, height: 600 }));
+  const contextMenu = new ContextMenu({
+    getVisualScaleForPoint: () => 1.25,
+    getMenuBoundsForPet: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+  });
   const pet = createPet({ isBusy: () => true });
 
   contextMenu.show(pet, 120, 180);
@@ -210,8 +205,15 @@ test('ContextMenu.show renders a localized pet header and enables busy-state dis
   assert.equal(items.find((item) => item.dataset.action === 'feed').getAttribute('aria-disabled'), null);
 }));
 
-test('ContextMenu.hide restores click-through directly', () => withContextMenuHarness(({ menu, mouseCalls, bodyClassList }) => {
-  const contextMenu = new ContextMenu({});
+test('ContextMenu.hide restores click-through directly', () => withContextMenuHarness(({ menu, bodyClassList }) => {
+  const mouseCalls = [];
+  const contextMenu = new ContextMenu({
+    electronAPI: {
+      setIgnoreMouseEvents(...args) {
+        mouseCalls.push(args);
+      },
+    },
+  });
   contextMenu.currentPet = createPet();
   menu.classList.remove('hidden');
 
@@ -223,13 +225,20 @@ test('ContextMenu.hide restores click-through directly', () => withContextMenuHa
   assert.deepEqual(mouseCalls.at(-1), [true, { forward: true }]);
 }));
 
-test('ContextMenu.hide keeps the window interactive while the pointer is still over a pet', () => withContextMenuHarness(({ menu, mouseCalls, bodyClassList }) => {
+test('ContextMenu.hide keeps the window interactive while the pointer is still over a pet', () => withContextMenuHarness(({ menu, bodyClassList }) => {
+  const mouseCalls = [];
   const selectors = [];
   global.document.querySelector = (selector) => {
     selectors.push(selector);
     return selector === '.pet:hover' ? {} : null;
   };
-  const contextMenu = new ContextMenu({});
+  const contextMenu = new ContextMenu({
+    electronAPI: {
+      setIgnoreMouseEvents(...args) {
+        mouseCalls.push(args);
+      },
+    },
+  });
   contextMenu.show(createPet(), 120, 180);
 
   contextMenu.hide();
@@ -242,65 +251,106 @@ test('ContextMenu.hide keeps the window interactive while the pointer is still o
   assert.equal(bodyClassList.contains('weather-interaction-muted'), true);
 }));
 
-test('ContextMenu.handleAction runs nurture actions and status callbacks', () => withContextMenuHarness(() => {
+test('ContextMenu.handleAction runs nurture actions, too-hungry rest fallback, and status callbacks via deps', () => withContextMenuHarness(() => {
   const nurtureCalls = [];
-  const contextMenu = new ContextMenu({
+  const uiCalls = [];
+  let statusClicks = 0;
+  const nurtureSystem = {
     feed(pet) {
       nurtureCalls.push(['feed', pet.id]);
       return true;
     },
-    rest() {
-      nurtureCalls.push(['rest']);
+    rest(pet) {
+      nurtureCalls.push(['rest', pet.id]);
       return false;
+    },
+  };
+  const contextMenu = new ContextMenu({
+    getNurtureSystem: () => nurtureSystem,
+    showBubble: (pet, message) => uiCalls.push(['bubble', pet.id, message]),
+    spawnEffect: (pet, symbol, kind) => uiCalls.push(['effect', pet.id, symbol, kind]),
+    onStatusClick: () => {
+      statusClicks += 1;
     },
   });
   const pet = createPet();
-  let statusClicks = 0;
   contextMenu.currentPet = pet;
-  contextMenu.onStatusClick = () => {
-    statusClicks += 1;
-  };
 
   contextMenu.handleAction('feed');
   contextMenu.handleAction('rest');
   contextMenu.handleAction('status');
 
-  assert.deepEqual(nurtureCalls, [['feed', 'yueqi'], ['rest']]);
-  assert.deepEqual(pet.calls, [
-    ['bubble', 'Eating'],
-    ['effect', '🍎', 'feed'],
-    ['bubble', 'Too hungry'],
+  assert.deepEqual(nurtureCalls, [['feed', 'yueqi'], ['rest', 'yueqi']]);
+  assert.deepEqual(uiCalls, [
+    ['bubble', 'yueqi', 'Eating'],
+    ['effect', 'yueqi', '🍎', 'feed'],
+    ['bubble', 'yueqi', 'Too hungry'],
   ]);
   assert.equal(statusClicks, 1);
+  assert.equal(contextMenu.nurtureSystem, null);
 }));
 
-test('ContextMenu.handleAction queues the action instead of executing if the target pet is interacting', () => withContextMenuHarness(() => {
+test('ContextMenu.handleAction queues the action and routes queuedAction to per-pet getNurtureSystem without mutating contextMenu.nurtureSystem', () => withContextMenuHarness(() => {
   const nurtureCalls = [];
-  const contextMenu = new ContextMenu({
+  const uiCalls = [];
+  const nurtureA = {
     feed(pet) {
-      nurtureCalls.push(['feed', pet.id]);
+      nurtureCalls.push(['A:feed', pet.id]);
       return true;
     },
+  };
+  const nurtureB = {
+    meditate(pet) {
+      nurtureCalls.push(['B:meditate', pet.id]);
+      return true;
+    },
+  };
+  const contextMenu = new ContextMenu({
+    getNurtureSystem: (pet) => (pet.id === 'yueqi' ? nurtureA : nurtureB),
+    showBubble: (pet, message) => uiCalls.push(['bubble', pet.id, message]),
+    spawnEffect: (pet, symbol, kind) => uiCalls.push(['effect', pet.id, symbol, kind]),
   });
-  
-  const pet = createPet({ state: 'interacting' });
+
+  const pet = createPet({ id: 'yueqi', state: 'interacting' });
   contextMenu.currentPet = pet;
-  
+
   contextMenu.handleAction('feed');
-  
+
   assert.equal(nurtureCalls.length, 0);
-  assert.equal(pet.calls.length, 0);
+  assert.equal(uiCalls.length, 0);
   assert.equal(pet.queuedAction, 'feed');
-  
-  const anotherPet = createPet({ state: 'interacting' });
+
+  const anotherPet = createPet({ id: 'shenjiu', state: 'interacting' });
   contextMenu.handleAction('meditate', anotherPet);
-  
+
   assert.equal(nurtureCalls.length, 0);
   assert.equal(anotherPet.queuedAction, 'meditate');
+
+  // Execute queued actions once pets become idle
+  pet.state = 'idle';
+  anotherPet.state = 'idle';
+  contextMenu.handleAction(pet.queuedAction, pet);
+  contextMenu.handleAction(anotherPet.queuedAction, anotherPet);
+
+  assert.deepEqual(nurtureCalls, [['A:feed', 'yueqi'], ['B:meditate', 'shenjiu']]);
+  assert.deepEqual(uiCalls, [
+    ['bubble', 'yueqi', 'Eating'],
+    ['effect', 'yueqi', '🍎', 'feed'],
+    ['bubble', 'shenjiu', 'bubbleMeditateShenjiu'],
+    ['effect', 'shenjiu', '✨', 'meditate'],
+  ]);
+  assert.equal(contextMenu.nurtureSystem, null);
 }));
 
-test('ContextMenu mouse events keep the menu interactive only while needed', () => withContextMenuHarness(({ menu, mouseCalls }) => {
-  new ContextMenu({});
+test('ContextMenu mouse events keep the menu interactive only while needed via injected electronAPI', () => withContextMenuHarness(({ menu }) => {
+  const mouseCalls = [];
+  new ContextMenu({
+    electronAPI: {
+      setIgnoreMouseEvents(...args) {
+        mouseCalls.push(args);
+      },
+    },
+  });
 
   assert.equal(menu.listeners.mouseleave, undefined);
 
@@ -320,12 +370,20 @@ test('ContextMenu mouse events keep the menu interactive only while needed', () 
   assert.equal(mouseCalls.length, 0);
 }));
 
-test('ContextMenu pointer and outside-click handlers trigger actions and close the menu', () => withContextMenuHarness(({ menu, items, mouseCalls }) => {
+test('ContextMenu pointer and outside-click handlers trigger actions and close the menu', () => withContextMenuHarness(({ menu, items }) => {
   const nurtureCalls = [];
+  const mouseCalls = [];
   const contextMenu = new ContextMenu({
-    feed(pet) {
-      nurtureCalls.push(['feed', pet.id]);
-      return true;
+    nurtureSystem: {
+      feed(pet) {
+        nurtureCalls.push(['feed', pet.id]);
+        return true;
+      },
+    },
+    electronAPI: {
+      setIgnoreMouseEvents(...args) {
+        mouseCalls.push(args);
+      },
     },
   });
   contextMenu.currentPet = createPet();
@@ -349,7 +407,9 @@ test('ContextMenu pointer and outside-click handlers trigger actions and close t
 test('ContextMenu.show falls back to emoji and pet names when image and translations are missing', () => withContextMenuHarness(({ header }) => {
   const originalT = global.window.t;
   global.window.t = null;
-  const contextMenu = new ContextMenu({}, null, () => ({ x: 0, y: 0, width: 800, height: 600 }));
+  const contextMenu = new ContextMenu({
+    getMenuBoundsForPet: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+  });
   const pet = createPet({
     image: '',
     emoji: '*',
@@ -369,16 +429,21 @@ test('ContextMenu.show falls back to emoji and pet names when image and translat
 }));
 
 test('ContextMenu.handleAction runs meditate, pet, and successful rest effects', () => withContextMenuHarness(() => {
+  const uiCalls = [];
   const contextMenu = new ContextMenu({
-    meditate() {
-      return true;
+    nurtureSystem: {
+      meditate() {
+        return true;
+      },
+      headPat() {
+        return true;
+      },
+      rest() {
+        return true;
+      },
     },
-    headPat() {
-      return true;
-    },
-    rest() {
-      return true;
-    },
+    showBubble: (pet, message) => uiCalls.push(['bubble', message]),
+    spawnEffect: (pet, symbol, kind) => uiCalls.push(['effect', symbol, kind]),
   });
   const pet = createPet({ id: 'shenjiu' });
   contextMenu.currentPet = pet;
@@ -388,7 +453,7 @@ test('ContextMenu.handleAction runs meditate, pet, and successful rest effects',
   contextMenu.handleAction('rest');
   contextMenu.handleAction('unknown');
 
-  assert.deepEqual(pet.calls, [
+  assert.deepEqual(uiCalls, [
     ['bubble', 'bubbleMeditateShenjiu'],
     ['effect', '✨', 'meditate'],
     ['bubble', 'bubblePetShenjiu'],
@@ -398,8 +463,51 @@ test('ContextMenu.handleAction runs meditate, pet, and successful rest effects',
   ]);
 }));
 
+test('ContextMenu.handleAction warns and skips nurture actions when nurtureSystem is missing', (t) => withContextMenuHarness(() => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const uiCalls = [];
+  const contextMenu = new ContextMenu({
+    showBubble: (pet, message) => uiCalls.push(['bubble', message]),
+    spawnEffect: (pet, symbol, kind) => uiCalls.push(['effect', symbol, kind]),
+  });
+  contextMenu.currentPet = createPet();
+
+  contextMenu.handleAction('feed');
+  contextMenu.handleAction('meditate');
+  contextMenu.handleAction('pet');
+  contextMenu.handleAction('rest');
+
+  assert.deepEqual(uiCalls, []);
+  assert.equal(warn.mock.callCount(), 4);
+}));
+
+test('ContextMenu accepts a fixed nurtureSystem and scale/bounds callbacks via deps', () => withContextMenuHarness(({ menu }) => {
+  const nurtureCalls = [];
+  const nurtureSystem = {
+    feed(pet) {
+      nurtureCalls.push(['feed', pet.id]);
+      return true;
+    },
+  };
+  const contextMenu = new ContextMenu({
+    nurtureSystem,
+    getVisualScaleForPoint: () => 1.25,
+    getMenuBoundsForPet: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+  });
+  assert.equal(contextMenu.nurtureSystem, nurtureSystem);
+  contextMenu.currentPet = createPet();
+  contextMenu.handleAction('feed');
+  assert.deepEqual(nurtureCalls, [['feed', 'yueqi']]);
+
+  contextMenu.show(createPet(), 100, 100);
+  assert.equal(menu.style.values['--display-scale'], 1.25);
+}));
+
 test('ContextMenu.show and hide invoke showPopover and hidePopover while coordinating hidden class', () => withContextMenuHarness(({ menu, popoverLog }) => {
-  const contextMenu = new ContextMenu({}, () => 1, () => ({ x: 0, y: 0, width: 800, height: 600 }));
+  const contextMenu = new ContextMenu({
+    getVisualScaleForPoint: () => 1,
+    getMenuBoundsForPet: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+  });
   const pet = createPet();
 
   assert.equal(popoverLog.show, 0);
@@ -418,9 +526,11 @@ test('ContextMenu.show and hide invoke showPopover and hidePopover while coordin
 test('ContextMenu items with aria-disabled="true" intercept pointerdown and click without triggering actions', () => withContextMenuHarness(({ menu, items }) => {
   const nurtureCalls = [];
   const contextMenu = new ContextMenu({
-    feed(pet) {
-      nurtureCalls.push(['feed', pet.id]);
-      return true;
+    nurtureSystem: {
+      feed(pet) {
+        nurtureCalls.push(['feed', pet.id]);
+        return true;
+      },
     },
   });
   const pet = createPet({ isBusy: () => true });
@@ -459,7 +569,7 @@ test('ContextMenu items with aria-disabled="true" intercept pointerdown and clic
 }));
 
 test('ContextMenu Escape key listener dismisses the open menu and restores mouse passthrough', () => withContextMenuHarness(({ menu, mouseCalls, windowListeners }) => {
-  const contextMenu = new ContextMenu({});
+  const contextMenu = new ContextMenu({ electronAPI: global.window.electronAPI });
   const pet = createPet();
   contextMenu.show(pet, 100, 100);
 
@@ -479,7 +589,7 @@ test('ContextMenu Escape key listener dismisses the open menu and restores mouse
 }));
 
 test('ContextMenu outside pointerdown dismisses the menu', () => withContextMenuHarness(({ menu }) => {
-  const contextMenu = new ContextMenu({});
+  const contextMenu = new ContextMenu({ electronAPI: global.window.electronAPI });
   const pet = createPet();
   contextMenu.show(pet, 100, 100);
 
@@ -585,7 +695,10 @@ test('ContextMenu.show shows .menu-item-hint only for low stats and hides it oth
   };
 
   try {
-    const cm = new ContextMenu({}, () => 1, () => ({ x: 0, y: 0, width: 800, height: 600 }));
+    const cm = new ContextMenu({
+      getVisualScaleForPoint: () => 1,
+      getMenuBoundsForPet: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+    });
 
     // 1. Low Qi Crowley: meditate highlighted with urgent badge while preserving character label
     cm.show(createPet({
@@ -692,11 +805,10 @@ test('ContextMenu.show uses offsetWidth/offsetHeight with top-left transformOrig
       height: menu.offsetHeight * scenario.visualScale * 0.92,
     });
 
-    const contextMenu = new ContextMenu(
-      {},
-      () => scenario.visualScale,
-      () => scenario.bounds,
-    );
+    const contextMenu = new ContextMenu({
+      getVisualScaleForPoint: () => scenario.visualScale,
+      getMenuBoundsForPet: () => scenario.bounds,
+    });
 
     contextMenu.show(scenario.pet, scenario.clickX, scenario.clickY);
 
@@ -706,5 +818,63 @@ test('ContextMenu.show uses offsetWidth/offsetHeight with top-left transformOrig
     assert.equal(menu.style.transformOrigin, 'top left', scenario.label);
     assert.ok(Math.abs(visualBottom - (scenario.pet.y - 4)) < 1e-6, scenario.label);
     assert.ok(visualBottom <= scenario.pet.y, scenario.label);
+  }
+}));
+
+test('ContextMenu updates menu labels and action bubbles immediately when locale switches via injected t accessor', () => withContextMenuHarness(({ header, items, i18nItem }) => {
+  const { I18nHelpers } = require('../src/i18nHelpers');
+  const originalI18N = global.I18N;
+  const uiCalls = [];
+  global.I18N = {
+    zh: {
+      ui: {
+        nameYueqi: '克劳利',
+        nicknameYueqi: '恶魔',
+        petYueqi: '🤚 天使关怀',
+        contextMenuFeed: '🥐 投喂美食',
+        bubbleFeedYueqi: '（大口咀嚼中…）',
+      },
+    },
+    en: {
+      ui: {
+        nameYueqi: 'Crowley',
+        nicknameYueqi: 'Demon',
+        petYueqi: '🤚 Care for Crowley',
+        contextMenuFeed: '🥐 Feed Treat',
+        bubbleFeedYueqi: '(Munching happily...)',
+      },
+    },
+  };
+
+  try {
+    global.window.__currentLocale = 'zh';
+    const contextMenu = new ContextMenu({
+      getNurtureSystem: () => ({ feed: () => true }),
+      showBubble: (pet, text) => uiCalls.push([pet.id, text]),
+      t: (key) => I18nHelpers.translateUi(key),
+      getMenuBoundsForPet: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+    });
+    const pet = createPet();
+
+    contextMenu.show(pet, 120, 180);
+    assert.equal(header.children[1].textContent, ' 克劳利');
+    assert.equal(items.find((item) => item.dataset.action === 'pet').textContent, '🤚 天使关怀');
+    assert.equal(i18nItem.textContent, '🥐 投喂美食');
+    contextMenu.handleAction('feed');
+
+    global.window.__currentLocale = 'en';
+    contextMenu.show(pet, 120, 180);
+    const latestHeaderText = header.children.filter((c) => c.className === 'menu-header-text').at(-1);
+    assert.equal(latestHeaderText.textContent, ' Crowley');
+    assert.equal(items.find((item) => item.dataset.action === 'pet').textContent, '🤚 Care for Crowley');
+    assert.equal(i18nItem.textContent, '🥐 Feed Treat');
+    contextMenu.handleAction('feed');
+
+    assert.deepEqual(uiCalls, [
+      ['yueqi', '（大口咀嚼中…）'],
+      ['yueqi', '(Munching happily...)'],
+    ]);
+  } finally {
+    global.I18N = originalI18N;
   }
 }));
