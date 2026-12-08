@@ -186,3 +186,36 @@ test('TimeSystem.getOfflineTime validates timestamps and caps at 7 days', () => 
   const elapsed = timeSystem.getOfflineTime(oneHourAgo);
   assert.ok(Math.abs(elapsed - 3600000) < 50);
 });
+
+test('TimeSystem persists and loads via injected deps.electronAPI without global window', async () => {
+  const originalWindow = global.window;
+  delete global.window;
+
+  const store = {};
+  const injectedApi = {
+    async saveData(key, value) {
+      store[key] = value;
+      return true;
+    },
+    async loadData(key) {
+      return store[key] || null;
+    },
+  };
+
+  try {
+    const timeSystem = new TimeSystem({ electronAPI: injectedApi });
+    const saved = await timeSystem.save(createPet('yueqi'), createPet('shenjiu'), 'birds', 1700000000000);
+    assert.equal(saved, true);
+
+    const loaded = await timeSystem.load();
+    assert.equal(loaded.skinId, 'birds');
+    assert.equal(loaded.lastVisibleTime, 1700000000000);
+    assert.equal(loaded.petAData.id, 'yueqi');
+
+    const detached = new TimeSystem();
+    assert.equal(await detached.save(createPet('yueqi'), createPet('shenjiu')), false);
+    assert.equal(await detached.load(), null);
+  } finally {
+    global.window = originalWindow;
+  }
+});

@@ -1,6 +1,6 @@
 # 内部 JS 模块边界改进计划
 
-> **状态**：In Progress（进行中）  
+> **状态**：Completed（自动化门禁已通过，待真实 Electron 手工抽检）  
 > **创建日期**：2026-12-08  
 > **相关决策**：[ADR-032](../decisions/ADR-032-ipc-result-shape.md)、[ADR-042](../decisions/ADR-042-main-and-renderer-module-decomposition.md)
 
@@ -107,23 +107,23 @@
 
 ## Phase 4：统一渲染层模块构造签名与 `electronAPI` 注入约定
 
-- [ ] **Task 4.1：收敛 `PetRenderer` 等剩余渲染模块构造签名并明确 `electronAPI` 注入边界**
+- [x] **Task 4.1：收敛 `PetRenderer` 等剩余渲染模块构造签名并明确 `electronAPI` 注入边界**
   - **问题根因**：`StageGeometry`、`SkinSwitchController`、`AmbientDialogueSystem` 与（Task 3.1 改造后的）`ContextMenu` 已采用 `(deps = {})` 构造约定，而 [PetRenderer.js](../../src/pet/PetRenderer.js) 仍使用四位置参数且内部 8 处直接读取 `window.electronAPI`；此外 [StatusBar.js](../../src/ui/StatusBar.js)（4 处）与 [TimeSystem.js](../../src/systems/TimeSystem.js)（2 处）也直接读取 `window.electronAPI`。
   - **涉及文件**：[src/pet/PetRenderer.js](../../src/pet/PetRenderer.js)、[src/ui/StatusBar.js](../../src/ui/StatusBar.js)、[src/systems/TimeSystem.js](../../src/systems/TimeSystem.js)、[src/app.js](../../src/app.js)、[docs/structure.md](../structure.md)、`test/petRenderer.test.js`、`test/statusBarUpdateOptimization.test.js`、`test/timeSystem.test.js`
   - **实施要点**：
-    - [ ] 为 `PetRenderer` 增加 `(deps = {})` 构造支持并注入 `electronAPI`（默认回退 `window.electronAPI`）。因 `test/petRenderer.test.js` 传入的 `stage` 是 fake-DOM 普通对象 `{ appendChild() {} }`，兼容判定规则必须精确为：仅当 `arguments.length === 1`、首参为非空普通对象且 `'stage' in first && typeof first.appendChild !== 'function'` 时按 `deps` 解析；否则按旧位置参数 `(stage, keepPetReachable, getVisualScaleForPet, canStartDrag)` 解析。随后将 [app.js](../../src/app.js) 切换为传入 `deps` 对象。
-    - [ ] 为 `StatusBar` 与 `TimeSystem` 补充可选 `(deps = {})` 构造与 `electronAPI` 注入（保留无参构造和 `window.electronAPI` 默认回退，零破坏迁移），消弭渲染层 `window.electronAPI` 直连盲区。
-    - [ ] 在 [docs/structure.md](../structure.md) 记录“新增或改造渲染层模块统一采用 `(deps = {})` 构造 + 注入 `electronAPI`”的边界约定。
+    - [x] 为 `PetRenderer` 增加 `(deps = {})` 构造支持并注入 `electronAPI`（默认回退 `window.electronAPI`）。因 `test/petRenderer.test.js` 传入的 `stage` 是 fake-DOM 普通对象 `{ appendChild() {} }`，兼容判定规则必须精确为：仅当 `arguments.length === 1`、首参为非空普通对象且 `'stage' in first && typeof first.appendChild !== 'function'` 时按 `deps` 解析；否则按旧位置参数 `(stage, keepPetReachable, getVisualScaleForPet, canStartDrag)` 解析。随后将 [app.js](../../src/app.js) 切换为传入 `deps` 对象。
+    - [x] 为 `StatusBar` 与 `TimeSystem` 补充可选 `(deps = {})` 构造与 `electronAPI` 注入（保留无参构造和 `window.electronAPI` 默认回退，零破坏迁移），消弭渲染层 `window.electronAPI` 直连盲区。
+    - [x] 在 [docs/structure.md](../structure.md) 记录“新增或改造渲染层模块统一采用 `(deps = {})` 构造 + 注入 `electronAPI`”的边界约定。
   - **验证命令**：`node --test test/petRenderer.test.js test/statusBarUpdateOptimization.test.js test/timeSystem.test.js && npm test`
 
 ---
 
 ## 全量回归门禁（每阶段结束必跑）
 
-- [ ] `npm test`（含 `test/integration/`）全部通过
-- [ ] `npm run check:adrs` 通过
-- [ ] `node --test test/docLinks.test.js` 通过
-- [ ] 对应阶段的 `CHANGELOG.md`（`## [Unreleased]`）与 [docs/structure.md](../structure.md) 同步更新完成，并按 Phase 创建原子提交
+- [x] `npm test`（含 `test/integration/`）全部通过
+- [x] `npm run check:adrs` 通过
+- [x] `node --test test/docLinks.test.js` 通过
+- [x] 对应阶段的 `CHANGELOG.md`（`## [Unreleased]`）与 [docs/structure.md](../structure.md) 同步更新完成，并按 Phase 创建原子提交
 
 ### 真实 Electron 手工回归清单（相关阶段完成后建议抽检）
 

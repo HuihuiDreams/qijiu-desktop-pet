@@ -1778,3 +1778,131 @@ test('activated drag suppresses the trailing click, while stationary taps and po
     harness.restore();
   }
 });
+
+test('PetRenderer supports (deps = {}) constructor and injected electronAPI without window.electronAPI', () => {
+  const originalWindow = global.window;
+  const originalDocument = global.document;
+  const appended = [];
+  const docListeners = {};
+  const winListeners = {};
+  const mouseEvents = [];
+  const dragCalls = { started: 0, ended: 0 };
+  const reachableCalls = [];
+  let allowDrag = true;
+
+  const injectedStage = {
+    appendChild(el) {
+      appended.push(el);
+    },
+  };
+  const injectedApi = {
+    setIgnoreMouseEvents(...args) {
+      mouseEvents.push(args);
+    },
+    notifyDragStarted() {
+      dragCalls.started += 1;
+    },
+    notifyDragEnded() {
+      dragCalls.ended += 1;
+    },
+  };
+
+  global.document = {
+    body: { classList: createFakeClassList() },
+    createElement() {
+      const el = createFakeDomElement();
+      el.matches = () => false;
+      return el;
+    },
+    addEventListener(type, cb) {
+      docListeners[type] = cb;
+    },
+    getElementById() {
+      return createFakeElement(['hidden']);
+    },
+  };
+  global.window = {
+    innerWidth: 1200,
+    innerHeight: 800,
+    addEventListener(type, cb) {
+      winListeners[type] = cb;
+    },
+    // Intentionally omit electronAPI on window to verify injected API is used everywhere
+  };
+
+  try {
+    const renderer = new PetRenderer({
+      stage: injectedStage,
+      keepPetReachable: (p) => reachableCalls.push(p.id),
+      getVisualScaleForPet: () => 1.5,
+      canStartDrag: () => allowDrag,
+      electronAPI: injectedApi,
+    });
+    const pet = {
+      id: 'yueqi',
+      x: 100,
+      y: 120,
+      size: 96,
+      isDragging: false,
+      state: 'idle',
+      idleTimer: 0,
+      stateTimer: 0,
+      isBusy: () => false,
+      isHungry: () => false,
+      isLowMood: () => false,
+      setState(state) {
+        this.state = state;
+      },
+    };
+
+    const el = renderer.createPetElement(pet);
+    assert.equal(appended.length, 1);
+    assert.equal(el.style.transform, 'translate3d(100px, 120px, 0) scale(1.5)');
+
+    el.listeners.mouseenter();
+    assert.deepEqual(mouseEvents.at(-1), [false]);
+
+    el.listeners.mouseleave();
+    assert.deepEqual(mouseEvents.at(-1), [true, { forward: true }]);
+
+    el.listeners.mousedown({ button: 0, clientX: 50, clientY: 50, preventDefault() {} });
+    docListeners.mousemove({ clientX: 60, clientY: 55 });
+    assert.equal(pet.isDragging, true);
+    assert.equal(dragCalls.started, 1);
+    assert.deepEqual(mouseEvents.at(-1), [false, { leaseMs: 1000 }]);
+
+    allowDrag = false;
+    winListeners.blur();
+    assert.equal(pet.isDragging, false);
+    assert.equal(dragCalls.ended, 1);
+    assert.deepEqual(reachableCalls, ['yueqi']);
+    assert.deepEqual(mouseEvents.at(-1), [true, { forward: true }]);
+
+    // canStartDrag prevents new drag when false
+    el.listeners.mousedown({ button: 0, clientX: 60, clientY: 55, preventDefault() {} });
+    docListeners.mousemove({ clientX: 80, clientY: 55 });
+    assert.equal(pet.isDragging, false);
+  } finally {
+    global.window = originalWindow;
+    global.document = originalDocument;
+  }
+});
+
+test('PetRenderer constructor distinguishes fake-DOM stage with appendChild() from deps object', () => {
+  const stageWithMethod = {
+    stage: 'ignored-property',
+    appendChild() {},
+  };
+  const legacyRenderer = new PetRenderer(stageWithMethod);
+  assert.equal(legacyRenderer.stage, stageWithMethod);
+  assert.equal(legacyRenderer.electronAPI, null);
+
+  const realStage = { appendChild() {} };
+  const fakeApi = { setIgnoreMouseEvents() {} };
+  const depsRenderer = new PetRenderer({
+    stage: realStage,
+    electronAPI: fakeApi,
+  });
+  assert.equal(depsRenderer.stage, realStage);
+  assert.equal(depsRenderer.electronAPI, fakeApi);
+});

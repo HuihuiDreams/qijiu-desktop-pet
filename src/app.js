@@ -76,12 +76,13 @@
   let breakReminderPresenter = null;
   let screensaverSystem = null;
   const stage = document.getElementById('pet-stage');
-  const renderer = new PetRenderer(
+  const renderer = new PetRenderer({
     stage,
     keepPetReachable,
     getVisualScaleForPet,
-    () => !(screensaverSystem?.isActive?.() || breakReminderPresenter?.isActive?.()),
-  );
+    canStartDrag: () => !(screensaverSystem?.isActive?.() || breakReminderPresenter?.isActive?.()),
+    electronAPI: window.electronAPI,
+  });
   const spriteView = new SpriteView();
   const movementSystem = new MovementSystem(stageGeometry.width, stageGeometry.height);
   const windowAwarenessSystem = new WindowAwarenessSystem(window.electronAPI, {
@@ -95,7 +96,7 @@
   const nurtureSystemA = new NurtureSystem();
   const nurtureSystemB = new NurtureSystem();
   const interactionSystem = new InteractionSystem({ getVisualScaleForPet, getDialogues });
-  const timeSystem = new TimeSystem();
+  const timeSystem = new TimeSystem({ electronAPI: window.electronAPI });
   const skinManager = new SkinManager();
   let isUserPaused = false;
   let isVisible = true;
@@ -225,7 +226,7 @@
   shenjiu.idleTimer = movementSystem.randomIdleDuration();
 
   // === 初始化 UI ===
-  const statusBar = new StatusBar();
+  const statusBar = new StatusBar({ electronAPI: window.electronAPI });
   const dialogBubble = new DialogBubble({ getDialogues });
   const contextMenu = new ContextMenu({
     getNurtureSystem: (pet) => (pet?.id === 'yueqi' ? nurtureSystemA : nurtureSystemB),

@@ -228,7 +228,7 @@ qijiu-desktop-pet/
 │  │  └─ i18n.js                        # zh / en / ja 多语言字典
 │  ├─ pet/
 │  │  ├─ Pet.js                         # 宠物实体状态：位置、方向、数值、动作状态；applyScale 接收当前显示器 scaleRatio，按视觉尺寸差锚定脚底并同步移动目标
-│  │  ├─ PetRenderer.js                 # 宠物 DOM 渲染、交互事件绑定、拖拽入口（4px 起拖阈值与 `activateDrag()` 二次 `canStartDrag` 守卫、激活后抑制紧随的 `click`，轻点不打断当前动作，见 ADR-004）；体型预览/回滚时复用现有互动叠加图和气泡更新几何位置，保留动画与气泡到期时间
+│  │  ├─ PetRenderer.js                 # 宠物 DOM 渲染、交互事件绑定、拖拽入口（4px 起拖阈值与 `activateDrag()` 二次 `canStartDrag` 守卫、激活后抑制紧随的 `click`，轻点不打断当前动作，见 ADR-004）；支持 `(deps = {})` 构造注入 `stage`/`keepPetReachable`/`getVisualScaleForPet`/`canStartDrag`/`electronAPI`（兼容旧四位置参数及 `appendChild` fake-DOM `stage`）；体型预览/回滚时复用现有互动叠加图和气泡更新几何位置，保留动画与气泡到期时间
 │  │  └─ SpriteView.js                  # 基于状态的图片帧播放、预加载和切换稳定性处理
 │  ├─ systems/
 │  │  ├─ AmbientDialogueSystem.js       # 闲聊/状态警告/深夜梦话节奏调度：update(deltaMs) 每帧推进两个计时器（app.js 拆分 Phase R3）
@@ -241,14 +241,14 @@ qijiu-desktop-pet/
 │  │  ├─ SkinManager.js                 # 皮肤扫描结果应用、路径注入、回退逻辑
 │  │  ├─ SkinSwitchController.js        # 皮肤切换编排：串行加载与最新待执行请求队列、过时加载回写抑制、default 回退、清除互动覆盖层、回写主进程当前皮肤并触发持久化（app.js 拆分 Phase R2）
 │  │  ├─ StageGeometry.js               # 屏幕/可行走区域几何状态持有者：screenInfo 归一化、与移动系统共用显示器归属的视觉缩放查询、支持 DPI 视觉尺寸的双宠居中布局（未传 visualScale 时回退目标区域 scaleRatio）、菜单定位边界、宠物越界修正（app.js 拆分 Phase R2）
-│  │  ├─ TimeSystem.js                  # 时间流逝、离线衰减、周期保存
+│  │  ├─ TimeSystem.js                  # 时间流逝、离线衰减、周期保存（支持 `(deps = {})` 注入 `electronAPI`，保留 `window.electronAPI` 默认回退）
 │  │  ├─ WeatherAwarenessSystem.js      # 接收并应用主进程下发的天气和时段抽象 payload
 │  │  └─ WindowAwarenessSystem.js       # 缓存活动窗口平台，供移动系统 O(1) 读取
 │  ├─ ui/
 │  │  ├─ BreakReminderPresenter.js      # 久坐提醒展示编排：取消进行中的自发互动、瞬移面对面并同步 targetX/targetY、暂停移动、按时序显示气泡、20秒自动消失，暴露 isActive()（app.js 拆分 Phase R3）
 │  │  ├─ ContextMenu.js                 # 渲染进程右键菜单：支持 `(deps = {})` 注入 `getNurtureSystem`/`showBubble`/`spawnEffect`/`onStatusClick`/`getMenuBoundsForPet`/`getVisualScaleForPoint`/`t`/`electronAPI`（兼容旧位置参数构造）
 │  │  ├─ DialogBubble.js                # 对话气泡（支持 `(deps = {})` 注入 `getDialogues` 访问器，并兼容回退 `I18nHelpers.getDialogues()` / `DIALOGUES`）
-│  │  ├─ StatusBar.js                   # 主窗口内嵌状态条
+│  │  ├─ StatusBar.js                   # 主窗口内嵌状态条（支持 `(deps = {})` 注入 `electronAPI`，保留 `window.electronAPI` 默认回退）
 │  │  ├─ WeatherParticleLayer.js        # 局部天气粒子数量限制与节点管理：输入不变时复用节点，配置变化时清除并重建，隐藏或禁用时清理；容器尺寸与 --weather-effect-scale 同步融合显示器 DPI 与宠物体型缩放倍率（50%~150%）
 │  │  └─ ScreensaverParticleLayer.js      # CP 屏保爱心氛围粒子与暖光氛围层（每次 mount 清除并重建节点，最多 12 个爱心粒子，跟随场景与目标显示器 DPI 组合缩放，节点上限 <= 20，支持 reduced-motion，CSS keyframe 纯 transform/opacity 动画）
 │  ├─ utils/
@@ -334,6 +334,7 @@ qijiu-desktop-pet/
 - 在游戏循环处理异常大的 `deltaMs` 或收到主进程的唤醒 IPC 时结算离线衰减，并限制物理 `deltaMs` 避免碰撞/飞出屏幕。
 - 处理主进程广播的屏幕信息、语言变化、皮肤变化、显示/隐藏等事件。
 - 定期保存状态，并在退出前执行 final save。
+- 渲染层模块边界约定：新增或改造的渲染层模块统一采用 `(deps = {})` 构造约定，由组合根 `src/app.js` 显式注入 `electronAPI` 与稳定访问器（`translateUi`、`getI18nUi`、`getDialogues` 等），同时保留默认全局回退以兼容既有单测，禁止跨模块直接改写宠物实例或兄弟 UI 模块的内部字段（[ADR-042](./decisions/ADR-042-main-and-renderer-module-decomposition.md)）。
 
 天气 IPC 订阅在异步语言初始化前建立；若 `WeatherSyncController` 的首次 `weather-update` 早于 `WeatherAwarenessSystem` 创建，`app.js` 会暂存该 payload 并在系统就绪后立即应用，避免首次天气粒子状态丢失。
 

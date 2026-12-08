@@ -15,15 +15,36 @@ const DRAG_THRESHOLD_PX = 4;
  * 处理鼠标移入/移出事件以切换点击穿透行为。
  */
 class PetRenderer {
-  constructor(stage, keepPetReachable = null, getVisualScaleForPet = null, canStartDrag = null) {
-    this.stage = stage;
-    this.keepPetReachable = typeof keepPetReachable === 'function' ? keepPetReachable : null;
-    this.getVisualScaleForPet = typeof getVisualScaleForPet === 'function' ? getVisualScaleForPet : null;
-    this.canStartDrag = typeof canStartDrag === 'function' ? canStartDrag : null;
+  constructor(stageOrDeps = null, keepPetReachable = null, getVisualScaleForPet = null, canStartDrag = null) {
+    const isDepsObject = arguments.length === 1
+      && stageOrDeps !== null
+      && typeof stageOrDeps === 'object'
+      && !Array.isArray(stageOrDeps)
+      && 'stage' in stageOrDeps
+      && typeof stageOrDeps.appendChild !== 'function';
+
+    const deps = isDepsObject
+      ? stageOrDeps
+      : {
+          stage: stageOrDeps,
+          keepPetReachable,
+          getVisualScaleForPet,
+          canStartDrag,
+        };
+
+    this.stage = deps.stage ?? null;
+    this.keepPetReachable = typeof deps.keepPetReachable === 'function' ? deps.keepPetReachable : null;
+    this.getVisualScaleForPet = typeof deps.getVisualScaleForPet === 'function' ? deps.getVisualScaleForPet : null;
+    this.canStartDrag = typeof deps.canStartDrag === 'function' ? deps.canStartDrag : null;
+    this.electronAPI = deps.electronAPI ?? null;
     /** @type {string} 当前皮肤的路径前缀，用于叠加层图片 */
     this.skinPrefix = 'pet-asset://skin/default/';
     /** @type {number[]} 活跃的覆盖层气泡定时器 ID */
     this._overlayBubbleTimers = [];
+  }
+
+  _getElectronAPI() {
+    return this.electronAPI ?? (typeof window !== 'undefined' ? window.electronAPI : null);
   }
 
   /**
@@ -163,7 +184,7 @@ class PetRenderer {
     // 鼠标事件：切换点击穿透 (防止遮挡后方窗口)
     el.addEventListener('mouseenter', () => {
       setWeatherInteractionMuted(true);
-      window.electronAPI.setIgnoreMouseEvents(false);
+      this._getElectronAPI()?.setIgnoreMouseEvents?.(false);
     });
 
     const isContextMenuOpen = () => {
@@ -175,7 +196,7 @@ class PetRenderer {
       // 拖拽中，或有菜单打开时，不要恢复点击穿透
       if (!pet.isDragging && !pendingDrag && !isContextMenuOpen()) {
         setWeatherInteractionMuted(false);
-        window.electronAPI.setIgnoreMouseEvents(true, { forward: true });
+        this._getElectronAPI()?.setIgnoreMouseEvents?.(true, { forward: true });
       }
     });
 
@@ -210,7 +231,7 @@ class PetRenderer {
     };
     const restoreMousePassthrough = () => {
       setWeatherInteractionMuted(false);
-      window.electronAPI.setIgnoreMouseEvents(true, { forward: true });
+      this._getElectronAPI()?.setIgnoreMouseEvents?.(true, { forward: true });
     };
     // 拖拽结束时指针几乎总停在宠物上，此时不会再触发 mouseenter。
     // 若这里直接恢复穿透，下一次点击会落到宠物下方的应用，
@@ -222,7 +243,7 @@ class PetRenderer {
       if (el.matches?.(':hover')) {
         // 拖拽期间下发的 1000ms 租约仍在主进程计时，到期会把窗口改回穿透；
         // 发送不带 leaseMs 的调用来取消它，保持可交互直到 mouseleave。
-        window.electronAPI.setIgnoreMouseEvents(false);
+        this._getElectronAPI()?.setIgnoreMouseEvents?.(false);
         return;
       }
       restoreMousePassthrough();
@@ -261,7 +282,7 @@ class PetRenderer {
       scheduleSuppressNextClickReset();
       pet.idleTimer = 2000 + Math.random() * 3000;
       keepPetReachable();
-      if (window.electronAPI.notifyDragEnded) window.electronAPI.notifyDragEnded();
+      this._getElectronAPI()?.notifyDragEnded?.();
 
       if (restoreImmediately) {
         restoreMousePassthroughIfIdle();
@@ -293,8 +314,8 @@ class PetRenderer {
       setWeatherInteractionMuted(true);
       pet.setState('idle');
       pet.idleTimer = 3000; // 拖拽放下后暂停行走一段时间
-      window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: 1000 });
-      if (window.electronAPI?.notifyDragStarted) window.electronAPI.notifyDragStarted();
+      this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 1000 });
+      this._getElectronAPI()?.notifyDragStarted?.();
       refreshDragWatchdog();
     };
 
@@ -325,7 +346,7 @@ class PetRenderer {
       if (!pet.isDragging) return;
       pet.x = e.clientX - dragOffsetX;
       pet.y = e.clientY - dragOffsetY;
-      window.electronAPI?.setIgnoreMouseEvents?.(false, { leaseMs: 1000 });
+      this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 1000 });
       refreshDragWatchdog();
     });
 
