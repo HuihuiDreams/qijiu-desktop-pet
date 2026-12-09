@@ -228,7 +228,7 @@ qijiu-desktop-pet/
 │  │  └─ i18n.js                        # zh / en / ja 多语言字典
 │  ├─ pet/
 │  │  ├─ Pet.js                         # 宠物实体状态：位置、方向、数值、动作状态；applyScale 接收当前显示器 scaleRatio，按视觉尺寸差锚定脚底并同步移动目标
-│  │  ├─ PetRenderer.js                 # 宠物 DOM 渲染、交互事件绑定、拖拽入口（4px 起拖阈值与 `activateDrag()` 二次 `canStartDrag` 守卫、激活后抑制紧随的 `click`，轻点不打断当前动作，见 ADR-004）；支持 `(deps = {})` 构造注入 `stage`/`keepPetReachable`/`getVisualScaleForPet`/`canStartDrag`/`electronAPI`（兼容旧四位置参数及 `appendChild` fake-DOM `stage`）；体型预览/回滚时复用现有互动叠加图和气泡更新几何位置，保留动画与气泡到期时间
+│  │  ├─ PetRenderer.js                 # 宠物 DOM 渲染、交互事件绑定、拖拽入口（4px 起拖阈值与 `activateDrag()` 二次 `canStartDrag` 守卫、激活后抑制紧随的 `click`，轻点不打断当前动作，见 ADR-004）；仅接受 `(deps = {})` 构造注入 `stage`/`keepPetReachable`/`getVisualScaleForPet`/`canStartDrag`/`electronAPI`；体型预览/回滚时复用现有互动叠加图和气泡更新几何位置，保留动画与气泡到期时间
 │  │  └─ SpriteView.js                  # 基于状态的图片帧播放、预加载和切换稳定性处理
 │  ├─ systems/
 │  │  ├─ AmbientDialogueSystem.js       # 闲聊/状态警告/深夜梦话节奏调度：update(deltaMs) 每帧推进两个计时器（app.js 拆分 Phase R3）
