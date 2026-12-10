@@ -30,9 +30,33 @@ requested behavior and preserve the main/preload/renderer boundary.
   existing `displayFit.js` debounce/refit flow through `DisplayService.js`.
   Keep screen-event coalescing and min/max constraint bridging together; send
   `screen-info` only after the transparent window settles to its intended bounds.
-  Apply `scaleRatio` to pet, menus, and effects consistently.
-- For visibility or always-on-top changes, account for macOS fullscreen/Space
-  transitions in the owning window module, including the pomodoro window.
+  Apply `scaleRatio` to pet, menus, and effects consistently. For multi-display
+  walking in `src/systems/MovementSystem.js`, maintain seam corridors across
+  tightly adjacent `walkAreas` (`SEAM_STRADDLE_AXES`, `_getAxisSeamCorridor()`,
+  cached `_getSeamLayout()` invalidated in `_ensureAreaCaches()`,
+  `canStraddleAdjacentWalkAreas()`, `_resolveCrossDisplayStep()`,
+  `_applySeamGate()`) instead of single-display clamping: clamp straddling
+  coordinates to `[seamMin, seamMax]` × `[corridorMin, corridorMax]`, keep
+  `getMovementScaleForPet()` on the active seam (`activeSeam.minScale` guard)
+  under fractional `< 1` DPI, sync `pet.direction` via `_syncPetDirection()`
+  from actual displacement (`pet.x - prevX` in `moveTowardTarget()`, cross-seam
+  first-hop `step.x - pet.x` in `update()`), keep `bridgeToTargetArea()` for
+  separated displays, and reuse `_navState` with zero per-frame allocations.
+- For visibility, always-on-top, or fullscreen suppression changes, account for
+  macOS fullscreen/Space transitions in the owning window module (including
+  `src/main/windows/PomodoroWindow.js`) and Windows fullscreen RDP suppression
+  across root-level `activeWindowProvider.js` (NOT under `src/main/services/`—
+  filters cloaked/IME/`Shell_SecondaryTrayWnd` windows, resolves
+  `BBarWindowClass`, `TscShellContainerClass`, `GA_ROOTOWNER`, and same-PID
+  `mstsc`/`msrdc` via `Find-FullscreenRdpWindowForPid`, with `GetTopWindow`
+  fallback on transient `NULL` foreground handle),
+  `src/main/services/WindowAwarenessService.js` (`getNativePayload()` stays
+  active on `win32` even when edge-walking is off), and
+  `src/main/windows/PetWindow.js` (`syncFullscreenRdpSuppression()`,
+  `keepPetWindowOnTop()`, `isFullscreenRdpSuppressed()`,
+  `isHiddenForFullscreenRdp()`, `forgetFullscreenRdpRestore()`—hold suppression
+  across transient empty-`ownerName` samples, release on `no-active-window` or
+  a focused pet sub-window, and restore via `showInactive()`).
 - For movement or interaction changes, keep the window click-through by default
   with `setIgnoreMouseEvents(true, { forward: true })`, enable mouse events only
   over interactive elements, and set `isDragging` to pause `MovementSystem` and
@@ -55,9 +79,20 @@ requested behavior and preserve the main/preload/renderer boundary.
 
 ## Release and update workflow
 
-When touching `updateManager.js`, `updateProgressPreload.js`, electron-builder,
-release workflows, version metadata, or installer assets:
+When bumping versions, triggering releases, or touching `updateManager.js`,
+`updateProgressPreload.js`, electron-builder, release workflows, version
+metadata, or installer assets:
 
+0. For patch/minor releases, use the repository's existing release flow (never
+   custom scripts): run `npm version <X.Y.Z> --no-git-tag-version`, move
+   `[Unreleased]` entries in `CHANGELOG.md` under `## [<X.Y.Z>] - YYYY-MM-DD`
+   (leaving an empty `## [Unreleased]` with no duplicate category headings),
+   sync `README.md` and `readme_{zh,en,ja}.txt`, run `npm test`, and commit/push
+   via `./push.sh` or `.\push.ps1`. Then run GitHub Actions `Release Preflight`
+   (`.github/workflows/release-preflight.yml`) followed by `Build Installers`
+   (`.github/workflows/build-installer.yml`) with `version` (or tag `v<X.Y.Z>`)
+   to upload to a **draft** Release (verify draft assets before manual publish;
+   never auto-publish).
 1. Trace both Windows and macOS paths, including Windows signing, macOS ad-hoc
    signing, and fullscreen/Space behavior where windows are involved.
 2. Preserve downloaded-package integrity checks and explicit update error
