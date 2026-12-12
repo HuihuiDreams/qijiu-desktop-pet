@@ -10,12 +10,19 @@ in this project.
 
 1. Think first: surface assumptions and trade-offs before coding. Ask questions
    when game logic, formulas, or scaling behavior is unclear. Prefer simpler
-   paths when they satisfy the requirement. When evaluating an external code
-   review, audit, or plan, verify the active branch (`main` vs
-   `cp/crowley-aziraphale`), commit baseline vs `HEAD`, exact file/line
-   citations, runtime facts (e.g. `process.versions`), missing context, and
-   actual test runs before agreeing or acting—never assume a report is free of
-   stale items or false positives.
+   paths when they satisfy the requirement. Keep exploratory experiments on
+   dedicated branches rather than dirtying the active release branch. When
+   reviewing a feature branch or evaluating an external code review, audit, or
+   plan, diff against the target branch base (e.g.
+   `origin/cp/crowley-aziraphale...HEAD` or `origin/main...HEAD`) and verify the
+   active branch (`main` vs `cp/crowley-aziraphale`), commit baseline vs `HEAD`,
+   exact file/line citations, runtime facts (e.g. `process.versions`), missing
+   context, and actual test runs before agreeing or acting—never assume a report
+   is free of stale items or false positives. Distinguish intentional CP theme
+   overrides (e.g. `src/index.css` `--color-qi` `#c59b27` on
+   `cp/crowley-aziraphale` vs `#7c3aad` on `main`) from real hardcoded
+   mismatches (such as `#71339f`/`#9655c7` in `src/stat-bar.css` or hardcoded
+   gradients in `src/effects.css`).
 2. Use skills first: Before performing tasks like UI engineering, writing
    documentation, or debugging, you MUST proactively review the available agent
    skills in your context and load the relevant `SKILL.md` via `read_file`
@@ -29,10 +36,10 @@ in this project.
    your edits, and do not touch unrelated code.
 5. Goal-Driven Execution & Chain Verification: When executing multi-step tasks or `/goal` requests:
    - Solve exactly ONE issue or task at a time.
-   - After each atomic fix, proactively verify and update corresponding unit tests (`test/`). Write behavioral tests (with mocks, fake timers, or `FakeBrowserWindow`) rather than regex/source-matching assertions (`assert.match(source, ...)`), except for intentional static security/manifest invariants. Never claim tests pass or cover behavior without actually running them (`npm test`, which already includes `test/integration/`; `npm run test:integration` runs only the integration suite).
+   - After each atomic fix, run focused unit tests (`test/`), then `npm test` (already includes `test/integration/`; `npm run test:integration` runs only the integration suite). Write behavioral tests (with mocks, fake timers, or `FakeBrowserWindow`) rather than regex/source-matching assertions (`assert.match(source, ...)`), except for intentional static security/manifest invariants, and never claim tests pass without running them. For sub-window UI/CSS changes (e.g. `src/settings.css`), do not stop at `npm test`: also verify zero `zh`/`en`/`ja` overflow in real Electron (`npx playwright test settingsWindow.spec.js`, or explicitly note if an interactive display is unavailable) and update `CHANGELOG.md`.
    - **Proactive Documentation & Plan Sync**: YOU MUST automatically:
-     1. Check off completed items (`- [x]`) in the active `docs/plan/*.md` file immediately upon completing each task/phase, so cross-platform agents (e.g. macOS / Windows) maintain exact progress visibility.
-     2. Update `CHANGELOG.md`, `docs/structure.md`, and relevant ADRs (`docs/decisions/`) in the same step, with explicit cross-links (`[ADR-xxx](docs/decisions/ADR-xxx.md)`), and verify with `npm run check:adrs`. Do not wait for user prompting.
+     1. Check off completed items (`- [x]`)—including verified manual regression items—in the active `docs/plan/*.md` file immediately upon completing each task/phase, and **before** archiving a finished plan from `docs/plan/` to `docs/archive/`.
+     2. Update `CHANGELOG.md`, `docs/structure.md`, and relevant ADRs (`docs/decisions/`) in the same step with explicit cross-links (`[ADR-xxx](docs/decisions/ADR-xxx.md)`), purging stale descriptions of removed compatibility shims from `docs/structure.md` and `CHANGELOG.md`. Verify with `npm run check:adrs`. Do not wait for user prompting.
    - **Phase-based Atomic Commits**: For multi-phase plans, create an atomic commit at the end of each completed phase/task together with its tests, plan checkbox updates, and docs. Never batch multiple phases into a mega-commit; this maintains clean bisectability and rollback checkpoints.
    - **Regression Prevention**: For security changes or complex refactors, always explicitly provide the user with manual verification steps to ensure no behavior degradation.
    - Never batch multiple tasks without completing the test and documentation verification loop for each step.
