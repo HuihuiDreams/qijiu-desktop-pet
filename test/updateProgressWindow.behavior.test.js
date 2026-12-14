@@ -21,14 +21,21 @@ function loadFreshUpdateProgressWindow(options = {}) {
       this.webContentsDestroyed = false;
       this.showCalls = 0;
       this.focusCalls = 0;
+      this.focused = false;
+      this.focusSucceeds = options.focusSucceeds !== false;
       this.sent = [];
       this.webContentsListeners = {};
+      this.webContentsInputListeners = {};
+      this.events = [];
       this.webContents = {
         setWindowOpenHandler: () => {},
-        on: () => {},
+        on: (event, listener) => { this.webContentsInputListeners[event] = listener; },
         once: (event, listener) => { this.webContentsListeners[event] = listener; },
         isDestroyed: () => this.webContentsDestroyed,
-        send: (channel, payload) => { this.sent.push([channel, payload]); },
+        send: (channel, payload) => {
+          this.events.push(`send:${channel}`);
+          this.sent.push([channel, payload]);
+        },
       };
       createdWindows.push(this);
     }
@@ -39,8 +46,16 @@ function loadFreshUpdateProgressWindow(options = {}) {
     setVisibleOnAllWorkspaces(flag, workspaceOptions) { this.visibleOnAllWorkspaces = [flag, workspaceOptions]; }
     loadFile() {}
     setTitle() {}
-    show() { this.showCalls += 1; }
-    focus() { this.focusCalls += 1; this.focused = true; }
+    show() {
+      this.events.push('show');
+      this.showCalls += 1;
+    }
+    focus() {
+      this.focusCalls += 1;
+      if (this.focusSucceeds) {
+        this.focused = true;
+      }
+    }
     isFocused() { return Boolean(this.focused); }
     isDestroyed() { return this.destroyed; }
 
@@ -48,6 +63,9 @@ function loadFreshUpdateProgressWindow(options = {}) {
     close() { this.destroyed = true; }
     emitClosed() { this.listeners.closed?.(); }
     finishLoad() { this.webContentsListeners['did-finish-load']?.(); }
+    emit(event, ...args) { this.listeners[event]?.(...args); }
+    emitWebContents(event, ...args) { this.webContentsInputListeners?.[event]?.(...args); }
+    isAlwaysOnTop() { return Boolean(this.alwaysOnTop?.[0]); }
   }
 
   Module._load = function loadUpdateProgressDependencies(request, parent, isMain) {
@@ -70,6 +88,8 @@ function loadFreshUpdateProgressWindow(options = {}) {
     updateProgressWindow.init({
       trayText: (_key, fallback) => fallback,
       trayT: (key) => key,
+      keepPetWindowOnTop: options.keepPetWindowOnTop,
+      isFullscreenRdpSuppressed: options.isFullscreenRdpSuppressed,
     });
     return { updateProgressWindow, windowManager, createdWindows };
   } finally {
@@ -232,4 +252,68 @@ test('a repeated show request while the page is loading waits for did-finish-loa
   updateProgressWindow.showUpdateProgressWindow(downloading);
   assert.equal(win.showCalls, 2, 'once loaded, later requests bring the window forward immediately');
   assert.deepEqual(win.sent.at(-1), ['update-progress', downloading]);
+});
+
+test('did-finish-load delivers latestPayload before revealing the window', () => {
+  const { updateProgressWindow, createdWindows } = loadFreshUpdateProgressWindow();
+
+  updateProgressWindow.showUpdateProgressWindow(checking);
+  const [win] = createdWindows;
+  win.events.length = 0;
+
+  win.finishLoad();
+
+  assert.deepEqual(win.events, ['send:update-progress', 'show']);
+});
+
+test('win32 UpdateProgressWindow reveals while skipping unfocused keepPetWindowOnTop under fullscreen RDP', () => {
+  withPlatform('win32', () => {
+    let suppressed = true;
+    let keepPetCalls = 0;
+    const { updateProgressWindow, createdWindows } = loadFreshUpdateProgressWindow({
+      focusSucceeds: false,
+      isFullscreenRdpSuppressed: () => suppressed,
+      keepPetWindowOnTop: () => { keepPetCalls += 1; },
+    });
+
+    updateProgressWindow.showUpdateProgressWindow(checking);
+    const [win] = createdWindows;
+    win.finishLoad();
+    assert.equal(win.showCalls, 1, 'user-triggered update check still reveals on did-finish-load during fullscreen RDP');
+    assert.equal(win.focusCalls, 1);
+    assert.equal(win.isFocused(), false);
+    assert.equal(keepPetCalls, 0, 'unfocused window under fullscreen RDP must not re-assert keepPetWindowOnTop and hide itself');
+
+    updateProgressWindow.showUpdateProgressWindow(downloading);
+    assert.equal(win.showCalls, 2);
+    assert.equal(keepPetCalls, 0);
+
+    win.focused = true;
+    updateProgressWindow.showUpdateProgressWindow(downloading);
+    assert.equal(win.showCalls, 3);
+    assert.equal(keepPetCalls, 1, 'focused UpdateProgressWindow under fullscreen RDP may re-assert pet z-order');
+
+    suppressed = false;
+    win.focused = false;
+    win.emit('focus');
+    win.emit('moved');
+    win.emitWebContents('input-event', {}, { type: 'mouseDown' });
+    win.emitWebContents('input-event', {}, { type: 'mouseMove' });
+    assert.equal(keepPetCalls, 4, 'focus, moved, and mouseDown re-assert pet z-order outside RDP; mouseMove does not');
+  });
+
+  withPlatform('darwin', () => {
+    let keepPetCalls = 0;
+    const { updateProgressWindow, createdWindows } = loadFreshUpdateProgressWindow({
+      app: { focus: () => {} },
+      keepPetWindowOnTop: () => { keepPetCalls += 1; },
+    });
+    updateProgressWindow.showUpdateProgressWindow(checking);
+    const [win] = createdWindows;
+    win.finishLoad();
+    const afterReveal = keepPetCalls;
+    win.emit('moved');
+    win.emitWebContents('input-event', {}, { type: 'mouseDown' });
+    assert.equal(keepPetCalls, afterReveal, 'darwin moved and input-event do not call keepPetWindowOnTop');
+  });
 });

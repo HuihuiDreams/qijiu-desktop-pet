@@ -9,11 +9,27 @@ let deps = {};
 let latestPayload = null;
 // 页面加载完成前不显示窗口，避免首帧白闪；加载期间到达的显示请求只更新载荷。
 let isUpdateProgressWindowLoaded = false;
+let isOpeningUpdateProgressWindow = false;
 // 与状态面板相同的层级：高于普通应用窗口，低于 screen-saver 级的宠物主窗。
 const UPDATE_PROGRESS_ALWAYS_ON_TOP_LEVEL = 'pop-up-menu';
 
+function keepPetAboveUpdateProgressWindow() {
+  const win = windowManager.updateProgressWindow;
+  if (
+    typeof deps.isFullscreenRdpSuppressed === 'function'
+    && deps.isFullscreenRdpSuppressed()
+    && typeof win?.isFocused === 'function'
+    && !win.isFocused()
+  ) {
+    return;
+  }
+  if (typeof deps.keepPetWindowOnTop === 'function') {
+    deps.keepPetWindowOnTop();
+  }
+}
+
 function init(dependencies) {
-  deps = dependencies;
+  deps = dependencies || {};
 }
 
 function getInitialUpdateProgressWindowBounds() {
@@ -26,8 +42,14 @@ function revealUpdateProgressWindow(win) {
   if (process.platform === 'darwin' && typeof app?.focus === 'function' && (typeof win.isFocused !== 'function' || !win.isFocused())) {
     app.focus({ steal: true });
   }
-  win.show();
-  win.focus();
+  isOpeningUpdateProgressWindow = true;
+  try {
+    win.show();
+    win.focus();
+  } finally {
+    isOpeningUpdateProgressWindow = false;
+  }
+  keepPetAboveUpdateProgressWindow();
 }
 
 function sendUpdateProgressPayload(payload) {
@@ -77,15 +99,30 @@ function showUpdateProgressWindow(payload) {
     });
     updateProgressWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     updateProgressWindow.webContents.on('will-navigate', (event) => event.preventDefault());
+    updateProgressWindow.webContents.on?.('input-event', (_event, input) => {
+      if (process.platform === 'win32' && (input?.type === 'mouseDown' || input?.type === 'touchStart')) {
+        keepPetAboveUpdateProgressWindow();
+      }
+    });
+    const keepPetAboveWhenNotOpening = () => {
+      if (!isOpeningUpdateProgressWindow) keepPetAboveUpdateProgressWindow();
+    };
+    updateProgressWindow.on('focus', keepPetAboveWhenNotOpening);
+    updateProgressWindow.on('show', keepPetAboveWhenNotOpening);
+    updateProgressWindow.on('restore', keepPetAboveWhenNotOpening);
+    // macOS 上 moved 是 move 的别名，拖动时逐帧触发；macOS 由窗口层级保证顺序，只在 Windows 重申
+    updateProgressWindow.on('moved', () => {
+      if (process.platform === 'win32') keepPetAboveUpdateProgressWindow();
+    });
     updateProgressWindow.loadFile(path.join(__dirname, '..', '..', '..', 'src', 'update-progress.html'));
 
     updateProgressWindow.webContents.once('did-finish-load', () => {
       if (!updateProgressWindow.isDestroyed() && windowManager.updateProgressWindow === updateProgressWindow) {
         isUpdateProgressWindowLoaded = true;
-        revealUpdateProgressWindow(updateProgressWindow);
         if (latestPayload && !updateProgressWindow.webContents?.isDestroyed?.()) {
           updateProgressWindow.webContents.send('update-progress', latestPayload);
         }
+        revealUpdateProgressWindow(updateProgressWindow);
       }
     });
     return;

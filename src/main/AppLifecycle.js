@@ -143,6 +143,8 @@ class AppLifecycle {
     updateProgressWindowModule.init({
       trayT: trayManager.trayT,
       trayText: trayManager.trayText,
+      keepPetWindowOnTop: petWindowModule.keepPetWindowOnTop,
+      isFullscreenRdpSuppressed: petWindowModule.isFullscreenRdpSuppressed,
     });
 
     initUpdateManager({
@@ -307,7 +309,6 @@ class AppLifecycle {
       revertSkinPreview: SkinService.revertSkinPreview,
     });
     pomodoroWindowModule.init({
-      getPomodoroSystem: PomodoroService.getPomodoroSystem,
       createIpcSuccess,
       createIpcFailure,
       initStore: () => StoreManager.initStore(),

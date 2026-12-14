@@ -263,6 +263,49 @@ test('SkinSelectorWindow: activates with screen-saver pulse, skipTransformProces
   });
 });
 
+test('SkinSelectorWindow: closed skips restoring focus to SettingsWindow when mainWindow is already tearing down', () => {
+  withMockedModule('../src/main/windows/SkinSelectorWindow', ({ mod, windowManager, focusCalls }) => {
+    mod.init({
+      getCurrentSkinId: () => 'default',
+      revertSkinPreview: () => {},
+      confirmSkinSelection: () => {},
+      getGalleryData: () => [],
+      getSkinGalleryItems: () => [],
+    });
+
+    let settingsFocusCalls = 0;
+    const settingsSent = [];
+    const settingsWin = {
+      isDestroyed: () => false,
+      isVisible: () => true,
+      isMinimized: () => false,
+      isFocused: () => false,
+      focus: () => { settingsFocusCalls += 1; },
+      webContents: {
+        isDestroyed: () => false,
+        send: (channel) => { settingsSent.push(channel); },
+      },
+    };
+
+    // Case 1: mainWindow is alive -> closing skin selector restores focus to settingsWindow
+    windowManager.mainWindow = { isDestroyed: () => false };
+    windowManager.settingsWindow = settingsWin;
+    const win1 = mod.openSkinSelectorWindow({ fromSettings: true });
+    win1.emit('closed');
+    assert.equal(settingsFocusCalls, 1);
+    assert.deepEqual(settingsSent, ['settings-restore-skin-focus']);
+
+    // Case 2: mainWindow already nulled during app teardown while settingsWindow is still closing asynchronously
+    windowManager.mainWindow = null;
+    const win2 = mod.openSkinSelectorWindow({ fromSettings: true });
+    const focusBeforeTeardown = focusCalls.length;
+    win2.emit('closed');
+    assert.equal(settingsFocusCalls, 1, 'must not focus settingsWindow during mainWindow teardown');
+    assert.deepEqual(settingsSent, ['settings-restore-skin-focus']);
+    assert.equal(focusCalls.length, focusBeforeTeardown, 'must not steal app focus during teardown');
+  });
+});
+
 test('SettingsWindow: activates with pop-up-menu pulse, skipTransformProcessType, guarded focus steal, and pet re-assertion', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
   const origPlatform = process.platform;

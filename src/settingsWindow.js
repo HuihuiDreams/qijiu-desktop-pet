@@ -252,13 +252,8 @@
     }
   }
 
-  function applySnapshot(snapshot) {
+  function renderSnapshot(snapshot) {
     if (!snapshot || typeof snapshot !== 'object') return;
-    snapshotVersion += 1;
-    latestSnapshot = snapshot;
-    if (typeof snapshot.locale === 'string') {
-      lastAppliedLocale = snapshot.locale;
-    }
 
     // Appearance: Pet Scale
     if (snapshot.petScale) {
@@ -348,6 +343,16 @@
         setAutoLaunchStatus(null, null);
       }
     }
+  }
+
+  function applySnapshot(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return;
+    snapshotVersion += 1;
+    latestSnapshot = snapshot;
+    if (typeof snapshot.locale === 'string') {
+      lastAppliedLocale = snapshot.locale;
+    }
+    renderSnapshot(snapshot);
   }
 
   async function loadSnapshot() {
@@ -605,7 +610,7 @@
         }
       } else {
         if (latestSnapshot) {
-          applySnapshot(latestSnapshot);
+          renderSnapshot(latestSnapshot);
         }
         setAutoLaunchStatus('settingsAutoLaunchError', 'settings-inline-status--error');
       }
@@ -642,7 +647,7 @@
   if (typeof WindowI18n !== 'undefined' && WindowI18n.init) {
     WindowI18n.init((locale) => {
       if (latestSnapshot) {
-        applySnapshot(latestSnapshot);
+        renderSnapshot(latestSnapshot);
       }
       renderCityStatus();
       renderAutoLaunchStatus();
