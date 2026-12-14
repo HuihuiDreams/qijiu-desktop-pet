@@ -124,7 +124,7 @@ class OfflineReturnSystem {
       const elapsedSinceLast = currentNow - this.lastOfflineSettledAt;
       if (elapsedSinceLast >= 0) {
         effectiveOfflineMs = Math.min(offlineMs, elapsedSinceLast);
-        if (effectiveOfflineMs <= (this.CONFIG?.DECAY_INTERVAL ?? 0)) {
+        if (elapsedSinceLast <= (this.CONFIG?.DECAY_INTERVAL ?? 0)) {
           // 同一次睡眠周期的重叠触发：跳过重复衰减，仅在 Dark Wake 后刚恢复可见时补发问候并存档。
           if (this._presentReturnGreetingIfDue(currentNow)) {
             this._saveOfflineReturnState();

@@ -66,6 +66,7 @@ class SkinSwitchController {
       while (true) {
         let switchError = null;
         let appliedSkinId = null;
+        let wasSuperseded = false;
         const reportOptions = currentOptions.requestId === undefined ? {} : { requestId: currentOptions.requestId };
 
         try {
@@ -78,11 +79,15 @@ class SkinSwitchController {
 
           this.clearInteractionOverlay();
 
-          await this.skinManager.applySkin(nextSkinId, this.skinTargets);
-          appliedSkinId = nextSkinId;
+          const applyResult = await this.skinManager.applySkin(
+            nextSkinId,
+            this.skinTargets,
+            { shouldCommit: () => !this.pendingRequest },
+          );
 
           // 若在加载期间产生了新的待执行请求，不覆盖主进程状态也不保存过时状态
-          if (!this.pendingRequest) {
+          if (!this.pendingRequest && !applyResult?.superseded) {
+            appliedSkinId = nextSkinId;
             const isPreview = currentOptions.isPreview === true;
             const shouldPersist = !isPreview && currentOptions.persist !== false;
 
@@ -95,6 +100,8 @@ class SkinSwitchController {
             if (this.electronAPI && typeof this.electronAPI.reportSkinLoaded === 'function') {
               await this.electronAPI.reportSkinLoaded(nextSkinId, { success: true, ...reportOptions });
             }
+          } else {
+            wasSuperseded = true;
           }
         } catch (err) {
           switchError = err;
@@ -106,7 +113,8 @@ class SkinSwitchController {
 
         if (currentDeferred) {
           currentDeferred.resolve({
-            success: !switchError,
+            success: !switchError && !wasSuperseded,
+            ...(wasSuperseded ? { superseded: true } : {}),
             skinId: appliedSkinId,
             error: switchError,
           });

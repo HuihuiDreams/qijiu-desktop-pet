@@ -682,3 +682,26 @@ test('OfflineReturnSystem picks up live locale switches through stable getI18nUi
     ]);
   });
 });
+
+test('short 1-5 min gameLoop jumps after a previous settlement still forward offlineMs to applyOfflineDecay', () => {
+  let currentNow = 10_000_000;
+  const twoHoursMs = 7_200_000;
+  const twoMinutesMs = 120_000;
+  const { deps, decayCalls } = makeDeps({
+    now: () => currentNow,
+    initialLastVisibleTime: currentNow - twoHoursMs,
+    CONFIG: { DECAY_INTERVAL: 300_000 },
+  });
+  const system = new OfflineReturnSystem(deps);
+
+  // First settlement establishes lastOfflineSettledAt
+  system.handleSystemResume({ offlineMs: twoHoursMs });
+  assert.deepEqual(decayCalls.A, [['yueqi', twoHoursMs]]);
+
+  // Two hours later, a 2-minute gameLoop stall (< DECAY_INTERVAL) arrives
+  currentNow += twoHoursMs;
+  system.handleOfflineReturn(twoMinutesMs);
+
+  assert.deepEqual(decayCalls.A, [['yueqi', twoHoursMs], ['yueqi', twoMinutesMs]]);
+  assert.deepEqual(decayCalls.B, [['shenjiu', twoHoursMs], ['shenjiu', twoMinutesMs]]);
+});

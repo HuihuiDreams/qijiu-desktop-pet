@@ -360,3 +360,21 @@ test('BreakReminderPresenter reads updated locale pool via stable getDialogues()
     ]);
   });
 });
+
+test('BreakReminderPresenter prefers interactionSystem.interrupt() when available', () => {
+  withStubbedTimers(() => {
+    let interruptCalls = 0;
+    let cancelCalls = 0;
+    const interactionSystem = {
+      isInteracting: true,
+      interrupt() { interruptCalls += 1; this.isInteracting = false; },
+      cancel() { cancelCalls += 1; },
+    };
+    const { deps } = makeDeps({ interactionSystem });
+
+    new BreakReminderPresenter(deps).handleTriggered({});
+
+    assert.equal(interruptCalls, 1);
+    assert.equal(cancelCalls, 0);
+  });
+});

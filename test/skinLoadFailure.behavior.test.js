@@ -296,3 +296,74 @@ test('previewing failing birds skin does not mutate live DOM or trigger rollback
   assert.equal(body.children.length, 1);
   assert.equal(body.textContent, '');
 });
+
+test('SkinSwitchController discards a superseded preview before committing to live pets when the next preview fails', async (t) => {
+  const previousImage = global.Image;
+  const pendingImages = [];
+  global.Image = class DeferredImage {
+    set src(resource) {
+      this._src = resource;
+      pendingImages.push(this);
+    }
+    get src() { return this._src; }
+  };
+  t.after(() => {
+    if (previousImage === undefined) delete global.Image;
+    else global.Image = previousImage;
+  });
+
+  const skinManager = new SkinManager();
+  skinManager.setAvailableSkins(['default', 'animal_ears', 'birds']);
+  const spriteView = new SpriteView();
+  const renderer = { skinPrefix: 'pet-asset://skin/default/', setSkinPrefix(v) { this.skinPrefix = v; } };
+  const createPet = (id) => ({
+    id,
+    image: `pet-asset://skin/default/${id === 'yueqi' ? 'left' : 'right'}.webp`,
+    sprites: {},
+    updateSkin(skinPaths) {
+      this.image = skinPaths.image;
+      this.imageScale = skinPaths.imageScale;
+      this.sprites = skinPaths.sprites;
+    },
+  });
+  const petA = createPet('yueqi');
+  const petB = createPet('shenjiu');
+  const reports = [];
+  const controller = new SkinSwitchController({
+    skinManager,
+    skinTargets: { petA, petB, spriteView, renderer },
+    electronAPI: {
+      setCurrentSkin: () => {},
+      reportSkinLoaded: (skinId, result) => reports.push({ skinId, result }),
+    },
+    saveCurrentState: async () => {},
+  });
+
+  // Start previewing animal_ears (Skin B)
+  const firstPromise = controller.applySkinById('animal_ears', { isPreview: true, requestId: 1 });
+  const skinBImages = pendingImages.splice(0);
+
+  // Before Skin B finishes loading, user switches to broken Skin C (birds)
+  const secondPromise = controller.applySkinById('birds', { isPreview: true, requestId: 2 });
+
+  // Skin B finishes preloading -> must NOT commit to live pets or currentSkinId
+  skinBImages.forEach((img) => img.onload?.());
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(skinManager.getCurrentSkin(), 'default');
+  assert.equal(petA.image, 'pet-asset://skin/default/left.webp');
+
+  // Skin C fails preload
+  const skinCImages = pendingImages.splice(0);
+  assert.ok(skinCImages.length > 0, 'queued Skin C preload should now be active');
+  skinCImages.forEach((img) => {
+    if (img.src.endsWith('left.webp')) img.onerror?.(new Error('missing birds left'));
+    else img.onload?.();
+  });
+  await Promise.all([firstPromise, secondPromise]);
+
+  assert.equal(skinManager.getCurrentSkin(), 'default', 'live skinManager must stay on default');
+  assert.equal(petA.image, 'pet-asset://skin/default/left.webp', 'live pet must not be mutated to superseded Skin B');
+  assert.equal(renderer.skinPrefix, 'pet-asset://skin/default/');
+  assert.equal(reports.at(-1)?.skinId, 'birds');
+  assert.equal(reports.at(-1)?.result?.success, false);
+});
