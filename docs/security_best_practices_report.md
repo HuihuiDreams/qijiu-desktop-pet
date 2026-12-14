@@ -19,7 +19,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 | ID | Severity | Rule / Category | Location | Summary |
 | :--- | :--- | :--- | :--- | :--- |
 | **SBP-001** | **Medium (Resolved)** | Electron Process Isolation | `src/main/AppLifecycle.js:49-52` | `disable-site-isolation-trials` command-line switch removed to restore Chromium Site Isolation |
-| **SBP-002** | **Low** | IPC Boundary / Input Validation (`TH-05`) | `src/main/services/StorageIpc.js:23-51`, `src/main/windows/StatusWindow.js:31-44` | `save-data` writes narrowed to `petState` (`ALLOWED_SAVE_STORE_KEYS`), while `petState` nested schema/byte ceiling and status window payload normalization remain partial |
+| **SBP-002** | **Low** | IPC Boundary / Input Validation (`TH-05`) | `src/main/services/StorageIpc.js:33-61`, `src/main/windows/StatusWindow.js:31-44` | `save-data` writes narrowed to `petState` (`ALLOWED_SAVE_STORE_KEYS`), while `petState` nested schema/byte ceiling and status window payload normalization remain partial |
 | **SBP-003** | **Low** | Content Security Policy & Trusted Types (`JS-CSP-001`, `JS-TT-001`) | `src/index.html:9` (and 5 sub-window HTML files) | `style-src 'unsafe-inline'` in `src/index.html` and absence of `require-trusted-types-for 'script'` across HTML entrypoints |
 | **SBP-004** | **Low (Resolved)** | Network Response Resource Bounds | `weatherSyncService.js:75-140`, `weatherSyncService.js:142-178` | Unbounded response body accumulation in `requestJsonWithElectronNet` and `requestJsonWithHttps` |
 | **SBP-005** | **Informational** | OS Subprocess Binary Path Consistency (`TH-03`) | `activeWindowProvider.js:582-586` | `pmset` invoked by bare binary name rather than resolved system path `/usr/bin/pmset` |
@@ -67,22 +67,22 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 - **Rule ID**: Electron IPC Trust Boundary / `archive/qijiu-desktop-pet-threat-model.md` (`TH-05`)
 - **Severity**: Low (Defense-in-Depth)
 - **Location**:
-  - `src/main/services/StorageIpc.js:23-51` (`init` -> `ipcMain.handle('save-data', ...)`)
+  - `src/main/services/StorageIpc.js:33-61` (`init` -> `ipc.handle('save-data', ...)`)
   - `src/main/windows/StatusWindow.js:31-44` (`show-status-window`, `update-status-window`)
   - `src/statusWindow.js:41-52` (`renderPetStats`, `pet.image` branch)
 - **Evidence**:
 
   ```javascript
-  // src/main/services/StorageIpc.js:23-51
-  ipcMain.handle('save-data', async (event, key, value) => {
-    if (!isSenderMainWindow(event, windowManager.mainWindow)) return false;
+  // src/main/services/StorageIpc.js:33-61
+  ipc.handle('save-data', async (event, key, value) => {
+    if (!isSenderMainWindow(event, windowManager?.mainWindow)) return false;
     if (!ALLOWED_SAVE_STORE_KEYS.includes(key)) {
       console.warn(`[Security] 拦截到非法的数据保存请求: ${key}`);
       return false;
     }
     try {
-      await StoreManager.initStore();
-      const store = StoreManager.getStore();
+      await storeManager.initStore();
+      const store = storeManager.getStore();
       if (!store) return false;
       if (key === 'petState') {
         if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -115,8 +115,8 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 
 - **Impact**: Although `StorageIpc.js` verifies `isSenderMainWindow`, restricts `save-data` writes exclusively to `ALLOWED_SAVE_STORE_KEYS` (`['petState']`, while preserving `ALLOWED_STORE_KEYS` for read-only `load-data`), rejects `petState` values that are not non-array objects, and overrides `petState.skinId` with the main-process `confirmedSkinId`, it does not validate the nested fields or byte size of `petState` before writing to `electron-store`. A compromised or malfunctioning main renderer could persist arbitrarily large objects or malformed state types to `config.json`, causing startup deserialization failures or disk amplification. Similarly, `StatusWindow.js` relays `data` from `mainWindow` to `statusWindow` without normalizing fields such as `pet.image` (consumed by `icon.src = pet.image` in `src/statusWindow.js:51`, mitigated by `src/status.html:7` CSP `img-src 'self' data: pet-asset:`).
 - **Fix**: Add lightweight nested field validators and a serialized JSON byte ceiling (such as 64 KB) for `petState` in `ipcContracts.js` before calling `store.set(key, value)`. Normalize `status-window-data` payloads in `ipcContracts.js` before forwarding to `statusWindow`.
-- **False-Positive / Override Notes**: Exploiting this requires prior code execution inside `mainWindow` (`isSenderMainWindow`), and `petState.skinId` privilege escalation is already blocked at `src/main/services/StorageIpc.js:33-44`.
-- **Status / Resolution**: Partially mitigated. `save-data` now restricts writable keys exclusively to `ALLOWED_SAVE_STORE_KEYS` (`['petState']`, protecting `autoLaunch`, `locale`, `breakReminderSettings`, and `lastPomodoroMinutes` from renderer overwrite) and rejects `petState` values that are not non-array objects (`src/main/services/StorageIpc.js:23-35`). Nested field validation for `petState`, a byte size ceiling, and normalization of status window payloads remain open.
+- **False-Positive / Override Notes**: Exploiting this requires prior code execution inside `mainWindow` (`isSenderMainWindow`), and `petState.skinId` privilege escalation is already blocked at `src/main/services/StorageIpc.js:43-54`.
+- **Status / Resolution**: Partially mitigated. `save-data` now restricts writable keys exclusively to `ALLOWED_SAVE_STORE_KEYS` (`['petState']`, protecting `autoLaunch`, `locale`, `breakReminderSettings`, and `lastPomodoroMinutes` from renderer overwrite) and rejects `petState` values that are not non-array objects (`src/main/services/StorageIpc.js:33-45`). Nested field validation for `petState`, a byte size ceiling, and normalization of status window payloads remain open.
 
 ---
 

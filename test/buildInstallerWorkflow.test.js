@@ -61,7 +61,9 @@ test('Windows and macOS installer jobs run unit tests (which include integration
 test('build-installer.yml defaults top-level permissions to contents: read and minimizes checkout/upload surface', () => {
   assert.match(source, /^permissions:\n {2}contents: read$/m);
   for (const name of ['build-windows-installer', 'build-macos-installer']) {
+    assert.match(jobs[name], /ref: \$\{\{ needs\.create-release-tag\.outputs\.tag \}\}/);
     assert.match(jobs[name], /persist-credentials: false/);
+    assert.equal(jobs[name].includes('git fetch origin'), false, `${name} must check out the tag directly instead of unauthenticated git fetch after persist-credentials: false`);
     assert.match(jobs[name], /permissions:\n {6}contents: write/);
     assert.equal(jobs[name].includes('Remove auto-generated source code archives'), false);
   }

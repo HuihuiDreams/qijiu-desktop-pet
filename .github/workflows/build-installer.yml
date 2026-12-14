@@ -97,16 +97,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
+          ref: ${{ needs.create-release-tag.outputs.tag }}
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Checkout release tag for manual run
-        if: github.event_name == 'workflow_dispatch'
-        shell: pwsh
-        run: |
-          $tag = $env:RELEASE_TAG
-          git fetch origin "refs/tags/$tag:refs/tags/$tag"
-          git checkout $tag
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -238,16 +231,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
+          ref: ${{ needs.create-release-tag.outputs.tag }}
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Checkout release tag for manual run
-        if: github.event_name == 'workflow_dispatch'
-        shell: bash
-        run: |
-          TAG="${RELEASE_TAG}"
-          git fetch origin "refs/tags/$TAG:refs/tags/$TAG"
-          git checkout "$TAG"
 
       - name: Setup Node.js
         uses: actions/setup-node@v6

@@ -158,7 +158,8 @@ Synchronize version metadata and release notes before running Release Preflight.
 
 | 现象 / 报错 | 原因分析 | 解决措施 |
 | :--- | :--- | :--- |
-| `Forbidden internal files found in packaged app` | 打包产物中混入了 `.agents`、`.claude`、`.codex` 等本地配置 | 检查 `package.json` 的 `build.files` 排除项，并运行 `npm run verify:package` 定位具体违规文件 |
+| `Forbidden files or plaintext skin WebP found in packaged app` | 打包产物中混入了 `.agents`、`claude.md`、`*.log`、原始皮肤 PNG 或未加密皮肤 WebP | 检查 `package.json` 的 `build.files` 排除项，并运行 `npm run verify:package` 定位具体违规文件 |
+| `Missing required protected-assets manifest in packaged app` | `app.asar` 中缺少 `protected-assets/manifest.json` | 打包前先运行 `npm run protect:assets`，确认 `protected-assets/` 已生成并被包含进 `build.files` |
 | `Expected CFBundleExecutable to be DeskPet, got: 七九爱宠` | macOS 打包后未完成可执行文件重命名 | 检查 `scripts/afterPack.js` 是否被 `package.json` 的 `afterPack` 正确挂载，并确认 `plutil` 执行权限 |
 | macOS 启动闪退 `Permission Denied (1100)` | 修改 `Info.plist` 后未重新进行 ad-hoc 签名 | 确保 `scripts/afterPack.js` 中包含 `codesign --force --deep --sign -` 逻辑 |
 | `CHANGELOG.md is missing a '## [x.y.z]' release section` | Preflight 无法在更新日志中找到对应版本段落 | 检查 `CHANGELOG.md` 标题格式，必须为 `## [0.11.3]`，且不要有多余的前缀或空格 |
