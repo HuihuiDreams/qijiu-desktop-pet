@@ -38,7 +38,7 @@ class WindowManager {
 
   resolveWindow(windowOrKey) {
     if (typeof windowOrKey === 'string') {
-      return this.windows[windowOrKey] || null;
+      return Object.hasOwn(this.windows, windowOrKey) ? this.windows[windowOrKey] : null;
     }
     return windowOrKey || null;
   }

@@ -245,6 +245,8 @@ async function updateWeatherSyncSettings(newSettings) {
 
 function stopWeatherSync() {
   ++weatherSyncStartId;
+  ++weatherSyncSettingsUpdateId;
+  ++weatherSyncCityRequestId;
   clearWeatherSyncTimer();
   resetWeatherCache();
 }

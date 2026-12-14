@@ -793,13 +793,26 @@ test('BreakReminderController watchdog releases stuck lease after 30s and disabl
       assert.equal(releasedCount, 1);
       assert.equal(fakeServiceArgs._dismissedCount, 1);
 
-      // Disable clears lease and watchdog
+      // Re-arm an active watchdog, then verify disable cancels the pending timeout
+      assert.equal(fakeServiceArgs.onReminderDue({ intervalMinutes: 60 }), true);
+      assert.equal(timeouts.length, 2);
+      assert.equal(timeouts[1].cleared, false);
+
+      // Disable clears lease and active watchdog
       controller.updateBreakReminderSettings({ enabled: false });
+      assert.equal(timeouts[1].cleared, true);
       assert.equal(releasedCount, 2);
 
-      // stopBreakReminder stops service and releases lease
+      // Re-enable and arm another active watchdog, then verify stopBreakReminder clears it
+      controller.updateBreakReminderSettings({ enabled: true, intervalMinutes: 60 });
+      assert.equal(fakeServiceArgs.onReminderDue({ intervalMinutes: 60 }), true);
+      assert.equal(timeouts.length, 3);
+      assert.equal(timeouts[2].cleared, false);
+
+      // stopBreakReminder stops service, cancels active watchdog, and releases lease
       controller.stopBreakReminder();
       assert.equal(stopped, true);
+      assert.equal(timeouts[2].cleared, true);
       assert.equal(releasedCount, 3);
     } finally {
       global.setTimeout = originalSetTimeout;

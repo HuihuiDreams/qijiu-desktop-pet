@@ -398,9 +398,11 @@ async function fetchWeather(settings, provider = defaultProvider) {
       fallback: false
     };
 
-    currentWeatherData = payload;
-    currentWeatherCoords = { lat: settings.lat, lon: settings.lon };
-    lastWeatherFetchTime = now;
+    if (fetchTimeoutController === controller && !controller.signal.aborted) {
+      currentWeatherData = payload;
+      currentWeatherCoords = { lat: settings.lat, lon: settings.lon };
+      lastWeatherFetchTime = now;
+    }
     return payload;
 
   } catch (err) {
@@ -419,10 +421,12 @@ async function fetchWeather(settings, provider = defaultProvider) {
       fallback: true,
       timestamp: now
     };
-    currentWeatherData = fallback;
-    currentWeatherCoords = { lat: settings.lat, lon: settings.lon };
-    // 失败后只缓存 FALLBACK_TTL_MS（10 分钟），让短暂断网后尽快重试
-    lastWeatherFetchTime = now - (settings.refreshIntervalMinutes * 60 * 1000) + FALLBACK_TTL_MS;
+    if (fetchTimeoutController === controller) {
+      currentWeatherData = fallback;
+      currentWeatherCoords = { lat: settings.lat, lon: settings.lon };
+      // 失败后只缓存 FALLBACK_TTL_MS（10 分钟），让短暂断网后尽快重试
+      lastWeatherFetchTime = now - (settings.refreshIntervalMinutes * 60 * 1000) + FALLBACK_TTL_MS;
+    }
     return fallback;
   } finally {
     clearTimeout(timeoutId);
