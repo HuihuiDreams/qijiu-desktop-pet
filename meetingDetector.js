@@ -375,15 +375,19 @@ async function collectMacSnapshot(options) {
     const processNames = getProcessNamesForPlatform(appInfo, 'darwin');
     const seenPids = new Set();
     const processes = [];
+    let hadTimeout = false;
     for (const processName of processNames) {
       try {
         processes.push(...await collectMacProcessInfo(execFileImpl, processName, commandTimeoutMs, seenPids));
-      } catch {
-        // pgrep returns a non-zero exit code when the process is absent.
+      } catch (error) {
+        // pgrep returns exit code 1 when the process is absent; a killed/signaled process timed out.
+        if (error?.killed || error?.signal) {
+          hadTimeout = true;
+        }
       }
     }
     if (processes.length > 0) {
-      const timedOut = processes.some((processInfo) => processInfo.timedOut);
+      const timedOut = hadTimeout || processes.some((processInfo) => processInfo.timedOut);
       const publicProcesses = processes.map(({ timedOut: _timedOut, ...processInfo }) => processInfo);
       return {
         app: {
@@ -395,11 +399,14 @@ async function collectMacSnapshot(options) {
         timedOut,
       };
     }
+    if (hadTimeout) {
+      return { app: null, timedOut: true };
+    }
     return null;
   }));
 
   const validEntries = appEntries.filter(Boolean);
-  const apps = validEntries.map((entry) => entry.app);
+  const apps = validEntries.map((entry) => entry.app).filter(Boolean);
   const isActive = apps.some((appInfo) => appInfo.active);
   const hasTimedOutProbe = validEntries.some((entry) => entry.timedOut);
 

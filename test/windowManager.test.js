@@ -50,6 +50,9 @@ test('WindowManager.isWindowAlive and sendToWindow handle null, unknown keys, de
   assert.equal(wm.isWindowAlive(null), false);
   assert.equal(wm.isWindowAlive('main'), false);
   assert.equal(wm.isWindowAlive('unknownKey'), false);
+  assert.equal(wm.resolveWindow('constructor'), null);
+  assert.equal(wm.resolveWindow('toString'), null);
+  assert.equal(wm.isWindowAlive('constructor'), false);
   assert.equal(wm.sendToWindow(null, 'ping'), false);
   assert.equal(wm.sendToWindow('main', 'ping'), false);
 

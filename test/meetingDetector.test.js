@@ -890,6 +890,59 @@ test('macOS lsof timeout marks snapshot isUnknown and preserves an active meetin
   assert.equal(ends.length, 0);
 });
 
+test('macOS pgrep timeout marks snapshot isUnknown and preserves an active meeting', async () => {
+  let pgrepTimedOut = false;
+  const execFile = (command, args, _options, callback) => {
+    if (command === 'pgrep' && args[0] === '-x' && args[1] === 'zoom.us') {
+      if (pgrepTimedOut) {
+        const timeoutErr = new Error('pgrep timed out');
+        timeoutErr.killed = true;
+        timeoutErr.signal = 'SIGTERM';
+        callback(timeoutErr);
+      } else {
+        callback(null, '4242\n', '');
+      }
+      return;
+    }
+    if (command === 'lsof') {
+      callback(null, 'n*:50000\nn*:50001\nn*:50002\nn*:50003\nn*:50004\n', '');
+      return;
+    }
+    const absentErr = new Error('not running');
+    absentErr.code = 1;
+    callback(absentErr);
+  };
+
+  let now = 0;
+  const ends = [];
+  const detector = createMeetingDetector({
+    platform: 'darwin',
+    execFile,
+    now: () => now,
+    startConfirmations: 1,
+    endGraceMs: 15000,
+    onMeetingEnd: (payload) => ends.push(payload),
+  });
+
+  await detector.sampleOnce();
+  assert.equal(detector.getState().isInMeeting, true);
+
+  pgrepTimedOut = true;
+  now = 20000;
+  const timedOutSnapshot = await collectMeetingUdpSnapshot({
+    platform: 'darwin',
+    execFile,
+    udpThreshold: 5,
+  });
+  assert.equal(timedOutSnapshot.isActive, false);
+  assert.equal(timedOutSnapshot.isUnknown, true);
+  assert.deepEqual(timedOutSnapshot.apps, []);
+
+  await detector.sampleOnce();
+  assert.equal(detector.getState().isInMeeting, true);
+  assert.equal(ends.length, 0);
+});
+
 test('meeting detector stop() cancels in-flight sampleOnce() resolution and rejection', async () => {
   let resolvePendingSnapshot;
   let rejectPendingSnapshot;

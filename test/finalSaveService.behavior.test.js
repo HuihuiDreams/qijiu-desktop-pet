@@ -193,3 +193,24 @@ test('requestRendererFinalSave settles immediately on closed or render-process-g
   assert.equal(await settledOrPending(pendingCrashed), false);
   assert.equal(ipcMain.listenerCount('save-before-quit-complete'), 0);
 });
+
+test('requestRendererFinalSave settles false and installFinalSaveBeforeClose still closes when webContents.send throws', async () => {
+  const ipcMain = createIpcMain();
+  const Service = loadFreshService(ipcMain);
+  const { win, webContents, listeners } = createWindow();
+  webContents.send = () => {
+    throw new Error('Object has been destroyed');
+  };
+
+  assert.equal(await Service.requestRendererFinalSave(win), false);
+  assert.equal(ipcMain.listenerCount('save-before-quit-complete'), 0);
+
+  Service.installFinalSaveBeforeClose(win);
+  let prevented = false;
+  listeners.close({ preventDefault: () => { prevented = true; } });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(prevented, true);
+  assert.equal(win.closeCalls, 1);
+  assert.equal(ipcMain.listenerCount('save-before-quit-complete'), 0);
+});

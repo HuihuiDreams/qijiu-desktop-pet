@@ -375,6 +375,84 @@ describe('WeatherSyncService - fetchWeather', () => {
     assert.strictEqual(second.fallback, false);
     assert.strictEqual(second.temperature, 18);
     assert.strictEqual(callCount, 2);
+
+    const cached = await fetchWeather(settings, {
+      fetch() {
+        throw new Error('should serve Request B from cache rather than polluted fallback');
+      }
+    });
+    assert.strictEqual(cached.fallback, false);
+    assert.strictEqual(cached.temperature, 18);
+  });
+
+  it('should not repopulate cache when an aborted request rejects after resetWeatherCache', async () => {
+    let rejectPending;
+    const provider = {
+      fetch() {
+        return new Promise((_resolve, reject) => {
+          rejectPending = reject;
+        });
+      }
+    };
+    const settings = { enabled: true, lat: 10, lon: 20, refreshIntervalMinutes: 60 };
+    const pending = fetchWeather(settings, provider);
+    resetWeatherCache();
+    rejectPending(new Error('aborted by reset'));
+    const fallbackResult = await pending;
+    assert.strictEqual(fallbackResult.fallback, true);
+
+    let refetched = false;
+    const next = await fetchWeather(settings, {
+      fetch() {
+        refetched = true;
+        return Promise.resolve({ current_weather: { temperature: 25, weathercode: 0, is_day: 1 } });
+      }
+    });
+    assert.strictEqual(refetched, true);
+    assert.strictEqual(next.fallback, false);
+    assert.strictEqual(next.temperature, 25);
+  });
+
+  it('should still cache fallback for FALLBACK_TTL_MS when a request aborts due to its own timeout', async () => {
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    const timeoutCallbacks = [];
+    global.setTimeout = (callback) => {
+      timeoutCallbacks.push(callback);
+      return timeoutCallbacks.length;
+    };
+    global.clearTimeout = () => {};
+
+    let rejectPending;
+    const provider = {
+      fetch(_lat, _lon, controller) {
+        return new Promise((_resolve, reject) => {
+          rejectPending = reject;
+          controller.signal.addEventListener('abort', () => reject(new Error('timeout')), { once: true });
+        });
+      },
+    };
+    const settings = { enabled: true, lat: 10, lon: 20, refreshIntervalMinutes: 60 };
+
+    try {
+      const pending = fetchWeather(settings, provider);
+      assert.strictEqual(timeoutCallbacks.length, 1);
+      timeoutCallbacks[0]();
+      const timedOut = await pending;
+      assert.strictEqual(timedOut.fallback, true);
+
+      const cached = await fetchWeather(settings, {
+        fetch() {
+          throw new Error('should serve cached fallback during FALLBACK_TTL_MS after self-timeout');
+        },
+      });
+      assert.strictEqual(cached.fallback, true);
+      assert.strictEqual(cached.timestamp, timedOut.timestamp);
+    } finally {
+      void rejectPending;
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+    }
   });
 
   it('keeps the newest request timeout bound to its own controller after an older request settles', async () => {

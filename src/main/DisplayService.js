@@ -62,7 +62,6 @@ function init(dependencies) {
  * 获取覆盖所有显示器的虚拟桌面边界。
  */
 function getDesktopWindowBounds() {
-  const { windowManager } = deps;
   if (process.platform === 'darwin') {
     const display = currentPetDisplay || screen.getPrimaryDisplay();
     return display.bounds;

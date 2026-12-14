@@ -50,7 +50,11 @@ function requestRendererFinalSave(win) {
     ipcMain.on('save-before-quit-complete', handleComplete);
     win.once?.('closed', handleAbort);
     targetWebContents.once?.('render-process-gone', handleAbort);
-    win.webContents.send('save-before-quit', requestId);
+    try {
+      targetWebContents.send('save-before-quit', requestId);
+    } catch {
+      settle(false);
+    }
   });
 }
 

@@ -1231,3 +1231,78 @@ test('WeatherSyncController scheduled periodic wakeup bypasses service cache bef
   assert.equal(resetCalls, 1, 'normal periodic timer wakeup must reset fallback/TTL cache before fetching');
   assert.equal(fetchCalls, 2);
 });
+
+test('WeatherSyncController.stopWeatherSync clears timers, resets cache, and invalidates in-flight geocodes', async () => {
+  const ipcMain = createIpcMain();
+  let resolveCityGeocode;
+  let resolveSettingsGeocode;
+  let geocodeIndex = 0;
+  let fetchCalls = 0;
+  let resetCalls = 0;
+  const Controller = loadFreshController({
+    ipcMain,
+    fetchWeather: async () => {
+      fetchCalls += 1;
+      return { active: true, weatherCode: 0, windSpeed: 5, fallback: false };
+    },
+    processSettingsChange: () => {
+      geocodeIndex += 1;
+      if (geocodeIndex === 1) {
+        return new Promise((resolve) => { resolveCityGeocode = resolve; });
+      }
+      return new Promise((resolve) => { resolveSettingsGeocode = resolve; });
+    },
+    resetWeatherCache: () => { resetCalls += 1; },
+  });
+
+  const { deps, storedValue } = createDependencies({
+    ...DEFAULT_SETTINGS,
+    enabled: false,
+    city: '',
+    lat: null,
+    lon: null,
+    refreshIntervalMinutes: 60,
+  });
+  Controller.init(deps);
+
+  stubTimers();
+  try {
+    const cityPromise = Controller.setCityName('Tokyo');
+    const settingsPromise = Controller.updateWeatherSyncSettings({
+      ...DEFAULT_SETTINGS,
+      enabled: true,
+      city: 'Kyoto',
+      lat: null,
+      lon: null,
+      refreshIntervalMinutes: 60,
+    });
+
+    Controller.stopWeatherSync();
+    assert.equal(resetCalls, 1);
+
+    resolveCityGeocode({
+      ...DEFAULT_SETTINGS,
+      enabled: true,
+      city: 'Tokyo',
+      lat: 35.68,
+      lon: 139.76,
+    });
+    resolveSettingsGeocode({
+      ...DEFAULT_SETTINGS,
+      enabled: true,
+      city: 'Kyoto',
+      lat: 35.01,
+      lon: 135.76,
+    });
+
+    const cityResult = await cityPromise;
+    await settingsPromise;
+    await flushMicrotasks();
+
+    assert.deepEqual(cityResult, { success: false });
+    assert.equal(fetchCalls, 0, 'stopped controller must not start weather sync after in-flight geocode resolves');
+    assert.equal(storedValue('weatherSyncSettings')?.city, '', 'stopped controller must not persist stale geocode');
+  } finally {
+    restoreTimers();
+  }
+});
