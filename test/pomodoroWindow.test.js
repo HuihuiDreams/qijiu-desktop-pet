@@ -84,7 +84,7 @@ test('pomodoro pin button updates optimistically while IPC confirms the window l
   assert.match(source, /const nextIsAlwaysOnTop = !currentState\.isAlwaysOnTop/);
   assert.match(source, /renderState\(\{ isAlwaysOnTop: nextIsAlwaysOnTop \}\)/);
   assert.match(source, /pinBtn\.disabled = true/);
-  assert.match(source, /setPomodoroAlwaysOnTop\(nextIsAlwaysOnTop\)/);
+  assert.match(source, /setPomodoroAlwaysOnTop(?:\?\.)?\(nextIsAlwaysOnTop\)/);
   assert.match(source, /function isIpcFailure\(result\)/);
   assert.match(source, /if \(isIpcFailure\(result\)\)/);
   assert.match(source, /renderState\(\{ isAlwaysOnTop: !nextIsAlwaysOnTop \}\)/);
@@ -833,20 +833,161 @@ test('playMeditationChime waits for suspended AudioContext.resume() before sched
   assert.equal(audioInstances.length, 1);
   const ctx = audioInstances[0];
 
-  // 关闭定时器先于 resume 登记；resume 完成前不得排程任何振荡器
-  const closeTimers = scheduledTimeouts.filter((t) => t.ms === 3800 && !t.cleared);
-  assert.equal(closeTimers.length, 1);
   assert.equal(ctx.oscillators.length, 0);
+  // resume 完成前先登记 10000ms 安全兜底定时器，不提前启动 3800ms 截断计时
+  const safetyTimers = scheduledTimeouts.filter((t) => t.ms === 10000 && !t.cleared);
+  assert.equal(safetyTimers.length, 1);
+  assert.equal(scheduledTimeouts.filter((t) => t.ms === 3800 && !t.cleared).length, 0);
 
   ctx._pendingResume();
   await new Promise((resolve) => setImmediate(resolve));
 
+  assert.equal(safetyTimers[0].cleared, true, 'strike() must clear the initial safety timer');
+  const closeTimers = scheduledTimeouts.filter((t) => t.ms === 3800 && !t.cleared);
+  assert.equal(closeTimers.length, 1, 'strike() must arm the 3800ms close timer only after resume()');
   assert.equal(ctx.oscillators.length, 4);
   for (const osc of ctx.oscillators) {
     assert.ok(osc.startCalls[0] >= 0.29 - 1e-6, `oscillator must start after resumed currentTime + buffer, got ${osc.startCalls[0]}`);
   }
   closeTimers[0].fn();
   assert.equal(ctx.state, 'closed');
+});
+
+test('playMeditationChime closes AudioContext when resume() rejects', async () => {
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  try {
+    const sandbox = createPomodoroAudioSandbox({ initialState: 'suspended' });
+    const OrigCtx = sandbox.exports ? null : null;
+    void OrigCtx;
+    // Test via custom sandbox with rejecting resume
+    const events = [];
+    const scheduledTimeouts = [];
+    const vm = require('node:vm');
+    const makeEl = (id) => ({
+      id,
+      value: '25',
+      textContent: '',
+      style: {},
+      dataset: {},
+      attributes: {},
+      listeners: {},
+      classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+      addEventListener(type, fn) { this.listeners[type] = fn; },
+      setAttribute(k, v) { this.attributes[k] = String(v); },
+      getAttribute(k) { return this.attributes[k] ?? null; },
+      removeAttribute(k) { delete this.attributes[k]; },
+    });
+    let createdCtx;
+    let rejectResume;
+    class RejectingAudioContext {
+      constructor() {
+        this.state = 'suspended';
+        this.currentTime = 0;
+        createdCtx = this;
+      }
+      resume() { return new Promise((_res, rej) => { rejectResume = rej; }); }
+      close() { this.state = 'closed'; events.push('closed'); }
+    }
+    const ctxObj = {
+      document: {
+        getElementById: (id) => makeEl(id),
+        querySelector: (sel) => makeEl(sel),
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+      },
+      window: {
+        AudioContext: RejectingAudioContext,
+        electronAPI: { onPomodoroState: () => {} },
+      },
+      WindowI18n: { init: () => {} },
+      t: (k) => k,
+      setTimeout: (fn, ms) => {
+        const entry = { fn, ms, cleared: false };
+        scheduledTimeouts.push(entry);
+        return entry;
+      },
+      clearTimeout: (entry) => { if (entry) entry.cleared = true; },
+      console: { warn: () => {}, error: () => {} },
+      module: { exports: {} },
+    };
+    ctxObj.exports = ctxObj.module.exports;
+    vm.runInNewContext(readSource('src/pomodoroWindow.js'), ctxObj);
+
+    ctxObj.module.exports.playMeditationChime();
+    assert.equal(scheduledTimeouts[0].ms, 10000);
+    rejectResume(new Error('audio device unavailable'));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(scheduledTimeouts[0].cleared, true);
+    assert.equal(createdCtx.state, 'closed');
+    assert.deepEqual(events, ['closed']);
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test('renderPinState updates dataset.i18nTitle and stale refreshState does not overwrite newer pushed state', async () => {
+  const vm = require('node:vm');
+  let resolveGetState;
+  let onStateCb;
+  const elements = new Map();
+  const ensureEl = (id) => {
+    if (!elements.has(id)) {
+      const attrs = new Map();
+      elements.set(id, {
+        id,
+        value: '25',
+        textContent: '',
+        style: {},
+        dataset: { i18nTitle: 'pomodoroUnpin' },
+        listeners: {},
+        classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+        addEventListener(type, fn) { this.listeners[type] = fn; },
+        setAttribute(k, v) { attrs.set(String(k), String(v)); },
+        getAttribute(k) { return attrs.get(String(k)) ?? null; },
+        removeAttribute(k) { attrs.delete(String(k)); },
+      });
+    }
+    return elements.get(id);
+  };
+
+  const ctxObj = {
+    document: {
+      getElementById: (id) => ensureEl(id),
+      querySelector: (sel) => ensureEl(sel),
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+    },
+    window: {
+      electronAPI: {
+        onPomodoroState: (cb) => { onStateCb = cb; },
+        getPomodoroState: () => new Promise((resolve) => { resolveGetState = resolve; }),
+      },
+    },
+    WindowI18n: { init: (cb) => { cb?.(); } },
+    t: (k) => k,
+    setTimeout,
+    clearTimeout,
+    console,
+    module: { exports: {} },
+  };
+  ctxObj.exports = ctxObj.module.exports;
+  vm.runInNewContext(readSource('src/pomodoroWindow.js'), ctxObj);
+
+  const pinBtn = ensureEl('pomodoro-pin');
+  const timerEl = ensureEl('pomodoro-timer');
+
+  // Push newer running state while initial refreshState() is still pending
+  onStateCb({ status: 'running', durationMinutes: 25, remainingMs: 1200000, progress: 0.2, isAlwaysOnTop: false });
+  assert.equal(pinBtn.dataset.i18nTitle, 'pomodoroPin');
+  assert.equal(timerEl.textContent, '20:00');
+
+  // Stale refreshState() resolves afterwards -> must be ignored
+  resolveGetState({ success: true, data: { status: 'idle', durationMinutes: 45, remainingMs: 2700000, progress: 0, isAlwaysOnTop: true } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(timerEl.textContent, '20:00');
+  assert.equal(pinBtn.dataset.i18nTitle, 'pomodoroPin');
 });
 
 test('playMeditationChime schedules immediately when AudioContext is already running', () => {

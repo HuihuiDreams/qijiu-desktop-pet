@@ -34,20 +34,24 @@ const progressFillEl = document.getElementById('pomodoro-progress-fill');
 let currentState = { ...DEFAULT_POMODORO_STATE };
 let hasCompletedCeremonyPlayed = false;
 let minutesInputEdited = false; // 空闲态下用户改过时长后，状态推送不再回填输入框
+let stateRenderVersion = 0;
 function playMeditationChime() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    // 先登记关闭，即使后续 resume / 节点创建失败也能释放 AudioContext
-    setTimeout(() => {
+    const closeCtx = () => {
       try {
         ctx.close();
       } catch (_) {}
-    }, 3800);
+    };
+    // 兜底定时器：防止 resume 长时间挂起时 AudioContext 泄漏；实际起音后重设为 3800ms
+    let closeTimer = setTimeout(closeCtx, 10000);
 
     const strike = () => {
       if (ctx.state === 'closed') return;
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(closeCtx, 3800);
       // 预留 40ms CoreAudio 唤醒缓冲，避免刚 resume 后 currentTime=0 起音被硬件截断
       const now = (Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0) + 0.04;
       const masterGain = ctx.createGain();
@@ -85,6 +89,8 @@ function playMeditationChime() {
       // 必须等 resume 完成后再排程，否则起音会落在尚未运行的时钟上
       Promise.resolve(ctx.resume()).then(strike).catch((err) => {
         console.warn('[Pomodoro] Chime audio resume failed:', err);
+        clearTimeout(closeTimer);
+        closeCtx();
       });
     } else {
       strike();
@@ -106,9 +112,6 @@ function triggerCompletionCeremony() {
     playMeditationChime();
   }, 220);
 }
-
-
-
 
 function unwrapResult(result) {
   if (result?.success === true) return result.data;
@@ -164,7 +167,9 @@ function renderPets(assets = DEFAULT_POMODORO_STATE.assets) {
 
 function renderPinState(isAlwaysOnTop) {
   pinBtn.setAttribute('aria-pressed', String(isAlwaysOnTop));
-  const pinTitle = isAlwaysOnTop ? t('pomodoroUnpin') : t('pomodoroPin');
+  const pinKey = isAlwaysOnTop ? 'pomodoroUnpin' : 'pomodoroPin';
+  const pinTitle = t(pinKey);
+  pinBtn.dataset.i18nTitle = pinKey;
   pinBtn.dataset.tooltip = pinTitle;
   pinBtn.setAttribute('aria-label', pinTitle);
   pinBtn.removeAttribute('title');
@@ -176,6 +181,7 @@ function renderPinState(isAlwaysOnTop) {
 }
 
 function renderState(nextState) {
+  stateRenderVersion += 1;
   currentState = {
     ...DEFAULT_POMODORO_STATE,
     ...currentState,
@@ -230,8 +236,10 @@ function changeMinutes(delta) {
 }
 
 async function refreshState() {
+  const reqVersion = stateRenderVersion;
   try {
     const result = await window.electronAPI?.getPomodoroState?.();
+    if (reqVersion !== stateRenderVersion) return;
     if (!result || isIpcFailure(result)) return;
     renderState(unwrapResult(result));
   } catch (err) {
@@ -266,11 +274,11 @@ stopBtn.addEventListener('click', async () => {
 });
 
 finishBtn.addEventListener('click', () => {
-  window.electronAPI.closePomodoroWindow();
+  window.electronAPI?.closePomodoroWindow?.()?.catch?.(() => {});
 });
 
 closeBtn.addEventListener('click', () => {
-  window.electronAPI.closePomodoroWindow();
+  window.electronAPI?.closePomodoroWindow?.()?.catch?.(() => {});
 });
 
 pinBtn.addEventListener('click', async () => {
@@ -279,7 +287,7 @@ pinBtn.addEventListener('click', async () => {
   pinBtn.disabled = true;
 
   try {
-    const result = await window.electronAPI.setPomodoroAlwaysOnTop(nextIsAlwaysOnTop);
+    const result = await window.electronAPI?.setPomodoroAlwaysOnTop?.(nextIsAlwaysOnTop);
     if (isIpcFailure(result)) {
       renderState({ isAlwaysOnTop: !nextIsAlwaysOnTop });
       return;

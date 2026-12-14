@@ -13,7 +13,7 @@
 <body>
   <main id="pomodoro-panel" class="pomodoro-panel xianxia-panel">
     <header class="pomodoro-titlebar">
-      <span data-i18n="pomodoroTitle">苍穹静修</span>
+      <span id="pomodoro-title" data-i18n="pomodoroTitle">苍穹静修</span>
       <div class="pomodoro-window-actions">
         <button id="pomodoro-pin" class="pomodoro-icon-button" type="button" aria-pressed="true" data-i18n-title="pomodoroUnpin" data-custom-tooltip data-tooltip="取消置顶">
           <svg class="pomodoro-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -52,7 +52,7 @@
           <span class="pomodoro-dial-emblem" aria-hidden="true"></span>
           <div id="pomodoro-timer" class="pomodoro-timer">25:00</div>
         </div>
-        <div class="pomodoro-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="pomodoro-progress" role="progressbar" aria-labelledby="pomodoro-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div id="pomodoro-progress-fill" class="pomodoro-progress-fill"></div>
         </div>
         <div class="pomodoro-pets pomodoro-pets--running" aria-hidden="true">

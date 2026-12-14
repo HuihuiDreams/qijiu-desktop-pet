@@ -47,10 +47,11 @@ test('update progress checking state keeps the fill width the sweep keyframes we
 });
 
 test('CTA confirm/action buttons use dark ink ink-on-jade contrast (#162a22 >= 4.5:1) and sub-window ARIA follows best practices', () => {
-  assert.match(readSource('src/settings.css'), /\.settings-action-button\s*\{[\s\S]*?color:\s*#162a22;/);
-  assert.match(readSource('src/settings.css'), /\.city-confirm-button\s*\{[\s\S]*?color:\s*#162a22;/);
-  assert.match(readSource('src/skin-selector.css'), /\.skin-selector-btn-confirm\s*\{[\s\S]*?color:\s*#162a22;/);
-  assert.match(readSource('src/pomodoro.css'), /\.pomodoro-primary-button\s*\{[\s\S]*?color:\s*#162a22;/);
+  const settingsCss = readSource('src/settings.css');
+  assert.match(extractRule(settingsCss, '.settings-action-button'), /color:\s*#162a22;/);
+  assert.match(extractRule(settingsCss, '.city-confirm-button'), /color:\s*#162a22;/);
+  assert.match(extractRule(readSource('src/skin-selector.css'), '.skin-selector-btn-confirm'), /color:\s*#162a22;/);
+  assert.match(extractRule(readSource('src/pomodoro.css'), '.pomodoro-primary-button'), /color:\s*#162a22;/);
 
   const pomodoroCss = readSource('src/pomodoro.css');
   const rippleKeyframes = pomodoroCss.slice(pomodoroCss.indexOf('@keyframes pomodoroRippleExpand'));
@@ -59,7 +60,10 @@ test('CTA confirm/action buttons use dark ink ink-on-jade contrast (#162a22 >= 4
   assert.match(rippleBody, /transform:/);
   assert.match(rippleBody, /opacity:/);
 
-  assert.equal(readSource('src/pomodoro.html').includes('aria-live="polite"'), false);
+  const pomodoroHtml = readSource('src/pomodoro.html');
+  assert.equal(pomodoroHtml.includes('aria-live="polite"'), false);
+  assert.match(pomodoroHtml, /id="pomodoro-title"/);
+  assert.match(pomodoroHtml, /role="progressbar"\s+aria-labelledby="pomodoro-title"/);
   assert.equal(readSource('src/skin-selector.html').includes('aria-live="polite"'), false);
 
   const updateHtml = readSource('src/update-progress.html');
