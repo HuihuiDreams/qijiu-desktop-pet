@@ -297,6 +297,7 @@ test('SkinSelectorWindow: returnFocusToSettings isolates settings-launched vs tr
   const FakeBrowserWindow = createFakeBrowserWindowClass();
   const focusCalls = [];
   const windowManager = {
+    mainWindow: new FakeBrowserWindow({ show: false }),
     skinSelectorWindow: null,
     settingsWindow: new FakeBrowserWindow({ show: true }),
   };

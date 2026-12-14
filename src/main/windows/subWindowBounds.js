@@ -8,8 +8,8 @@ function isFiniteRect(rect) {
   return Boolean(rect)
     && Number.isFinite(rect.x)
     && Number.isFinite(rect.y)
-    && Number.isFinite(rect.width)
-    && Number.isFinite(rect.height);
+    && Number.isFinite(rect.width) && rect.width > 0
+    && Number.isFinite(rect.height) && rect.height > 0;
 }
 
 /**

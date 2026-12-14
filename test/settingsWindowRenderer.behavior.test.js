@@ -931,3 +931,69 @@ test('stale slow initial getSnapshot cannot overwrite newer snapshot applied via
   customLocaleCb('en');
   assert.equal(getSnapshotCount, 2);
 });
+
+test('WindowI18n same-locale callback after a snapshot landed does not bump snapshotVersion and drop an in-flight loadSnapshot', async () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const elements = new Map();
+  let customLocaleCb = null;
+  const snapshotResolvers = [];
+
+  function ensureEl(id) {
+    if (!elements.has(id)) {
+      const attrs = new Map();
+      elements.set(id, {
+        id,
+        value: '',
+        textContent: '',
+        dataset: {},
+        children: [],
+        listeners: {},
+        style: {},
+        classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+        addEventListener(type, fn) { this.listeners[type] = this.listeners[type] || []; this.listeners[type].push(fn); },
+        setAttribute(k, v) { attrs.set(String(k), String(v)); },
+        getAttribute(k) { return attrs.get(String(k)) ?? null; },
+        removeAttribute(k) { attrs.delete(String(k)); },
+        focus() {},
+      });
+    }
+    return elements.get(id);
+  }
+  const skinNameEl = ensureEl('settings-current-skin-name');
+  const autoLaunchSwitch = ensureEl('auto-launch-switch');
+
+  const vm = require('node:vm');
+  vm.runInNewContext(readSource('src/settingsWindow.js'), {
+    document: { getElementById: (id) => ensureEl(id) },
+    window: {
+      electronAPI: {
+        getSnapshot: () => new Promise((resolve) => { snapshotResolvers.push(resolve); }),
+        changeAutoLaunch: async () => ({ success: false }),
+      },
+      t: (k) => k,
+      addEventListener: () => {},
+    },
+    WindowI18n: { init: (cb) => { customLocaleCb = cb; } },
+    requestAnimationFrame: (cb) => cb(),
+    console,
+  });
+
+  // Initial snapshot resolves
+  snapshotResolvers.shift()(makeSnapshot({ locale: 'zh', skin: { id: 'default', displayName: 'Initial Skin' } }));
+  await flush();
+  assert.equal(skinNameEl.textContent, 'Initial Skin');
+
+  // Trigger a fallback reload without snapshot (e.g. failed auto-launch triggers loadSnapshot())
+  const clickPromise = Promise.all((autoLaunchSwitch.listeners.click || []).map((fn) => fn()));
+  await flush();
+  assert.equal(snapshotResolvers.length, 1, 'failed auto-launch without snapshot must queue loadSnapshot');
+
+  // Same-locale WindowI18n startup callback arrives while that loadSnapshot is still in flight
+  customLocaleCb('zh');
+
+  // Now the in-flight loadSnapshot resolves with fresh state -> must NOT be dropped
+  snapshotResolvers.shift()(makeSnapshot({ locale: 'zh', skin: { id: 'birds', displayName: 'Fresh Reloaded Skin' } }));
+  await clickPromise;
+  await flush();
+  assert.equal(skinNameEl.textContent, 'Fresh Reloaded Skin');
+});

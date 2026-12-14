@@ -112,7 +112,8 @@ function createSkinSelectorWindow() {
     skinSelectorOriginalSkinId = null;
     skinSelectorCloseInProgress = false;
 
-    if (shouldReturnFocus) {
+    const isMainAlive = Boolean(windowManager.mainWindow && !windowManager.mainWindow.isDestroyed?.());
+    if (shouldReturnFocus && isMainAlive) {
       const settingsWin = windowManager.settingsWindow;
       const isSettingsAlive = Boolean(
         settingsWin
