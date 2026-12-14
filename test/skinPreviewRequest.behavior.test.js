@@ -24,7 +24,7 @@ function createHarness() {
       send: (channel, skinId, options) => { messages.push({ channel, skinId, options }); },
     },
   };
-  const selectorWindow = { isDestroyed: () => false, webContents: { id: 2 } };
+  const selectorWindow = { isDestroyed: () => false, webContents: { id: 2, isDestroyed: () => false } };
   const selectorEvent = { sender: selectorWindow.webContents };
   const mainEvent = { sender: mainWindow.webContents };
   SkinService.setCurrentSkinId('default');

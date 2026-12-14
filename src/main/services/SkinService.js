@@ -8,7 +8,7 @@ const {
 } = require('../../../ipcContracts');
 const { createAssetUrl, hasProtectedAsset, listAvailableSkinIds } = require('../../../protectedAssetLoader');
 const { buildSkinGalleryItems } = require('../../../skinGallery');
-const { isSenderMainWindow } = require('./IpcSenderAuthorization');
+const { isSenderMainWindow, isSenderWindow } = require('./IpcSenderAuthorization');
 
 let deps = {};
 
@@ -26,7 +26,7 @@ function init(dependencies) {
   });
 
   ipcMain.handle('get-skin-gallery-items', (event) => {
-    if (!isSkinSelectorRequest(event)) {
+    if (!isSenderWindow(event, deps.windowManager?.skinSelectorWindow)) {
       return createIpcFailure('FORBIDDEN', 'Skin selector access denied');
     }
     return getSkinGalleryItems();
@@ -69,8 +69,7 @@ function init(dependencies) {
   });
 
   ipcMain.handle('preview-skin', async (event, skinId) => {
-    const { skinSelectorWindowModule } = deps;
-    if (!isSkinSelectorRequest(event)) {
+    if (!isSenderWindow(event, deps.windowManager?.skinSelectorWindow)) {
       return createIpcFailure('FORBIDDEN', 'Skin selector access denied');
     }
     if (!isAllowedSkinId(skinId, scanAvailableSkins())) {
@@ -88,7 +87,7 @@ function init(dependencies) {
 
   ipcMain.handle('confirm-skin', async (event) => {
     const { skinSelectorWindowModule, sendPomodoroState, trayManager } = deps;
-    if (!isSkinSelectorRequest(event)) {
+    if (!isSenderWindow(event, deps.windowManager?.skinSelectorWindow)) {
       return createIpcFailure('FORBIDDEN', 'Skin selector access denied');
     }
     try {
@@ -107,7 +106,7 @@ function init(dependencies) {
           return createIpcFailure('LOAD_FAILED', lastLoadError || 'Skin failed to load');
         }
 
-        if (requestId !== skinLoadRequestId || targetSkinId !== previewTargetSkinId || !isSkinSelectorRequest(event)) {
+        if (requestId !== skinLoadRequestId || targetSkinId !== previewTargetSkinId || !isSenderWindow(event, deps.windowManager?.skinSelectorWindow)) {
           return createIpcFailure('STALE_REQUEST', 'Skin preview changed');
         }
 
@@ -143,7 +142,7 @@ function init(dependencies) {
   });
 
   ipcMain.handle('cancel-skin', (event) => {
-    if (!isSkinSelectorRequest(event)) {
+    if (!isSenderWindow(event, deps.windowManager?.skinSelectorWindow)) {
       return createIpcFailure('FORBIDDEN', 'Skin selector access denied');
     }
     cancelSkinPreview();
@@ -151,7 +150,7 @@ function init(dependencies) {
   });
 
   ipcMain.handle('close-skin-selector', (event) => {
-    if (!isSkinSelectorRequest(event)) {
+    if (!isSenderWindow(event, deps.windowManager?.skinSelectorWindow)) {
       return createIpcFailure('FORBIDDEN', 'Skin selector access denied');
     }
     cancelSkinPreview();
@@ -384,15 +383,6 @@ function selectSkin(skinId) {
   return { skinId };
 }
 
-function isSkinSelectorRequest(event) {
-  const { windowManager } = deps;
-  return Boolean(
-    windowManager?.skinSelectorWindow
-    && !windowManager.skinSelectorWindow.isDestroyed()
-    && event?.sender?.id === windowManager.skinSelectorWindow.webContents.id,
-  );
-}
-
 function revertSkinPreview(originalSkinId) {
   cancelPendingSkinLoads('CANCELLED');
   ++skinLoadRequestId;
@@ -474,7 +464,6 @@ module.exports = {
   scanAvailableSkins,
   getSkinGalleryItems,
   selectSkin,
-  isSkinSelectorRequest,
   revertSkinPreview,
   cancelSkinPreview,
   hideSkinSelector,

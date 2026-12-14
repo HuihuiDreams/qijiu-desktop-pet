@@ -41,11 +41,11 @@ test('skin selector uses a dedicated limited preload bridge', () => {
 });
 
 test('skin selector IPC only accepts requests from the selector window', () => {
-  const mainSource = readProjectFile('main.js') + '\n' + readProjectFile('src/main/AppLifecycle.js') + '\n' + readProjectFile('src/main/TrayManager.js') + '\n' + readProjectFile('src/main/windows/WindowManager.js') + '\n' + readProjectFile('src/main/services/SkinService.js') + '\n' + readProjectFile('src/main/services/LocaleService.js');
+  const skinServiceSource = readProjectFile('src/main/services/SkinService.js');
 
   assert.match(
-    mainSource,
-    /function isSkinSelectorRequest\(event\)[\s\S]*?event\?\.sender\?\.id === windowManager\.skinSelectorWindow\.webContents\.id/,
+    skinServiceSource,
+    /require\('\.\/IpcSenderAuthorization'\)/,
   );
 
   for (const channel of [
@@ -55,12 +55,12 @@ test('skin selector IPC only accepts requests from the selector window', () => {
     'cancel-skin',
     'close-skin-selector',
   ]) {
-    const handlerStart = mainSource.indexOf(`ipcMain.handle('${channel}'`);
-    const nextHandler = mainSource.indexOf("ipcMain.handle('", handlerStart + 1);
-    const handlerSource = mainSource.slice(handlerStart, nextHandler === -1 ? undefined : nextHandler);
+    const handlerStart = skinServiceSource.indexOf(`ipcMain.handle('${channel}'`);
+    const nextHandler = skinServiceSource.indexOf("ipcMain.handle('", handlerStart + 1);
+    const handlerSource = skinServiceSource.slice(handlerStart, nextHandler === -1 ? undefined : nextHandler);
 
     assert.ok(handlerStart > -1, `${channel} handler should exist`);
-    assert.match(handlerSource, /if \(!isSkinSelectorRequest\(event\)\)/);
+    assert.match(handlerSource, /if \(!isSenderWindow\(event, deps\.windowManager\?\.skinSelectorWindow\)\)/);
     assert.match(handlerSource, /createIpcFailure\('FORBIDDEN', 'Skin selector access denied'\)/);
   }
 });

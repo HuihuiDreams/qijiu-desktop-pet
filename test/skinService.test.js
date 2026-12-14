@@ -33,7 +33,7 @@ test.after(() => restoreRequire());
 const mockSkinSelectorWindow = {
   destroyed: false,
   isDestroyed: () => mockSkinSelectorWindow.destroyed,
-  webContents: { id: 999 },
+  webContents: { id: 999, isDestroyed: () => false },
   originalSkinId: null,
   getSkinSelectorOriginalSkinId: () => mockSkinSelectorWindow.originalSkinId,
   setSkinSelectorOriginalSkinId: (val) => { mockSkinSelectorWindow.originalSkinId = val; },
@@ -74,6 +74,8 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     mockTrayRefreshed = false;
     mockScreensaverCancelled = false;
     mockWindowSent = null;
+    mockSkinSelectorWindow.destroyed = false;
+    mockSkinSelectorWindow.webContents.isDestroyed = () => false;
     mockSkinSelectorWindow.originalSkinId = null;
     SkinService.setCurrentSkinId('default');
   });
@@ -131,9 +133,19 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     const deps = createMockDeps();
     SkinService.init(deps);
     
-    const validEvent = { sender: { id: 999 } };
+    const validEvent = { sender: mockSkinSelectorWindow.webContents };
     const result = await mockIpcHandlers['get-skin-gallery-items'](validEvent);
     assert.ok(Array.isArray(result));
+  });
+
+  await t.test('get-skin-gallery-items rejects destroyed skinSelectorWindow webContents', async () => {
+    const deps = createMockDeps();
+    SkinService.init(deps);
+    mockSkinSelectorWindow.webContents.isDestroyed = () => true;
+
+    const result = await mockIpcHandlers['get-skin-gallery-items']({ sender: mockSkinSelectorWindow.webContents });
+    assert.equal(result.success, false);
+    assert.equal(result.error.code, 'FORBIDDEN');
   });
 
   await t.test('scanAvailableSkins returns default and known skins', () => {
@@ -171,7 +183,7 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     SkinService.init(deps);
     SkinService.setCurrentSkinId('default');
 
-    const validEvent = { sender: { id: 999 } };
+    const validEvent = { sender: mockSkinSelectorWindow.webContents };
     mockTrayRefreshed = false;
     mockPomodoroSent = false;
     const result = await mockIpcHandlers['preview-skin'](validEvent, 'birds');
@@ -189,7 +201,7 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     const deps = createMockDeps();
     SkinService.init(deps);
     
-    const validEvent = { sender: { id: 999 } };
+    const validEvent = { sender: mockSkinSelectorWindow.webContents };
     const result = await mockIpcHandlers['preview-skin'](validEvent, 'default');
     assert.equal(result.success, true);
   });
@@ -198,7 +210,7 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     const deps = createMockDeps();
     SkinService.init(deps);
     
-    const validEvent = { sender: { id: 999 } };
+    const validEvent = { sender: mockSkinSelectorWindow.webContents };
     const result = await mockIpcHandlers['preview-skin'](validEvent, 'non_existent_skin');
     assert.equal(result.success, false);
   });
@@ -217,7 +229,7 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     SkinService.init(deps);
     SkinService.setCurrentSkinId('default');
 
-    const validEvent = { sender: { id: 999 } };
+    const validEvent = { sender: mockSkinSelectorWindow.webContents };
     const mainEvent = { sender: mockMainWindow.webContents };
     await mockIpcHandlers['preview-skin'](validEvent, 'birds');
     // Renderer reports birds loaded
@@ -238,7 +250,7 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     SkinService.init(deps);
     SkinService.setCurrentSkinId('default');
 
-    const validEvent = { sender: { id: 999 } };
+    const validEvent = { sender: mockSkinSelectorWindow.webContents };
     const mainEvent = { sender: mockMainWindow.webContents };
     await mockIpcHandlers['preview-skin'](validEvent, 'birds');
     // Renderer reports birds failed to load
@@ -254,7 +266,7 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     SkinService.init(deps);
     SkinService.setCurrentSkinId('default');
 
-    const validEvent = { sender: { id: 999 } };
+    const validEvent = { sender: mockSkinSelectorWindow.webContents };
     const mainEvent = { sender: mockMainWindow.webContents };
     await mockIpcHandlers['preview-skin'](validEvent, 'birds');
 
@@ -286,7 +298,7 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     mockSkinSelectorWindow.originalSkinId = 'default';
     SkinService.setCurrentSkinId('some_other_skin');
     
-    const validEvent = { sender: { id: 999 } };
+    const validEvent = { sender: mockSkinSelectorWindow.webContents };
     const result = await mockIpcHandlers['cancel-skin'](validEvent);
     assert.equal(result.success, true);
     assert.equal(SkinService.getCurrentSkinId(), 'default');
@@ -296,7 +308,7 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     const deps = createMockDeps();
     SkinService.init(deps);
     
-    const validEvent = { sender: { id: 999 } };
+    const validEvent = { sender: mockSkinSelectorWindow.webContents };
     const result = await mockIpcHandlers['close-skin-selector'](validEvent);
     assert.equal(result.success, true);
   });
