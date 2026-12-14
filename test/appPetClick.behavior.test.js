@@ -8,14 +8,17 @@ const runPetClick = new Function(
   'deps',
   'pet',
   'e',
-  `const { breakReminderPresenter, dialogBubble, ambientDialogueSystem } = deps;\n${clickBody}`,
+  `const { screensaverSystem, breakReminderPresenter, dialogBubble, ambientDialogueSystem } = deps;\n${clickBody}`,
 );
 
-function createClickDeps({ reminderActive = false, activeBubblePetIds = [] } = {}) {
+function createClickDeps({ screensaverActive = false, reminderActive = false, activeBubblePetIds = [] } = {}) {
   const calls = [];
   return {
     calls,
     deps: {
+      screensaverSystem: {
+        isActive: () => screensaverActive,
+      },
       breakReminderPresenter: {
         isActive: () => reminderActive,
         dismiss: () => calls.push('dismiss'),
@@ -74,4 +77,11 @@ test('tapping during a break reminder only dismisses the reminder', () => {
   const { deps, calls } = createClickDeps({ reminderActive: true });
   runPetClick(deps, createPet('idle'), clickEvent);
   assert.deepEqual(calls, ['dismiss']);
+});
+
+test('tapping while screensaver is active does not show chatter or dream bubbles', () => {
+  const { deps, calls } = createClickDeps({ screensaverActive: true });
+  runPetClick(deps, createPet('idle', 'day'), clickEvent);
+  runPetClick(deps, createPet('idle', 'night'), clickEvent);
+  assert.deepEqual(calls, []);
 });

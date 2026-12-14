@@ -55,7 +55,7 @@ class AmbientDialogueSystem {
               && yueqi.element?.style?.display !== 'none'
               && (!this.canShowAmbientBubble || this.canShowAmbientBubble())
             ) {
-              const replyPool = dreamPool.linked.yueqi_reply;
+              const replyPool = this.getDialogues()?.dream?.linked?.yueqi_reply;
               if (replyPool) {
                 const replyText = replyPool[Math.floor(Math.random() * replyPool.length)];
                 this.dialogBubble.show(yueqi, replyText, 4000);

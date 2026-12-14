@@ -479,7 +479,10 @@ window.debugTriggerWeather = function (petId = 'yueqi') {
     return;
   }
   const weatherKey = `weather_${target.weatherKind}`;
-  const pool = DIALOGUES[weatherKey]?.[target.id];
+  const dialogues = (typeof I18nHelpers !== 'undefined' && typeof I18nHelpers.getDialogues === 'function')
+    ? I18nHelpers.getDialogues()
+    : (typeof DIALOGUES !== 'undefined' ? DIALOGUES : null);
+  const pool = dialogues?.[weatherKey]?.[target.id];
   if (pool && pool.length > 0) {
     const text = pool[Math.floor(Math.random() * pool.length)];
     window.__DEBUG_DIALOG.show(target, text, 5000);

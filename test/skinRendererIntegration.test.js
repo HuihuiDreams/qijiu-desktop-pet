@@ -41,6 +41,6 @@ test('SkinSwitchController performs skin switching through SkinManager and prelo
   const controllerSource = readSource('src/systems/SkinSwitchController.js');
 
   assert.match(controllerSource, /this\.electronAPI\.getAvailableSkins\(\)/);
-  assert.match(controllerSource, /this\.skinManager\.applySkin\(nextSkinId, this\.skinTargets\)/);
+  assert.match(controllerSource, /this\.skinManager\.applySkin\(\s*nextSkinId,\s*this\.skinTargets/);
   assert.match(controllerSource, /this\.electronAPI\.setCurrentSkin\(nextSkinId\)/);
 });

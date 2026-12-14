@@ -194,6 +194,50 @@ test('showNightDream uses highAffection pool when affection >= 80', () => {
   });
 });
 
+test('showNightDream re-reads getDialogues() for the 2.5s linked reply when locale changes mid-delay', () => {
+  withRandomSequence([0], () => {
+    const originalSetTimeout = global.setTimeout;
+    const scheduled = [];
+    global.setTimeout = (cb, ms) => { scheduled.push({ cb, ms }); return scheduled.length; };
+    try {
+      let locale = 'zh';
+      const pools = {
+        zh: {
+          dream: {
+            lowAffection: {},
+            highAffection: {},
+            linked: { shenjiu: ['中文梦呓'], yueqi_reply: ['中文回应'] },
+          },
+        },
+        en: {
+          dream: {
+            lowAffection: {},
+            highAffection: {},
+            linked: { shenjiu: ['English mumble'], yueqi_reply: ['English reply'] },
+          },
+        },
+      };
+      const { deps, calls, yueqi, shenjiu } = makeDeps({
+        getDialogues: () => pools[locale],
+      });
+      yueqi.timePhase = 'night';
+      shenjiu.stats.affection = 80;
+      const system = new AmbientDialogueSystem(deps);
+
+      system.showNightDream(shenjiu);
+      locale = 'en';
+      scheduled[0].cb();
+
+      assert.deepEqual(calls.show, [
+        { pet: 'shenjiu', text: '中文梦呓', duration: 5000 },
+        { pet: 'yueqi', text: 'English reply', duration: 4000 },
+      ]);
+    } finally {
+      global.setTimeout = originalSetTimeout;
+    }
+  });
+});
+
 test('showNightDream falls back to t() when dreamPool exists but poolCategory has no entry for the pet', () => {
   const { deps, calls, shenjiu } = makeDeps({
     getDialogues: () => ({

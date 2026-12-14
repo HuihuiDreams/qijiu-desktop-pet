@@ -521,3 +521,60 @@ test('SkinManager.applySkin keeps live DOM and state on previous skin while pend
     global.document = originalDocument;
   }
 });
+
+test('overlapping SkinManager.applySkin calls discard the superseded preload without mutating live pets', async () => {
+  const originalImage = global.Image;
+  const pendingByPrefix = [];
+
+  global.Image = class DeferredImage {
+    set src(resource) {
+      this._src = resource;
+      pendingByPrefix.push(this);
+    }
+    get src() {
+      return this._src;
+    }
+  };
+
+  try {
+    const sm = new SkinManager();
+    sm.setAvailableSkins(['default', 'animal_ears', 'birds']);
+    const sv = new SpriteView();
+    const renderer = { skinPrefix: 'pet-asset://skin/default/', setSkinPrefix(v) { this.skinPrefix = v; } };
+    const petA = {
+      id: 'yueqi',
+      image: 'pet-asset://skin/default/left.webp',
+      sprites: {},
+      updateSkin(p) { this.image = p.image; this.sprites = p.sprites; },
+    };
+    const petB = {
+      id: 'shenjiu',
+      image: 'pet-asset://skin/default/right.webp',
+      sprites: {},
+      updateSkin(p) { this.image = p.image; this.sprites = p.sprites; },
+    };
+
+    const slowApply = sm.applySkin('birds', { petA, petB, spriteView: sv, renderer });
+    const birdsImages = pendingByPrefix.splice(0);
+
+    const fastApply = sm.applySkin('animal_ears', { petA, petB, spriteView: sv, renderer });
+    const animalImages = pendingByPrefix.splice(0);
+
+    // Fast request settles first
+    animalImages.forEach((img) => img.onload?.());
+    const fastResult = await fastApply;
+    assert.equal(Boolean(fastResult.superseded), false);
+    assert.equal(sm.getCurrentSkin(), 'animal_ears');
+    assert.equal(petA.image, 'pet-asset://skin/animal_ears/left.webp');
+
+    // Slow request settles afterwards -> must be discarded
+    birdsImages.forEach((img) => img.onload?.());
+    const slowResult = await slowApply;
+    assert.equal(slowResult.superseded, true);
+    assert.equal(sm.getCurrentSkin(), 'animal_ears');
+    assert.equal(petA.image, 'pet-asset://skin/animal_ears/left.webp');
+    assert.equal(renderer.skinPrefix, 'pet-asset://skin/animal_ears/');
+  } finally {
+    global.Image = originalImage;
+  }
+});

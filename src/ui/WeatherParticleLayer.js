@@ -64,8 +64,6 @@ class WeatherParticleLayer {
       this._lastPetCount = pets.length;
     }
 
-    const unchanged = unchangedInputs;
-
     this.weatherKind = weatherKind;
     this.intensity = intensity;
     this.windIntensity = windIntensity;
@@ -73,7 +71,7 @@ class WeatherParticleLayer {
     this.scaleRatio = scaleRatio;
     this.particleCounts = particleCounts;
 
-    if (!unchanged) {
+    if (!unchangedInputs) {
       this.rebuildLayer(weatherKind, intensity, windIntensity, scaleRatio, particleCounts);
     }
 

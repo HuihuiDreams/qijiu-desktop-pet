@@ -80,7 +80,12 @@ class BreakReminderPresenter {
    */
   _cancelSpontaneousInteraction() {
     const system = this.interactionSystem;
-    if (!system || typeof system.cancel !== 'function') return;
+    if (!system) return;
+    if (typeof system.interrupt === 'function') {
+      system.interrupt();
+      return;
+    }
+    if (typeof system.cancel !== 'function') return;
     const cooldown = system.isInteracting
       ? this.CONFIG.INTERACTION_COOLDOWN
       : system.cooldownTimer;

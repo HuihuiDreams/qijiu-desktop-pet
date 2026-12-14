@@ -127,6 +127,61 @@ test('applySkinById replaces intermediate pending request with newest request (B
   assert.equal(controller.isSwitching(), false);
 });
 
+test('applySkinById resolves a queued deferred request with superseded shape when replaced mid-preload', async () => {
+  const skinManager = makeSkinManagerStub(['default', 'birds', 'animal_ears']);
+  let resolveApplyDefault;
+  let resolveApplyBirds;
+
+  skinManager.applySkin = (skinId, _targets, options) => new Promise((resolve) => {
+    if (skinId === 'default') {
+      resolveApplyDefault = () => resolve({
+        skinId,
+        superseded: options?.shouldCommit ? !options.shouldCommit() : false,
+      });
+    } else if (skinId === 'birds') {
+      resolveApplyBirds = () => resolve({
+        skinId,
+        superseded: options?.shouldCommit ? !options.shouldCommit() : false,
+      });
+    } else {
+      resolve({ skinId });
+    }
+  });
+
+  const electronAPI = makeElectronApiStub(['default', 'birds', 'animal_ears']);
+  const controller = new SkinSwitchController({
+    skinManager,
+    skinTargets: {},
+    electronAPI,
+    saveCurrentState: async () => {},
+  });
+
+  const callA = controller.applySkinById('default');
+  const callB = controller.applySkinById('birds');
+
+  // Settle A so queued B begins executing applySkin('birds')
+  resolveApplyDefault();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  // While queued B is mid-preload, enqueue C to supersede B
+  const callC = controller.applySkinById('animal_ears');
+  resolveApplyBirds();
+
+  const [, resB, resC] = await Promise.all([callA, callB, callC]);
+  assert.deepEqual(resB, {
+    success: false,
+    superseded: true,
+    skinId: null,
+    error: null,
+  });
+  assert.deepEqual(resC, {
+    success: true,
+    skinId: 'animal_ears',
+    error: null,
+  });
+  assert.deepEqual(electronAPI.setCurrentSkinCalls, ['animal_ears']);
+});
+
 test('applySkinById recovers and executes pending request even if current switch throws an error', async () => {
   const skinManager = makeSkinManagerStub();
   let rejectApplyB;

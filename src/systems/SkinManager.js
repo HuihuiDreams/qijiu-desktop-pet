@@ -22,6 +22,7 @@ class SkinManager {
     this.currentSkinId = 'default';
     /** @type {string[]} 可用皮肤 ID 列表 */
     this.availableSkins = ['default'];
+    this._applySequence = 0;
   }
 
   /**
@@ -76,9 +77,11 @@ class SkinManager {
    *
    * @param {string} skinId - 目标皮肤 ID
    * @param {{ petA: Pet, petB: Pet, spriteView: SpriteView, renderer: PetRenderer }} targets
-   * @returns {Promise<object>} 返回构建好的 SkinPaths
+   * @param {{ shouldCommit?: () => boolean }} [options]
+   * @returns {Promise<object>} 返回构建好的 SkinPaths（若在加载期间被新请求取代则带 `superseded: true`）
    */
-  async applySkin(skinId, targets) {
+  async applySkin(skinId, targets, options = {}) {
+    const seq = ++this._applySequence;
     const paths = this.buildPaths(skinId);
     const { petA, petB, spriteView, renderer } = targets;
 
@@ -93,6 +96,12 @@ class SkinManager {
           ? spriteView.preloadCandidateSkin(petB, paths.petB, paths.imageMap, { validateRequired: true })
           : Promise.resolve(null),
       ]);
+    }
+
+    const superseded = seq !== this._applySequence
+      || (typeof options?.shouldCommit === 'function' && !options.shouldCommit());
+    if (superseded) {
+      return { ...paths, superseded: true };
     }
 
     if (petA) petA.updateSkin(paths.petA);

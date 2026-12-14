@@ -75,12 +75,19 @@
   // === 初始化系统 ===
   let breakReminderPresenter = null;
   let screensaverSystem = null;
+  // clearInteractionOverlay 会被屏保 onStart / 拖拽守卫读取，必须先于相关闭包与系统订阅声明
+  let interactionOverlayActive = false; // 记录是否当前正在显示互动覆盖层
   const stage = document.getElementById('pet-stage');
   const renderer = new PetRenderer({
     stage,
     keepPetReachable,
     getVisualScaleForPet,
-    canStartDrag: () => !(screensaverSystem?.isActive?.() || breakReminderPresenter?.isActive?.()),
+    canStartDrag: () => !(
+      screensaverSystem?.isActive?.()
+      || breakReminderPresenter?.isActive?.()
+      || interactionSystem?.isInteracting
+      || interactionOverlayActive
+    ),
     electronAPI: window.electronAPI,
   });
   const spriteView = new SpriteView();
@@ -172,6 +179,9 @@
   // macOS: 窗口迁移到新显示器后，调整所有宠物坐标
   window.electronAPI.onWindowMigrated?.((data) => {
     const { offset } = data;
+    if (screensaverSystem?.isActive?.()) {
+      screensaverSystem.cancel('window-migrated');
+    }
     // 迁移后提醒的居中布局已失效，与重置位置一样直接收起。
     if (breakReminderPresenter?.isActive()) {
       breakReminderPresenter.dismiss();
@@ -261,9 +271,6 @@
 
   // 清除当前互动覆盖层：皮肤切换与久坐提醒触发前都需要先清掉正在显示的覆盖层。
   // 定义为具名函数声明（整体提升），供下方多处按引用共享。
-  // 它读写的 interactionOverlayActive 必须在任何可能调用它的系统（尤其是屏保 IPC 订阅）
-  // 注册之前声明，否则早到的 screensaver-start 会在 let 暂时性死区内抛 ReferenceError。
-  let interactionOverlayActive = false; // 记录是否当前正在显示互动覆盖层
   function clearInteractionOverlay() {
     if (interactionOverlayActive) {
       interactionOverlayActive = false;
@@ -340,6 +347,7 @@
     // 左键点击 = 随机对话 / 久坐提醒点击消失
     pet.element.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (screensaverSystem?.isActive?.()) return;
       if (breakReminderPresenter.isActive()) {
         breakReminderPresenter.dismiss();
         return;
@@ -367,6 +375,9 @@
   });
 
   window.electronAPI.onResetPositions(() => {
+    if (screensaverSystem?.isActive?.()) {
+      screensaverSystem.cancel('reset');
+    }
     if (breakReminderPresenter.isActive()) {
       breakReminderPresenter.dismiss();
     }

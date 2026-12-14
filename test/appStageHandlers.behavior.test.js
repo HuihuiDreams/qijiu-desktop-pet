@@ -57,6 +57,7 @@ function createStageDeps(pets, overrides = {}) {
         : { isActive: () => false, dismiss: () => { calls.reminderDismissed += 1; } },
       clearInteractionOverlay: () => { calls.overlayCleared += 1; },
       dialogBubble: { removeForPets: () => { calls.bubblesRemoved += 1; } },
+      screensaverSystem: overrides.screensaverSystem || null,
       stageGeometry: overrides.stageGeometry,
       keepPetReachable: () => {},
     },
@@ -67,14 +68,21 @@ const migratedBody = extractBlockBody('window.electronAPI.onWindowMigrated?.(');
 const runWindowMigrated = new Function(
   'deps',
   'data',
-  `const { breakReminderPresenter, clearInteractionOverlay, interactionSystem, dialogBubble, pets } = deps;\n${migratedBody}`,
+  `const { breakReminderPresenter, clearInteractionOverlay, interactionSystem, dialogBubble, pets, screensaverSystem } = deps;\n${migratedBody}`,
 );
 
 const resetBody = extractBlockBody('window.electronAPI.onResetPositions(');
 const runResetPositions = new Function(
   'deps',
   `const { breakReminderPresenter, clearInteractionOverlay, interactionSystem, dialogBubble, pets,
-    stageGeometry, yueqi, shenjiu, keepPetReachable } = deps;\n${resetBody}`,
+    screensaverSystem, stageGeometry, yueqi, shenjiu, keepPetReachable } = deps;\n${resetBody}`,
+);
+
+const petRendererOptionsBody = extractBlockBody('const renderer = new PetRenderer({');
+const createCanStartDrag = new Function(
+  'deps',
+  `const { stage, keepPetReachable, getVisualScaleForPet, screensaverSystem, breakReminderPresenter, interactionSystem, interactionOverlayActive, window } = deps;
+  return ({ ${petRendererOptionsBody} }).canStartDrag;`,
 );
 
 test('window migration mid-interaction does not restart the interaction on the next frame', () => {
@@ -137,6 +145,57 @@ test('reset positions mid-interaction keeps a cooldown on a narrow walk area', (
   assert.deepEqual(pets.map((pet) => [pet.state, pet.stateTimer]), [['idle', 0], ['idle', 0]]);
   assert.equal(interactionSystem.update(pets[0], pets[1], 16), null);
   assert.ok(interactionSystem.cooldownTimer > 0);
+});
+
+test('window migration and reset positions cancel an active screensaver before moving pets', () => {
+  const pets = [new FakePet(100), new FakePet(160)];
+  const cancelled = [];
+  let active = true;
+  const screensaverSystem = {
+    isActive: () => active,
+    cancel: (reason) => {
+      cancelled.push(reason);
+      active = false;
+      pets[0].x = 50;
+      pets[1].x = 250;
+    },
+  };
+  const stageGeometry = { getResetPosition: (ratio) => ({ x: ratio * 1000, y: 500 }) };
+  const { deps } = createStageDeps(pets, {
+    interactionSystem: new InteractionSystem(),
+    screensaverSystem,
+    stageGeometry,
+  });
+
+  runResetPositions(deps);
+  assert.deepEqual(cancelled, ['reset']);
+  assert.equal(pets[0].x, 300);
+  assert.equal(pets[1].x, 700);
+
+  active = true;
+  runWindowMigrated(deps, { offset: { x: 100, y: 20 } });
+  assert.deepEqual(cancelled, ['reset', 'window-migrated']);
+  assert.equal(pets[0].x, 150);
+  assert.equal(pets[1].x, 350);
+});
+
+test('canStartDrag blocks drag during active interaction or interaction overlay', () => {
+  const baseDeps = {
+    stage: {},
+    keepPetReachable: () => {},
+    getVisualScaleForPet: () => 1,
+    screensaverSystem: { isActive: () => false },
+    breakReminderPresenter: { isActive: () => false },
+    interactionSystem: { isInteracting: false },
+    interactionOverlayActive: false,
+    window: { electronAPI: {} },
+  };
+
+  assert.equal(createCanStartDrag(baseDeps)(), true);
+  assert.equal(createCanStartDrag({ ...baseDeps, interactionSystem: { isInteracting: true } })(), false);
+  assert.equal(createCanStartDrag({ ...baseDeps, interactionOverlayActive: true })(), false);
+  assert.equal(createCanStartDrag({ ...baseDeps, screensaverSystem: { isActive: () => true } })(), false);
+  assert.equal(createCanStartDrag({ ...baseDeps, breakReminderPresenter: { isActive: () => true } })(), false);
 });
 
 const gameLoopBody = extractBlockBody('function gameLoop(currentTime) {');
