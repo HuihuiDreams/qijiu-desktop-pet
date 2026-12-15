@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { _electron: electron } = require('playwright');
+const { _electron: electron } = require('@playwright/test');
 
 const projectRoot = path.resolve(__dirname, '..');
 const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'desktop-pet-playwright-'));

@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { _electron: electron } = require('playwright');
+const { _electron: electron } = require('@playwright/test');
 const { createUserDataProfile, getElectronExecutable } = require('./electronRunner');
 const { buildStartupLaunchOptions, assertCompleteProbe } = require('./measureStartup');
 const { waitForCompleteProbe } = require('./probeUtils');

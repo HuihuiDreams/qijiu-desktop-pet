@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const electronPath = require('electron');
-const { _electron: electron } = require('playwright');
+const { _electron: electron } = require('@playwright/test');
 
 const projectRoot = path.resolve(__dirname, '../../..');
 
