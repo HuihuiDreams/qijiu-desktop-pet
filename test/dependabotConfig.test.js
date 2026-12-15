@@ -36,16 +36,27 @@ test('Dependabot configuration for npm dependencies', async (t) => {
       undefined,
       'package.json must not duplicate playwright alongside @playwright/test (Dependabot group updates can leave its semver range behind)'
     );
+    assert.equal(
+      packageJson.dependencies?.playwright,
+      undefined,
+      'package.json must not declare playwright in runtime dependencies'
+    );
 
     const lockfilePath = path.join(repoRoot, 'package-lock.json');
     const lockfile = JSON.parse(fs.readFileSync(lockfilePath, 'utf8'));
     const playwrightTestVersion = lockfile.packages?.['node_modules/@playwright/test']?.version;
     const playwrightVersion = lockfile.packages?.['node_modules/playwright']?.version;
+    const playwrightCoreVersion = lockfile.packages?.['node_modules/playwright-core']?.version;
     assert.ok(playwrightTestVersion, 'package-lock.json must resolve node_modules/@playwright/test');
     assert.equal(
       playwrightVersion,
       playwrightTestVersion,
       'package-lock.json must resolve playwright to the exact version required by @playwright/test'
+    );
+    assert.equal(
+      playwrightCoreVersion,
+      playwrightTestVersion,
+      'package-lock.json must resolve playwright-core to the exact version required by @playwright/test'
     );
   });
 
