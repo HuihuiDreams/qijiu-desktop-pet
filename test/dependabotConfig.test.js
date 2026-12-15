@@ -20,7 +20,7 @@ test('Dependabot configuration for npm dependencies', async (t) => {
     assert.match(content, /versioning-strategy:\s*["']?increase["']?/, 'Must declare versioning-strategy: increase so grouped updates bump all ranges in package.json');
   });
 
-  await t.test('groups playwright and @playwright/* together with matching package.json semver ranges', () => {
+  await t.test('groups playwright packages and avoids duplicate direct playwright devDependency', () => {
     const dependabotContent = fs.readFileSync(dependabotPath, 'utf8');
     assert.match(
       dependabotContent,
@@ -30,12 +30,22 @@ test('Dependabot configuration for npm dependencies', async (t) => {
 
     const packageJsonPath = path.join(repoRoot, 'package.json');
     const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
-    assert.ok(packageJson.devDependencies?.playwright, 'package.json must declare devDependencies.playwright');
     assert.ok(packageJson.devDependencies?.['@playwright/test'], 'package.json must declare devDependencies["@playwright/test"]');
     assert.equal(
-      packageJson.devDependencies.playwright,
-      packageJson.devDependencies['@playwright/test'],
-      'devDependencies.playwright and devDependencies["@playwright/test"] must declare matching semver ranges'
+      packageJson.devDependencies?.playwright,
+      undefined,
+      'package.json must not duplicate playwright alongside @playwright/test (Dependabot group updates can leave its semver range behind)'
+    );
+
+    const lockfilePath = path.join(repoRoot, 'package-lock.json');
+    const lockfile = JSON.parse(fs.readFileSync(lockfilePath, 'utf8'));
+    const playwrightTestVersion = lockfile.packages?.['node_modules/@playwright/test']?.version;
+    const playwrightVersion = lockfile.packages?.['node_modules/playwright']?.version;
+    assert.ok(playwrightTestVersion, 'package-lock.json must resolve node_modules/@playwright/test');
+    assert.equal(
+      playwrightVersion,
+      playwrightTestVersion,
+      'package-lock.json must resolve playwright to the exact version required by @playwright/test'
     );
   });
 

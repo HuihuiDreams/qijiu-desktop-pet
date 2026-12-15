@@ -47,7 +47,7 @@ test('Playwright Electron smoke script uses an isolated profile and cleans it up
   assert.equal(fs.existsSync(smokeScriptPath), true, 'smoke script should exist');
   const smokeSource = fs.readFileSync(smokeScriptPath, 'utf8');
 
-  assert.match(smokeSource, /require\('playwright'\)/);
+  assert.match(smokeSource, /require\('@playwright\/test'\)/);
   assert.match(smokeSource, /fs\.mkdtempSync\(path\.join\(os\.tmpdir\(\), 'desktop-pet-playwright-'\)\)/);
   assert.match(smokeSource, /`--user-data-dir=\$\{userDataDir\}`/);
   assert.match(smokeSource, /DESKTOP_PET_USER_DATA_DIR:\s*userDataDir/);
