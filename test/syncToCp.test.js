@@ -412,6 +412,13 @@ test('Sync Main to Good Omens workflow and script suite', async (t) => {
     assert.equal(workingDocOnly.applicable, false);
     assert.equal(workingDocOnly.category, 'sync-infrastructure');
 
+    const archivedWorkingDocOnly = classifyCommitHeuristic({
+      subject: 'docs: update archived remediation plan',
+      files: ['docs/archive/audit-verification-remediation-plan.md', 'CHANGELOG.md'],
+    });
+    assert.equal(archivedWorkingDocOnly.applicable, false);
+    assert.equal(archivedWorkingDocOnly.category, 'sync-infrastructure');
+
     assert.equal(
       MAIN_ONLY_WORKING_DOC_FILES.has('docs/plan/code-review-remediation-2026-12-plan.md'),
       true

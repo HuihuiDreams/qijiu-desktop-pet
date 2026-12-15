@@ -2,7 +2,7 @@
 
 本文档记录当前 DeskPet / qijiu-desktop-pet 的主要目录、运行时结构和关键机制，方便后续维护、调试和交接。领域模型与权威术语请参考 [docs/GLOSSARY.md](./GLOSSARY.md)，更细的设计取舍请参考 [docs/decisions](./decisions/) 下的 ADR。
 
-最后更新：2026-12-07
+最后更新：2026-12-15
 
 审查记录：[2026-10-06 全仓库代码审查复核报告](./archive/code-review-recheck-2026-10-06.md)，包含问题、修复状态、验证证据与测试范围。
 
@@ -238,7 +238,7 @@ qijiu-desktop-pet/
 │  │  ├─ OfflineReturnSystem.js         # 离线回归结算统一入口：属性衰减/时辰计算/回归气泡/存档，涵盖系统睡眠唤醒与存档加载三条路径（app.js 拆分 Phase R4，注入 now()/isDocumentVisible()/isScreensaverActive() 便于测试）；回归气泡经 scheduleReturnBubbles() 的 1.5s/3s 两条 setTimeout 在触发前重检屏保状态（屏保打断时保留 pendingReturnBubble 并递增 returnBubbleSequenceId 使旧回调失效，全部触发成功即释放），屏保结束（onScreensaverEnd → flushPendingReturnBubble）补发暂存气泡（并在补发前清除残留被抓包气泡以防叠加）；saveCurrentState()（自动保存/退出保存）在保存前刷新 lastVisibleTime，防止长时间使用后退出重开时时辰计算基于陈旧时间戳导致误报；handleOfflineReturn() 用墙钟水位线 `lastOfflineSettledAt` 对 `system-resumed` IPC 与游戏循环 `deltaMs > 60000` 两条唤醒路径去重，同一次睡眠只结算未覆盖的时长（[ADR-019](./decisions/ADR-019-handling-time-jumps-after-system-sleep.md)）；末段唤醒不足 `DECAY_INTERVAL`（如 macOS Dark Wake 之后开盖）但距上次可见已满 1 个时辰且文档可见时，仍补发回归问候并存档刷新 lastVisibleTime
 │  │  ├─ PomodoroSystem.js              # 轻量番茄钟倒计时状态机，基于 endAt 推导剩余时间；虽位于 `src/systems/`，只由主进程 `PomodoroService` 加载，任何 renderer 页面都不引入
 │  │  ├─ ScreensaverSystem.js           # CP 屏保渲染进程状态机与控制系统 (inactive | entering | performing | caught | runningBack)，复用 StageGeometry 的久坐提醒双宠居中布局并按其跨度扩展氛围层、支持注入 `getDialogues()` 读取被抓包气泡文案；连招采用固定顺序 shareFood → hug → kiss 过滤后循环播放：可用 Overlay >=2 时持续循环至用户输入或静默取消，零或一个时停在中心 idle_waiting；普通输入进入一次性 caught 展示至少 800ms CSS 文本 ! 并回位，caught/runningBack 对重复 input stop 幂等；提示与场景共同应用 DPI 缩放，支持皮肤 Overlay keys 校验跳过、runningBack 目标点 walkArea 夹紧与安全复位；CP 屏保 Overlay 使用 transform: translate(-50%, -50%) 将图片中心对齐场景中点，不依赖素材 intrinsic 宽高比；场景空间检查按体型与目标显示器倍率后的基准宽高适配并保留宽高各 40px 留白，场景缩放不足 0.65 时取消屏保；reset() 末尾触发 onScreensaverEnd（离线回归气泡的补发事件钩子，替代游戏循环 rAF 边沿检测）
-│  │  ├─ SkinManager.js                 # 皮肤扫描结果应用、路径注入、回退逻辑
+│  │  ├─ SkinManager.js                 # 皮肤扫描结果应用、路径注入、回退逻辑；`applySkin()` 用单调递增的 `_applySequence` 与可选 `shouldCommit` 回调抑制被新请求取代的离屏预加载，被取代时返回 `superseded: true` 且不提交到宠物/精灵视图
 │  │  ├─ SkinSwitchController.js        # 皮肤切换编排：串行加载与最新待执行请求队列、过时加载回写抑制、default 回退、清除互动覆盖层、回写主进程当前皮肤并触发持久化（app.js 拆分 Phase R2）
 │  │  ├─ StageGeometry.js               # 屏幕/可行走区域几何状态持有者：screenInfo 归一化、与移动系统共用显示器归属的视觉缩放查询、支持 DPI 视觉尺寸的双宠居中布局（未传 visualScale 时回退目标区域 scaleRatio）、菜单定位边界、宠物越界修正（app.js 拆分 Phase R2）
 │  │  ├─ TimeSystem.js                  # 时间流逝、离线衰减、周期保存（支持 `(deps = {})` 注入 `electronAPI`，保留 `window.electronAPI` 默认回退）
