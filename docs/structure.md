@@ -213,8 +213,8 @@ qijiu-desktop-pet/
 │  ├─ pomodoro.css                      # 番茄钟窗口差异样式，复用 .xianxia-panel 基类、--window-* 壳层令牌与设计令牌（隐藏数字输入框原生微调箭头、呼吸动画仅驱动 transform/opacity 静态阴影），包含表盘“七九”暗金底心（三语深浅一致，含减弱动态模式）与静修圆满落印/灵气波纹动效
 │  ├─ pomodoroWindow.js                 # 番茄钟窗口渲染、输入、置顶切换、完成态与 Web Audio 铜磬敲钟仪式
 │  ├─ settings.html                     # 统一设置窗口 HTML（520×456，3 标签页），使用严格 CSP
-│  ├─ settings.css                      # 统一设置窗口样式，复用 .xianxia-panel 基类、--window-* 壳层令牌与设计令牌，包含开关、分段控件（[aria-disabled="true"] 禁用态降噪）、--scale-fill 双色滑块轨道（边框由 --color-jade 派生）、140ms 标签页切换轻入场（settingsTabIn）、水墨滚动条、左右下角「岳清源 / 沈清秋」竖排书法底纹（打开时落笔遮罩扫出，不拦截输入）与减动效覆盖
-│  ├─ settingsWindow.js                 # 统一设置窗口渲染、Roving tabindex、滑块实时预览/提交（updateScaleDisplay() 同步 --scale-fill，拖动期间不接受快照回写）、按控件串行的设置提交与 IPC 失败回读快照、城市异步校验与状态同步
+│  ├─ settings.css                      # 统一设置窗口样式，复用 .xianxia-panel 基类、--window-* 壳层令牌与设计令牌，包含开关、分段控件（[aria-disabled="true"] 禁用态降噪）、--scale-fill 双色滑块轨道（终点与拇指中心对齐，边框由 --color-jade 派生）、140ms 标签页切换轻入场（settingsTabIn）、水墨滚动条、左右下角「岳清源 / 沈清秋」竖排书法底纹（打开时落笔遮罩扫出，不拦截输入）与减动效覆盖
+│  ├─ settingsWindow.js                 # 统一设置窗口渲染、Roving tabindex、滑块实时预览/提交（updateScaleDisplay() 同步与拇指中心对齐的 --scale-fill，拖动期间不接受快照回写）、按控件串行的设置提交与 IPC 失败回读快照、城市异步校验与状态同步
 │  ├─ skin-selector.html                # 皮肤画廊独立窗口 HTML，严格 CSP 允许 pet-asset 图片
 │  ├─ skin-selector.css                 # 皮肤画廊网格与修仙面板差异样式，复用 --window-* 壳层令牌，包含 skinSelectorPanelIn 面板弹入过渡、:empty 状态栏收起、径向光晕与水墨托影卡片预览底衬、离屏卡片 content-visibility 延迟渲染与减动效覆盖
 │  ├─ settings-calligraphy.css          # 选肤与统一设置窗口共用的金色书法标题样式；保留三语标题；此文件不含竖排书法底纹（选肤窗口只用「七九」印，设置窗口底纹见 settings.css），装饰不拦截输入
