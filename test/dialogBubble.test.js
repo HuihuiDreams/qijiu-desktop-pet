@@ -638,5 +638,3 @@ test('dialog-bubble.css scopes Yueqi purple-jade accent via --bubble-accent over
   assert.match(baseRule, /border-left:\s*calc\(3px\s*\*\s*var\(--bubble-scale\)\)\s+solid\s+var\(--bubble-accent\);/);
   assert.match(yueqiRule, /--bubble-accent:\s*var\(--color-yueqi\);/);
 });
-
-
