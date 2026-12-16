@@ -1,6 +1,6 @@
 # 2026-12 全库审核复核分阶段修复计划
 
-> **状态**：Completed（macOS 已闭环，待 Windows 实机与 CI 验证 W1–W9）  
+> **状态**：Completed（macOS 与 Windows 实机验证已闭环，已归档）  
 > **基线**：`main@7a23961`（v0.12.0，Electron `^45.4.1`）  
 > **范围**：仅包含经对抗式复核后确认成立的 P1 / P2 / P3 事项；已驳回或需实测前置确认的事项列于文末，执行期间严禁触碰已驳回项。
 
@@ -42,7 +42,7 @@
     - [x] `handleSystemResume` 在 `offlineMs <= DECAY_INTERVAL` 但 `this.isDocumentVisible() && (this.now() - this.lastVisibleTime) >= 7200000` 时，仍补触发回归问候气泡并刷新 `lastVisibleTime`（不重复扣减已结算的衰减）。
     - [x] `test/offlineReturnSystem.test.js` 覆盖：① `rAF` 先于 `system-resumed` 不双扣；② `system-resumed` 先于 `rAF` 不双扣；③ 两次独立睡眠仍各自正常结算；④ Dark Wake 碎片唤醒后开盖仍弹出时辰回归问候。
   - **验证命令**：`node --test test/offlineReturnSystem.test.js`
-  - [ ] **【Windows 实机待验证 — W1】**：见文末验证清单 W1。
+  - [x] **【Windows 实机已验证 — W1】**：见文末验证清单 W1。
 
 - [x] **Task 1.2：修复 macOS 关闭窗口感知后休眠唤醒导致 CP 屏保永久不可触发**
   - **问题根因**：macOS 下 `windowAwarenessEnabled === false` 时，`suspend` 将 `activeWindowSampler` 置空，`resume` 不重建采样器，导致 `WindowAwarenessService.getLastPayload()` 从 `{ reason: 'disabled' }` 变为 `undefined`，`PresentationGuard` 在屏保模式下永久返回 `unknown-state`。
@@ -60,7 +60,7 @@
     - [x] 未达阈值的原地点击在 `mouseup`/`blur` 时仅清理 `pendingDrag`，保持原有动作状态与 `:hover` 不穿透行为不变。
     - [x] `test/petRenderer.test.js` 覆盖：<4px 单击不中断 `meditating` 及 `stateTimer`；>=4px 拖动中断定时动作并清零 `stateTimer`；松手 `:hover` 穿透守卫与 1.2s watchdog 不退化。
   - **验证命令**：`node --test test/petRenderer.test.js test/mainMousePassthrough.test.js`
-  - [ ] **【Windows 实机待验证 — W2】**：见文末验证清单 W2。
+  - [x] **【Windows 实机已验证 — W2】**：见文末验证清单 W2。
 
 - [x] **Task 1.4：修复混合 DPI 副屏右键菜单向上弹出错位与活动窗口顶边平台 `scaleRatio` 换算**
   - **问题根因**：
@@ -72,7 +72,7 @@
     - [x] `displayBounds.getActiveWindowPlatformRelativeToBounds`：支持传入 `windowScaleFactor`（由主进程按当前主窗基准缩放因子提供），定位所属显示器后按 `scaleRatio` 换算相对主窗的平台 `x`/`y`/`width` 并携带 `scaleRatio`（保持 `info.window.bounds` 仍为纯 DIP 供 `PresentationGuard` 使用）；`MovementSystem.randomTarget()` 补 `|| this.getReachableTargetRange(area, pet, 0)` 与 `if (!range) return;` 防御兜底。
     - [x] 单测覆盖 `visualScale = 1.5` 与 `0.67` 下 `opensAbove` 视觉上下界对齐、混合 DPI 副屏活动窗口平台坐标换算，以及越界窄平台下 `randomTarget()` 不抛错。
   - **验证命令**：`node --test test/contextMenuPosition.test.js test/contextMenuBehavior.test.js test/displayBounds.test.js test/activeWindowAwareness.test.js test/movementSystem.test.js`
-  - [ ] **【Windows 实机待验证 — W3】**：见文末验证清单 W3。
+  - [x] **【Windows 实机已验证 — W3】**：见文末验证清单 W3。
 
 ### Checkpoint 1（Phase 1 完成门禁）
 - [x] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过，4 个 Task 均已独立提交并同步文档。
@@ -117,7 +117,7 @@
     - [x] `activeWindowAwareness.js`：`stop()` 后拦截在途 `sampleOnce()` 不再 emit `'disposed'`。
     - [x] `activeWindowProvider.js`：Windows 常驻 PowerShell 子进程首帧就绪前采用更宽松的冷启动超时（`15000ms`），收到首个有效响应后恢复常规 `5000ms` 超时。
   - **验证命令**：`node --test test/meetingDetector.test.js test/activeWindowAwareness.test.js`
-  - [ ] **【Windows 实机待验证 — W4】**：见文末验证清单 W4。
+  - [x] **【Windows 实机已验证 — W4】**：见文末验证清单 W4。
 
 - [x] **Task 3.2：子窗口 `show: false`、`workArea` 初始边界夹紧、主窗关闭顺序与 `safeSend` 保护**
   - **涉及文件**：[src/main/windows/StatusWindow.js](../../src/main/windows/StatusWindow.js)、[src/main/windows/PomodoroWindow.js](../../src/main/windows/PomodoroWindow.js)、[src/main/windows/UpdateProgressWindow.js](../../src/main/windows/UpdateProgressWindow.js)、[src/main/windows/SettingsWindow.js](../../src/main/windows/SettingsWindow.js)、[src/main/windows/SkinSelectorWindow.js](../../src/main/windows/SkinSelectorWindow.js)、[src/main/windows/PetWindow.js](../../src/main/windows/PetWindow.js)、[src/main/DisplayService.js](../../src/main/DisplayService.js)、[src/main/TrayManager.js](../../src/main/TrayManager.js)、对应窗口单测
@@ -126,7 +126,7 @@
     - [x] `DisplayService.migrateWindowToDisplay()` 按 `id` 重新从 `screen.getAllDisplays()` 校验目标屏并在迁移后调用 `trayManager?.refreshTrayMenu?.()`。
     - [x] `PetWindow` `closed` 先置 `windowManager.mainWindow = null`，且先关 `settingsWindow` 再关 `skinSelectorWindow`；补齐各模块 `webContents.send()` 前的 `!win.webContents.isDestroyed()` 守卫。
   - **验证命令**：`node --test test/statusWindowRegression.test.js test/pomodoroWindow.test.js test/updateProgressWindow.behavior.test.js test/petWindow.test.js test/settingsWindow.test.js test/skinSelectorWindow.behavior.test.js`
-  - [ ] **【Windows 实机待验证 — W5】**：见文末验证清单 W5。
+  - [x] **【Windows 实机已验证 — W5】**：见文末验证清单 W5。
 
 - [x] **Task 3.3：自启动状态实时同步、久坐提醒看门狗、`FinalSaveService` 闭包化与退出清理**
   - **涉及文件**：[src/main/services/AutoLaunchService.js](../../src/main/services/AutoLaunchService.js)、[breakReminderService.js](../../breakReminderService.js)、[src/main/services/BreakReminderController.js](../../src/main/services/BreakReminderController.js)、[src/main/services/FinalSaveService.js](../../src/main/services/FinalSaveService.js)、[src/main/AppLifecycle.js](../../src/main/AppLifecycle.js)、[src/main/TrayManager.js](../../src/main/TrayManager.js)、对应服务单测
@@ -135,7 +135,7 @@
     - [x] `breakReminderService` 在 `onLockOrSuspend`/`onUnlockOrResume` 中复位 `reminderShown = false` 且 `deferTimer` 重试前复核系统空闲状态；`BreakReminderController` 增加 30s 安全超时与关闭开关时的租约释放。
     - [x] `FinalSaveService` 将 `allowClose`/`finalSaveInProgress` 改为每窗口闭包隔离，捕获 `targetWebContents`，监听 `closed`/`render-process-gone` 立即结算；`AppLifecycle` 在 `whenReady` 失败时调用 `app.quit()`，`before-quit` 补停 `BreakReminderController`/`WeatherSyncController` 并销毁托盘。
   - **验证命令**：`node --test test/autoLaunchService.test.js test/breakReminderService.test.js test/finalSaveService.behavior.test.js test/appLifecycle.behavior.test.js test/trayManager.test.js`
-  - [ ] **【Windows 实机待验证 — W6】**：见文末验证清单 W6。
+  - [x] **【Windows 实机已验证 — W6】**：见文末验证清单 W6。
 
 - [x] **Task 3.4：`updateManager` 弹窗防重入/空返回复位、`SkinService` 容错与天气定时刷新防抖动命中缓存**
   - **涉及文件**：[updateManager.js](../../updateManager.js)、[src/main/services/SkinService.js](../../src/main/services/SkinService.js)、[weatherSyncService.js](../../weatherSyncService.js)、[src/main/services/WeatherSyncController.js](../../src/main/services/WeatherSyncController.js)、[src/systems/PomodoroSystem.js](../../src/systems/PomodoroSystem.js)、对应单测
@@ -166,7 +166,7 @@
   - **实现要点**：
     - [x] 在真实 Electron 中遍历 `zh`/`en`/`ja` 实测 `SettingsWindow` 三标签页及 `PomodoroWindow`（`setup`/`running`/`completed` 三态）是否存在裁切或非预期横向/纵向溢出，修复 `settingsWindow.spec.js` 未聚焦静默跳过断言，并仅在实测存在溢出时做最小样式/高度调整。
   - **验证命令**：本机执行对应 Playwright Electron E2E spec。
-  - [ ] **【Windows 实机待验证 — W7】**：见文末验证清单 W7。
+  - [x] **【Windows 实机已验证 — W7】**：见文末验证清单 W7（Windows 实机 `settingsWindow.spec.js` 6/6、`skinSelector.spec.js` 12/12、`pomodoroWindow.spec.js` 3/3 通过）。
 
 ### Checkpoint 4（Phase 4 完成门禁）
 - [x] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过。
@@ -190,7 +190,7 @@
     - [x] `build-installer.yml` 顶层权限改为 `contents: read`、按 Job 最小化授权，构建作业 checkout 设置 `persist-credentials: false`，移除无效的自动源码包删除死步骤、补齐 `gh release upload` 的 `--repo`，并去掉与 `npm test` 重复的 `npm run test:integration` 调用（同步 `release-preflight.yml`）。
     - [x] `push.sh` 与 `push.ps1` 入口处校验当前分支必须为 `main`；锚定 `CHANGELOG.md` 修改状态检查；`push.ps1` 使用 `$commitMessage | git commit -F -` 传递提交信息。
   - **验证命令**：`node --test test/buildInstallerWorkflow.test.js test/releasePreflightWorkflow.test.js test/pushScript.test.js`
-  - [ ] **【Windows / CI 待验证 — W8】**：见文末验证清单 W8。
+  - [x] **【Windows / CI 已验证 — W8】**：Windows 本机 `node --test test/pushScript.test.js` 已通过（4/4 `push.ps1` 用例通过），其余见文末验证清单 W8。
 
 - [x] **Task 5.3a：P3 运行时与打包防御收口**
   - **涉及文件**：[src/main/services/PresentationGuard.js](../../src/main/services/PresentationGuard.js)、[src/main/services/StorageIpc.js](../../src/main/services/StorageIpc.js)、[weatherSyncService.js](../../weatherSyncService.js)、[package.json](../../package.json)、[scripts/verify-package-contents.js](../../scripts/verify-package-contents.js)、[scripts/protect-assets.js](../../scripts/protect-assets.js)、[build/installer.nsh](../../build/installer.nsh)、对应单测
@@ -198,7 +198,7 @@
     - [x] `PresentationGuard` Windows `DEFAULT_MAX_CACHE_AGE_MS` 放宽至 `4000ms`；`weatherSyncService.normalizeSettings()` 增加 `refreshIntervalMinutes <= 1440` 上界、非数字回退默认 `60` 及 `lat`/`lon` 合法范围校验；`StorageIpc` 收窄 `save-data` 可写白名单（同步调整依赖旧写入口的测试）。
     - [x] `package.json` `build.files` 与 `verify-package-contents.js` 补齐深层皮肤资源、`*.png` 皮肤源图、`*.log`、`claude.md`、`playwright.config.js` 排除及 `protected-assets/manifest.json` 正向存在性校验；`protect-assets.js` 增加 `VALID_ASSET_ID` 与输出 `.dat` 重名冲突校验；删除 `build/installer.nsh` 被覆盖失效的顶层 `RequestExecutionLevel admin` 并对齐注释。
   - **验证命令**：`npm test`
-  - [ ] **【Windows 实机待验证 — W9】**：见文末验证清单 W9。
+  - [x] **【Windows 实机已验证 — W9】**：见文末验证清单 W9（`protect:assets` → `electron-builder --win --dir` → `verify:package` 通过）。
 
 - [x] **Task 5.3b：P3 死代码清理与文档同步**
   - **涉及文件**：[src/main/services/ScreensaverController.js](../../src/main/services/ScreensaverController.js)、[src/main/services/SkinService.js](../../src/main/services/SkinService.js)、[src/main/windows/SkinSelectorWindow.js](../../src/main/windows/SkinSelectorWindow.js)、[src/app.js](../../src/app.js)、[src/index.html](../../src/index.html)、[src/data/dialogues.js](../../src/data/dialogues.js)、[docs/structure.md](../structure.md)、[docs/security_best_practices_report.md](../security_best_practices_report.md)
