@@ -229,6 +229,12 @@ html[lang="en"] .pomodoro-titlebar>span {
   text-align: center;
 }
 
+.pomodoro-minutes-input::-webkit-inner-spin-button,
+.pomodoro-minutes-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .pomodoro-minutes-input:focus-visible,
 .pomodoro-primary-button:focus-visible,
 .pomodoro-ghost-button:focus-visible,
