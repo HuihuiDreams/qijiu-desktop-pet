@@ -215,6 +215,13 @@ test('all four sub-window stylesheets consume shared chrome tokens and statusWin
   assert.match(readSource('src/statusWindow.js'), /const BODY_PADDING = 16;/);
 });
 
+test('settings slider border derives its alpha color from the jade token', () => {
+  const sliderRule = extractRule(readSource('src/settings.css'), '.settings-slider');
+
+  assert.match(sliderRule, /border:\s*1px solid rgb\(from var\(--color-jade\) r g b \/ 0\.45\)/);
+  assert.doesNotMatch(sliderRule, /rgba\(110,\s*198,\s*160,\s*0\.45\)/);
+});
+
 test('skin-selector.css collapses empty status, animates panel entrance, and uses layered radial preview backdrop', () => {
   const skinCss = readSource('src/skin-selector.css');
   assert.match(extractRule(skinCss, '.skin-selector-status:empty'), /display:\s*none;/);

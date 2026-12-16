@@ -88,4 +88,5 @@ DeskPet 运行在 Electron 45+（内置 Chromium 156+ 运行时）之上，原�
 
 ### 2026-12-16：跨窗口交互反馈、相对颜色与减动效补齐
 - **相对颜色语法扩展**：`src/dialog-bubble.css` 使用 `rgb(from var(--bubble-accent) r g b / 0.28)` 联动双宠（含 `.pet--yueqi` 与 `[data-pet="yueqi"]` 覆盖层）气泡边框；`src/settings.css` 使用相对颜色实现 `--scale-fill` 玉金已填充滑块双色轨道及 `[aria-disabled="true"]` 弱化态边框/填充/圆点；`src/skin-selector.css` 使用相对颜色构建 `.skin-card-preview` 中心光晕与底部水墨托影径向渐变；`src/context-menu.css` 在 `:hover`/`:active` 与光条阴影中改用基于 `--color-jade` / `--color-jade-glow` 的渐隐色值。
+- **设置滑块边框纳入颜色令牌**：`src/settings.css` 将 `.settings-slider` 原先硬编码的 jade RGBA 边框改为 `rgb(from var(--color-jade) r g b / 0.45)`，令边框随主题令牌变化。
 - **现代选择器与动效降级补全**：`src/skin-selector.css` 为 `.skin-selector-status` 补充 `:empty { display: none; }` 回收无错误态占位并补齐 `skinSelectorPanelIn` 弹入过渡；`src/settings.css` 为 `.settings-tabpanel:not([hidden])` 增加 `140ms` `settingsTabIn` 淡入上浮；两项入场动画以及 `src/context-menu.css` 的 `.menu-item::before` 伪元素过渡均完整纳入 `@media (prefers-reduced-motion: reduce)` 降级覆盖。
