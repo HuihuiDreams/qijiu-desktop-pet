@@ -62,6 +62,7 @@
 - **移除冗余的 `playwright` 直接依赖并升级 `@playwright/test` 至 `^1.66.0` (`Deduplicate Playwright DevDependency & Bump @playwright/test to ^1.66.0`)**：将 `test/e2e/helpers/electron.js`、`tools/playwright-electron-smoke.js` 与 `tools/performance/` 下 3 个采样脚本的 `require('playwright')` 统一改为 `require('@playwright/test')`（直接复用其重新导出的 `_electron`），从 `package.json` 移除冗余的直接依赖 `playwright` 并将 `@playwright/test` 升级至 `^1.66.0`（彻底避免 Dependabot 分组更新只改 `@playwright/test` range 而遗留旧 `playwright` range 导致 CI 反复失败）；同步更新 `test/dependabotConfig.test.js`（改为校验无重复 `playwright` 直接声明且 `package-lock.json` 解析版本一致）与 `test/playwrightElectronSmoke.test.js`。
 - **补强 Playwright 依赖防回归断言 (`Tighten Playwright Dependency Guard in dependabotConfig Test`)**：在 `test/dependabotConfig.test.js` 中补充断言，确保 `package.json` 的运行时 `dependencies` 未声明 `playwright`，且 `package-lock.json` 中 `node_modules/playwright-core` 的解析版本与 `node_modules/@playwright/test` 完全一致。
 - **覆盖层气泡数据集守卫简化 (`Overlay Bubble Dataset Guard Simplification`)**：删除 `PetRenderer.showOverlayBubbles()` 中冗余的 `el.dataset` 判空，保留 `petId` 存在时设置气泡宠物标记的行为。
+- **对话气泡测试结尾空行清理 (`Dialog Bubble Test Trailing Blank Lines Cleanup`)**：移除 `test/dialogBubble.test.js` 文件末尾多余空行。
 
 ### Fixed
 - **自启动服务 macOS 弃用选项清理 (`macOS Login Item Settings Deprecation Cleanup`)**：在 `src/main/services/AutoLaunchService.js` 中移除已在 Electron 44+ 中彻底废弃的 `openAsHidden: true` 参数（macOS Ventura 及以上已转由系统后台任务与通知统一调度），消除运行时控制台告警并保持静默自启动逻辑稳健。
