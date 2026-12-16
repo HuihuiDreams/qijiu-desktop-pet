@@ -52,3 +52,6 @@ Accepted
 
 ### 后续演进：高不透明度弹层的局部变量模糊补充
 独立状态面板 `.status-panel`（`src/status.css`）延续“不透明渐变背景、不用 `backdrop-filter` 穿透模糊”的约定；独立顶部弹层控件 `.context-menu`（`src/context-menu.css`，配合 `rgba(246, 251, 248, 0.96)` 高不透明度背景）与番茄钟提示框 `.pomodoro-tooltip`（`src/pomodoro.css`，`rgba(30, 42, 54, 0.9)`）在后续演进中补充了轻度 `backdrop-filter: blur(...)` 以增强局部质感，正文对比度仍由高不透明度底色保证。
+
+### 2026-12-16：番茄钟长驻呼吸动画对齐静态 `drop-shadow` 约束
+`src/pomodoro.css` 中无限循环的 `@keyframes pomodoroMeditationBreath` 移除了 `50%` 关键帧里动态变更 `filter: drop-shadow(...)` 的声明，仅在 `.pomodoro-dial-emblem` 上保留静态 `drop-shadow`，循环动画只驱动 `transform` 与 `opacity`，避免长达数十分钟至数小时的静修期间持续触发光栅重绘（回归测试见 `test/subWindowCssRegression.test.js`）。

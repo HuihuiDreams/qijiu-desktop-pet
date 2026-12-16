@@ -75,4 +75,30 @@ test('index.css modernizes alpha color tokens using CSS Relative Color syntax', 
   assert.match(indexCss, /--color-ink-light:\s*#546a7b;/);
 });
 
+test('index.css bundles Charm & Cormorant Garamond OFL fonts and refines en/zh typography', () => {
+  const fontDir = path.join(__dirname, '..', 'src', 'assets', 'fonts');
+  for (const file of ['Charm-Subset.woff2', 'CormorantGaramond-Subset.woff2']) {
+    assert.ok(fs.statSync(path.join(fontDir, file)).size > 0, `${file} should be bundled`);
+  }
+  for (const license of ['Charm-OFL.txt', 'CormorantGaramond-OFL.txt']) {
+    const content = fs.readFileSync(path.join(fontDir, license), 'utf8');
+    assert.match(content, /SIL Open Font License, Version 1\.1/);
+  }
+
+  assert.match(indexCss, /font-family:\s*'Charm';/);
+  assert.match(indexCss, /font-family:\s*'Cormorant Garamond';/);
+  assert.match(indexCss, /--font-body:\s*'Noto Serif SC',\s*'Songti SC',\s*'STSong',\s*'Hiragino Sans GB'/);
+  assert.match(indexCss, /--font-numeric:\s*'Cormorant Garamond'/);
+  assert.match(indexCss, /html\[lang="en"\],\s*html\[data-locale="en"\]\s*\{[^}]*--font-display:\s*'Charm'/s);
+});
+
+
+test('index.css defines shared sub-window chrome dimension tokens', () => {
+  assert.match(indexCss, /--window-shell-padding:\s*8px;/);
+  assert.match(indexCss, /--window-title-size:\s*18px;/);
+  assert.match(indexCss, /--window-icon-btn-size:\s*28px;/);
+  assert.match(indexCss, /--window-icon-btn-radius:\s*8px;/);
+  assert.match(indexCss, /--window-icon-size:\s*16px;/);
+});
+
 

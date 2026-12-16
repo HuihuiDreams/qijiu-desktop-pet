@@ -40,3 +40,10 @@ Accepted
 
 ### 后续演进：本地 WOFF2 字体子集分发
 为避免不同系统缺少中/日文毛笔与宋体字体导致排版回退失真，`src/index.css` 现通过 `@font-face` 内置加载随包分发的 `src/assets/fonts/MaShanZheng-Subset.woff2`、`ShipporiMincho-Subset.woff2` 与 `YujiSyuku-Subset.woff2`（正文英文与中/日回退链仍包含 `Noto Serif SC`、`KaiTi`、`Microsoft YaHei` 等系统字体），同时严格维持 `font-src 'self'`、零远程字体请求的 CSP 约束。
+
+### 跨语言英文显示、macOS 中文回退与古典等宽数字演进
+为进一步消除英文模式下 `Ma Shan Zheng` 拉丁字形的粗宽违和感、macOS 缺少 `Noto Serif SC` 导致的默认衬线不确定性，以及未内置 `JetBrains Mono` / `Geist Mono` 时回退到代码感等宽字体或滑块数字微抖的问题：
+- 随包补充 `src/assets/fonts/Charm-Subset.woff2`（`Charm-OFL.txt`）与变体字重 `src/assets/fonts/CormorantGaramond-Subset.woff2`（`CormorantGaramond-OFL.txt`），保持 `font-src 'self'` 零远程请求。
+- `html[lang="en"], html[data-locale="en"]` 将 `--font-display` 覆盖为 `Charm`（回退至 `Apple Chancery`、`Cormorant Garamond` 等）。
+- `--font-body` 补充 `Songti SC`、`STSong`、`Hiragino Sans GB` 改善 macOS 中文宋体/冬青黑回退。
+- 新增 `--font-numeric`（首选 `Cormorant Garamond`）并在 `src/pomodoro.css`、`src/stat-bar.css`、`src/settings.css` 中启用 `font-variant-numeric: tabular-nums lining-nums`，在双端实现零横向抖动的古典衬线数字。

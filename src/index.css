@@ -32,9 +32,26 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Charm';
+  src: url('./assets/fonts/Charm-Subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('./assets/fonts/CormorantGaramond-Subset.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --font-display: 'Ma Shan Zheng', 'ZCOOL KuaiLe', 'KaiTi', cursive;
-  --font-body: 'Noto Serif SC', 'Noto Sans SC', 'Microsoft YaHei', serif;
+  --font-body: 'Noto Serif SC', 'Songti SC', 'STSong', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', serif;
+  --font-numeric: 'Cormorant Garamond', 'Baskerville', 'Hoefler Text', 'Cambria', 'Songti SC', serif;
 
 
 
@@ -114,6 +131,13 @@
   --btn-primary-bg: linear-gradient(135deg, rgb(from var(--color-jade) r g b / 0.92), rgb(from var(--color-gold) r g b / 0.62));
   --btn-primary-border: 1px solid rgb(from var(--color-jade-deep) r g b / 0.34);
 
+  /* Sub-window chrome — 独立子窗壳层尺度 */
+  --window-shell-padding: 8px;
+  --window-title-size: 18px;
+  --window-icon-btn-size: 28px;
+  --window-icon-btn-radius: 8px;
+  --window-icon-size: 16px;
+
   /* Purple / Yueqi — 紫玉 / 岳七专属 */
   --color-yueqi: #9b59b6;
   --color-yueqi-deep: #5b2c70;
@@ -127,6 +151,12 @@
 html[lang="ja"], html[data-locale="ja"] {
   --font-display: 'Yuji Syuku', 'Shippori Mincho', 'Sawarabi Mincho', 'Noto Serif JP', 'Yu Mincho', 'Hiragino Mincho ProN', serif;
   --font-body: 'Shippori Mincho', 'Noto Serif JP', 'Yu Mincho', 'Hiragino Mincho ProN', serif;
+}
+
+/* === English Font Override === */
+/* Ma Shan Zheng's Latin glyphs are wide and brushy; use Charm for classical quill elegance. */
+html[lang="en"], html[data-locale="en"] {
+  --font-display: 'Charm', 'Apple Chancery', 'Cormorant Garamond', 'Palatino Linotype', 'Georgia', serif;
 }
 
 * {
@@ -238,6 +268,11 @@ html, body {
     0 1px 3px rgba(0, 0, 0, 0.1);
   pointer-events: none;
   letter-spacing: 1px;
+}
+
+html[lang="en"] .pet-name,
+html[data-locale="en"] .pet-name {
+  letter-spacing: 0.4px;
 }
 
 /* === Walking bounce — slow, rhythmic stride === */

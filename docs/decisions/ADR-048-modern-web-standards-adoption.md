@@ -80,3 +80,12 @@ DeskPet 运行在 Electron 45+（内置 Chromium 156+ 运行时）之上，原�
 ### 2026-12-08：统一设置窗口相对颜色、标准滚动条样式与调试排序现代语法
 - **统一设置窗口相对颜色（[ADR-050](./ADR-050-unified-settings-window.md)）**：`src/settings.css` 同步沿用 CSS 相对颜色语法（4 处 `rgb(from var(--color-*) r g b / <alpha>)`，与 `src/index.css` 7 处一致）。
 - **标准滚动条样式与 `toSorted()` 清理（`7a6a31a`）**：依据 Modern Web Guidance `legacy-scan`，`src/settings.css` 中 `.settings-tabpanel` 的 4 条 `::-webkit-scrollbar*` 厂商前缀规则替换为标准 `scrollbar-width: thin` 与 `scrollbar-color`（置于 `@supports (scrollbar-color: auto)` 内），并将 `src/debug.js` 的 `areas.slice().sort(...)` 升级为 `areas.toSorted(...)`；`pomodoro.html` 与 `update-progress.html` 的自定义 `role="progressbar"` 因涉及自定义填充、流光与不确定态动画继续保留自定义元素。
+
+### 2026-12-16：前端设计 P0 颜色函数扩展与减动效补全
+- **状态条 `color-mix()` 主题派生**：`src/stat-bar.css` 将四条属性填充条的硬编码十六进制渐变升级为现代 CSS `color-mix(in srgb, var(--color-*) ...)`，直接由 `--color-affection`、`--color-hunger`、`--color-qi`、`--color-mood` 派生明暗端点，使跨分支主题覆盖自动联动。
+- **全局相对颜色扩展与主按钮 Token 收敛**：`src/index.css` 将 `--color-yueqi-glow` 升级为相对颜色语法，并新增基于 `--color-jade`、`--color-gold`、`--color-jade-deep` 派生的 `--btn-primary-bg` / `--btn-primary-border` 共享 Token（`src/index.css` 中 `rgb(from ...)` 表达式由 7 处增至 11 处），供 `src/settings.css`、`src/pomodoro.css`、`src/skin-selector.css` 主 CTA 按钮复用。
+- **`prefers-reduced-motion` 补充覆盖**：在 `src/effects.css` 为 `.qi-aura` 与 `.interaction-effect` 增加无位移淡入淡出回退（`qiAuraFadeReduced` / `floatFadeReduced`），在 `src/skin-selector.css` 收束卡片与按钮过渡及悬浮位移，并在 `src/settings.css` 补全 `.settings-slider::-webkit-slider-thumb`；`src/index.css` 仍按 `test/reducedMotionCss.test.js` 锁定的既有策略保留桌宠常驻活动动画。
+
+### 2026-12-16：跨窗口交互反馈、相对颜色与减动效补齐
+- **相对颜色语法扩展**：`src/dialog-bubble.css` 使用 `rgb(from var(--bubble-accent) r g b / 0.28)` 联动双宠（含 `.pet--yueqi` 与 `[data-pet="yueqi"]` 覆盖层）气泡边框；`src/settings.css` 使用相对颜色实现 `--scale-fill` 玉金已填充滑块双色轨道及 `[aria-disabled="true"]` 弱化态边框/填充/圆点；`src/skin-selector.css` 使用相对颜色构建 `.skin-card-preview` 中心光晕与底部水墨托影径向渐变；`src/context-menu.css` 在 `:hover`/`:active` 与光条阴影中改用基于 `--color-jade` / `--color-jade-glow` 的渐隐色值。
+- **现代选择器与动效降级补全**：`src/skin-selector.css` 为 `.skin-selector-status` 补充 `:empty { display: none; }` 回收无错误态占位并补齐 `skinSelectorPanelIn` 弹入过渡；`src/settings.css` 为 `.settings-tabpanel:not([hidden])` 增加 `140ms` `settingsTabIn` 淡入上浮；两项入场动画以及 `src/context-menu.css` 的 `.menu-item::before` 伪元素过渡均完整纳入 `@media (prefers-reduced-motion: reduce)` 降级覆盖。

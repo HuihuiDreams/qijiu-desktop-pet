@@ -5,7 +5,7 @@ html, body {
 }
 
 body {
-  padding: 8px;
+  padding: var(--window-shell-padding);
   color: var(--color-ink);
 }
 
@@ -46,7 +46,7 @@ input {
   color: var(--color-jade-deep);
   cursor: grab;
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: var(--window-title-size);
   letter-spacing: 2px;
   -webkit-app-region: drag;
   app-region: drag;
@@ -64,11 +64,12 @@ input {
   text-shadow: var(--title-text-shadow);
 }
 
-html[lang="en"] .pomodoro-titlebar>span {
+html[lang="en"] .pomodoro-titlebar>span,
+html[data-locale="en"] .pomodoro-titlebar>span {
   max-width: calc(100% - 76px);
   overflow: hidden;
-  font-size: 15px;
-  letter-spacing: 1px;
+  font-size: 17px;
+  letter-spacing: 0.4px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -79,7 +80,7 @@ html[lang="en"] .pomodoro-titlebar>span {
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--window-icon-btn-radius);
   background: transparent;
   color: var(--color-ink-light);
   cursor: pointer;
@@ -87,8 +88,8 @@ html[lang="en"] .pomodoro-titlebar>span {
 }
 
 .pomodoro-icon-button {
-  width: 28px;
-  height: 28px;
+  width: var(--window-icon-btn-size);
+  height: var(--window-icon-btn-size);
 }
 
 .pomodoro-icon-button:hover,
@@ -117,8 +118,8 @@ html[lang="en"] .pomodoro-titlebar>span {
 }
 
 .pomodoro-icon {
-  width: 16px;
-  height: 16px;
+  width: var(--window-icon-size);
+  height: var(--window-icon-size);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.9;
@@ -193,6 +194,13 @@ html[lang="en"] .pomodoro-titlebar>span {
   letter-spacing: 2px;
 }
 
+html[lang="en"] .pomodoro-heading,
+html[data-locale="en"] .pomodoro-heading,
+html[lang="en"] .pomodoro-complete-title,
+html[data-locale="en"] .pomodoro-complete-title {
+  letter-spacing: 0.5px;
+}
+
 .pomodoro-duration-stepper {
   display: flex;
   align-items: center;
@@ -222,10 +230,10 @@ html[lang="en"] .pomodoro-titlebar>span {
   background: rgba(255, 255, 255, 0.58);
   color: var(--color-ink);
   box-shadow: inset 0 1px 2px rgba(30, 42, 54, 0.08);
-  font-family: "JetBrains Mono", "Geist Mono", monospace;
-  font-size: 22px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-family: var(--font-numeric);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 600;
   text-align: center;
 }
 
@@ -384,10 +392,10 @@ html[lang="en"] .pomodoro-titlebar>span {
   position: relative;
   z-index: 1;
   color: var(--color-ink);
-  font-family: "JetBrains Mono", "Geist Mono", monospace;
-  font-size: 52px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-family: var(--font-numeric);
+  font-size: 54px;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 600;
   letter-spacing: 0.5px;
   line-height: 1;
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8), 0 0 16px rgba(201, 162, 77, 0.12);
@@ -597,7 +605,7 @@ html[data-locale="en"] .pomodoro-stamp-ceremony--active .pomodoro-stamp-seal {
   }
 
   .pomodoro-timer {
-    font-size: 46px;
+    font-size: 48px;
   }
 
   .pomodoro-dial-wrapper {

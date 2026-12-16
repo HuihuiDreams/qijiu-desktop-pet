@@ -56,3 +56,10 @@ Accepted
 - **一处修改，全局生效**：引入 Design Tokens 后，未来调整颜色比例或圆角风格只需修改 `:root` 中的代码。
 - **角色语义准确**：颜色变量名的全量更名消除了认知心智负担，`.pet--yueqi` 明确对应 `--color-yueqi` 变量。
 - **文件管理成本微增**：`index.html` 头部需要维护额外的 `<link>` 标签，但这相较于带来的可维护性提升是可接受的。
+
+## Amendments
+
+### 2026-12-16：独立子窗壳层令牌统一、右键防裁切与双宠气泡局部配色
+- **独立子窗壳层令牌统一**：在 `src/index.css` 新增 `--window-shell-padding: 8px`、`--window-title-size: 18px`、`--window-icon-btn-size: 28px`、`--window-icon-btn-radius: 8px` 与 `--window-icon-size: 16px`，统一接入 `src/settings.css`、`src/skin-selector.css`、`src/pomodoro.css` 与 `src/status.css`（`src/statusWindow.js` 同步将 `BODY_PADDING` 对齐为 `16`），消除四窗外边距、标题字号及关闭/图标按钮尺度的细微漂移。
+- **右键菜单固定布局 Hover 防裁切**：`src/context-menu.css` 移除 `.menu-item:hover` 与 `.menu-item:active` 的横向 `translate3d` 位移，避免长文案（尤其英文/日文）右侧被容器 `overflow: hidden` 裁切；改用固定布局配合左侧玉色光条展开（`height: 64%`）与克制的渐隐背景晕染，同时清理重复的独立 `button.menu-item` 声明。
+- **双宠气泡局部配色覆写**：`src/dialog-bubble.css` 在 `.dialog-bubble` 抽离局部 `--bubble-accent: var(--color-jade)` 变量并由 `.pet--yueqi .dialog-bubble, .dialog-bubble[data-pet="yueqi"]` 覆写为 `var(--color-yueqi)`（配合 `PetRenderer.showOverlayBubbles()` 为阶段覆盖层气泡标记 `dataset.pet`），无需新增组件分支即可在日常与合体互动气泡中区分岳七紫玉与沈九灵玉。

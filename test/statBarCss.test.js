@@ -37,3 +37,11 @@ test('stat-bar.css derives fill gradients from theme stat tokens instead of hard
   }
 });
 
+test('stat-bar.css .stat-value uses classical tabular lining numerals without monospace fallback', () => {
+  const rule = statBarCss.match(/\.stat-value\s*\{[^}]+\}/s)?.[0] || '';
+  assert.match(rule, /font-family:\s*var\(--font-numeric\);/);
+  assert.match(rule, /font-variant-numeric:\s*tabular-nums lining-nums;/);
+  assert.doesNotMatch(statBarCss, /JetBrains Mono|Geist Mono/);
+});
+
+

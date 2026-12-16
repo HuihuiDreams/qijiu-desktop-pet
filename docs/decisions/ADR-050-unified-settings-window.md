@@ -59,3 +59,10 @@ Accepted
 - **Trade-offs**：
   - 即时自动保存减少取消负担，但也意味着语言或开关联动即时作用于桌面；若用户未来需要一键复位更多偏好，可再于对应板块按需补充独立恢复按钮。
   - **设置窗位于桌宠主窗之下（2026-11-24，取代提交 `754e14a` 的聚焦期 `screen-saver` 方案）**：`754e14a` 曾让聚焦中的设置窗压过主透明窗，以免桌宠、气泡与粒子盖住控件或截走点击。现改为桌宠与 `#context-menu` 始终显示在设置窗之上，并接受以下代价：主透明窗默认点击穿透，但指针停在桌宠精灵上时，重叠区域的点击归桌宠；右键菜单打开期间，`ContextMenu` 以 `leaseMs: 10000` 关闭整个主窗的穿透，此时点击设置窗的第一下只会关闭菜单。这与桌宠覆盖其他普通应用时的行为一致。macOS 依靠窗口层级（`screen-saver` 1000 高于 `pop-up-menu` 101）保证顺序，且 macOS 上 `moved` 是 `move` 的别名、拖动时逐帧触发，因此 `moved` 与 `input-event` 回调只在 Windows 生效；Windows 所有置顶层级都映射为 `HWND_TOPMOST`，顺序依赖这些回调与 3 秒置顶巡检（[ADR-018](./ADR-018-always-on-top-reliability.md)）。
+
+## Amendments
+
+### 2026-12-16：滑块双色轨道、禁用态降噪与 Tab 轻入场
+- **滑块已填充双色轨道**：[settingsWindow.js](../../src/settingsWindow.js) 的 `updateScaleDisplay()` 根据当前 `min`/`max` 范围同步计算并写入 `--scale-fill` 百分比，[settings.css](../../src/settings.css) 将 `.settings-slider` 轨道设为「玉金已填充 + 淡墨底轨」双色渲染。
+- **禁用子选项视觉降噪与 Tab 轻入场**：在 `.settings-suboption[aria-disabled="true"]` 下弱化已选分段按钮（`[aria-pressed="true"]`）的边框、背景、文字与圆点彩度；为切换后的 `.settings-tabpanel:not([hidden])` 增加 `140ms` `settingsTabIn` 淡入上浮（在 `prefers-reduced-motion: reduce` 下关闭）。
+- **壳层尺度对齐与零溢出平衡**：`body` 统一采用全局 `--window-shell-padding`（`8px`），同时将 `.settings-panel` 垂直内边距调整为 `10px 16px` 抵消多出的 `4px` 外边距，经实机三语 E2E（`zh` / `en` / `ja`）确认三标签页均保持零横向/纵向滚动溢出。

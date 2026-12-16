@@ -10,10 +10,16 @@ function readSource(relativePath) {
 }
 
 function extractRule(css, selector) {
-  const start = css.indexOf(`${selector} {`);
-  assert.ok(start >= 0, `${selector} rule must exist`);
-  // 去掉注释，注释里可以提到被替换掉的变量名
-  return css.slice(start, css.indexOf('}', start) + 1).replace(/\/\*[\s\S]*?\*\//g, '');
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(?:^|\\n)${escaped}\\s*\\{`, 'g');
+  let match;
+  while ((match = re.exec(css)) !== null) {
+    const start = match.index + (match[0].startsWith('\n') ? 1 : 0);
+    if (css.slice(0, start).trimEnd().endsWith(',')) continue;
+    // 去掉注释，注释里可以提到被替换掉的变量名
+    return css.slice(start, css.indexOf('}', start) + 1).replace(/\/\*[\s\S]*?\*\//g, '');
+  }
+  assert.fail(`${selector} rule must exist`);
 }
 
 test('pomodoro tooltip uses the body font instead of the calligraphy display font at 11px', () => {
@@ -142,4 +148,79 @@ test('pomodoro avoids animated drop-shadow in infinite breath loop, uses jade to
   const settingsCss = readSource('src/settings.css');
   const settingsReduced = settingsCss.slice(settingsCss.indexOf('@media (prefers-reduced-motion: reduce)'));
   assert.match(settingsReduced, /\.settings-slider::-webkit-slider-thumb/);
+});
+
+test('pomodoro and settings numeric readouts use tabular-nums lining-nums serif tokens without monospace fallbacks', () => {
+  const pomodoroCss = readSource('src/pomodoro.css');
+  const settingsCss = readSource('src/settings.css');
+
+  for (const [css, selector] of [
+    [pomodoroCss, '.pomodoro-timer'],
+    [pomodoroCss, '.pomodoro-minutes-input'],
+    [settingsCss, '.settings-scale-value'],
+  ]) {
+    const rule = extractRule(css, selector);
+    assert.match(rule, /font-family:\s*var\(--font-numeric\);/);
+    assert.match(rule, /font-variant-numeric:\s*tabular-nums lining-nums;/);
+  }
+
+  assert.doesNotMatch(pomodoroCss, /JetBrains Mono|Geist Mono/);
+  assert.doesNotMatch(settingsCss, /JetBrains Mono|Geist Mono/);
+});
+
+
+test('all four sub-window stylesheets consume shared chrome tokens and statusWindow aligns BODY_PADDING', () => {
+  const configs = [
+    {
+      file: 'src/settings.css',
+      titleSelector: '.settings-titlebar',
+      btnSelector: '.settings-close-button',
+      iconSelector: '.settings-close-icon',
+    },
+    {
+      file: 'src/skin-selector.css',
+      titleSelector: '.skin-selector-titlebar',
+      btnSelector: '.skin-selector-close',
+      iconSelector: '.skin-selector-close svg',
+    },
+    {
+      file: 'src/pomodoro.css',
+      titleSelector: '.pomodoro-titlebar',
+      btnSelector: '.pomodoro-icon-button',
+      iconSelector: '.pomodoro-icon',
+    },
+    {
+      file: 'src/status.css',
+      titleSelector: '.status-titlebar',
+      btnSelector: '.status-close',
+      iconSelector: '.status-close svg',
+    },
+  ];
+
+  for (const { file, titleSelector, btnSelector, iconSelector } of configs) {
+    const css = readSource(file);
+    assert.match(extractRule(css, 'body'), /padding:\s*var\(--window-shell-padding\);/, `${file} body`);
+    assert.match(extractRule(css, titleSelector), /font-size:\s*var\(--window-title-size\);/, `${file} title`);
+    assert.match(extractRule(css, btnSelector), /width:\s*var\(--window-icon-btn-size\);/, `${file} btn width`);
+    assert.match(extractRule(css, btnSelector), /height:\s*var\(--window-icon-btn-size\);/, `${file} btn height`);
+    if (file === 'src/pomodoro.css') {
+      assert.match(extractRule(css, '.pomodoro-icon-button,\n.pomodoro-step-button'), /border-radius:\s*var\(--window-icon-btn-radius\);/);
+    } else {
+      assert.match(extractRule(css, btnSelector), /border-radius:\s*var\(--window-icon-btn-radius\);/, `${file} btn radius`);
+    }
+    assert.match(extractRule(css, iconSelector), /width:\s*var\(--window-icon-size\);/, `${file} icon width`);
+    assert.match(extractRule(css, iconSelector), /height:\s*var\(--window-icon-size\);/, `${file} icon height`);
+  }
+
+  assert.match(readSource('src/statusWindow.js'), /const BODY_PADDING = 16;/);
+});
+
+test('skin-selector.css collapses empty status, animates panel entrance, and uses layered radial preview backdrop', () => {
+  const skinCss = readSource('src/skin-selector.css');
+  assert.match(extractRule(skinCss, '.skin-selector-status:empty'), /display:\s*none;/);
+  assert.match(extractRule(skinCss, '.skin-selector-panel'), /animation:\s*skinSelectorPanelIn\s+0\.34s/);
+  assert.match(skinCss, /@keyframes skinSelectorPanelIn\s*\{/);
+  const previewRule = extractRule(skinCss, '.skin-card-preview');
+  assert.match(previewRule, /radial-gradient\(ellipse\s+56%\s+12%\s+at\s+50%\s+90%/);
+  assert.match(previewRule, /radial-gradient\(circle\s+at\s+50%\s+46%/);
 });

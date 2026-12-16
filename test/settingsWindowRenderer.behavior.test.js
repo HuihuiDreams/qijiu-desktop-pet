@@ -14,6 +14,7 @@ function readSource(relativePath) {
 
 function createFakeElement(id, dataset = {}) {
   const classes = new Set();
+  const styleProperties = {};
   return {
     id,
     dataset: { ...dataset },
@@ -26,6 +27,15 @@ function createFakeElement(id, dataset = {}) {
     value: '',
     textContent: '',
     className: '',
+    style: {
+      properties: styleProperties,
+      setProperty(k, v) {
+        styleProperties[String(k)] = String(v);
+      },
+      getPropertyValue(k) {
+        return styleProperties[String(k)] || '';
+      },
+    },
     classList: {
       add: (...items) => items.forEach((item) => classes.add(item)),
       remove: (...items) => items.forEach((item) => classes.delete(item)),
@@ -280,6 +290,10 @@ test('settings.html and settings.css enforce CSP, calligraphy title, scrollable 
   assert.equal(js.includes('innerHTML'), false);
 
   assert.match(css, /\.settings-tabpanel\s*\{[\s\S]*flex:\s*1;[\s\S]*min-height:\s*0;[\s\S]*overflow-y:\s*auto;[\s\S]*scrollbar-gutter:\s*stable;/);
+  assert.match(css, /\.settings-tabpanel:not\(\[hidden\]\)\s*\{[^}]*animation:\s*settingsTabIn\s+140ms\s+ease-out;/);
+  assert.match(css, /\.settings-slider\s*\{[^}]*var\(--scale-fill,\s*50%\)/s);
+  assert.match(css, /\.settings-suboption\[aria-disabled="true"\]\s+\.settings-segment-button\[aria-pressed="true"\]\s*\{[^}]*box-shadow:\s*none;/s);
+  assert.match(css, /\.settings-suboption\[aria-disabled="true"\]\s+\.settings-segment-button\[aria-pressed="true"\]::before\s*\{[^}]*background:/s);
   assert.match(css, /\.settings-segment-group\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-columns:/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.settings-panel[\s\S]*animation:\s*none;/);
   assert.match(css, /\.settings-segment-button\[aria-pressed="true"\]\s*\{[\s\S]*font-weight:\s*700;/);
@@ -346,13 +360,25 @@ test('pet scale slider previews on input, commits on change, and resets to 100%'
   slider.dispatch('input', { target: { value: '130' } });
   assert.equal(valueEl.textContent, '130%');
   assert.equal(slider.getAttribute('aria-valuetext'), '130%');
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), '80%');
   assert.deepEqual(env.calls.at(-1), ['previewPetScale', 130]);
 
   await Promise.all(slider.dispatch('change', { target: { value: '130' } }));
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), '80%');
   assert.deepEqual(env.calls.at(-1), ['commitPetScale', 130]);
+
+  slider.dispatch('input', { target: { value: '50' } });
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), '0%');
+  slider.dispatch('input', { target: { value: '150' } });
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), '100%');
+  slider.dispatch('input', { target: { value: '200' } });
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), '100%');
+  slider.dispatch('input', { target: { value: '10' } });
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), '0%');
 
   await Promise.all(resetBtn.dispatch('click'));
   assert.equal(valueEl.textContent, '100%');
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), '50%');
   assert.deepEqual(env.calls.at(-1), ['resetPetScale']);
 });
 

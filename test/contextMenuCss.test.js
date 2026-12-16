@@ -44,9 +44,17 @@ test('context menu configures discrete transitions with :popover-open and @start
   assert.match(contextMenuCss, /@starting-style\s*\{\s*\.context-menu:popover-open\s*\{[^}]*opacity:\s*0/s);
 });
 
-test('button.menu-item has resets, focus-visible outlines, and aria-disabled support', () => {
-  assert.match(contextMenuCss, /button\.menu-item/);
+test('button.menu-item avoids duplicate standalone block, keeps focus-visible outlines, and supports aria-disabled', () => {
+  assert.doesNotMatch(contextMenuCss, /^button\.menu-item\s*\{/m);
   assert.match(contextMenuCss, /button\.menu-item:focus-visible/);
+
+  const hoverRule = contextMenuCss.match(/\.menu-item:hover\s*\{[^}]+\}/s)?.[0] || '';
+  const hoverBeforeRule = contextMenuCss.match(/\.menu-item:hover::before\s*\{[^}]+\}/s)?.[0] || '';
+  const activeRule = contextMenuCss.match(/\.menu-item:active\s*\{[^}]+\}/s)?.[0] || '';
+
+  assert.doesNotMatch(hoverRule, /translate/);
+  assert.doesNotMatch(activeRule, /translate/);
+  assert.match(hoverBeforeRule, /height:\s*64%/);
 
   const ariaDisabledRule = contextMenuCss.match(/\.menu-item\[aria-disabled="true"\]\s*\{[^}]+\}/s)?.[0] || '';
   assert.match(ariaDisabledRule, /color:\s*var\(--menu-disabled-text\)/);

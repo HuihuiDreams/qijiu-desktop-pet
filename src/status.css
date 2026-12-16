@@ -5,7 +5,7 @@ html, body {
 }
 
 body {
-  padding: 10px;
+  padding: var(--window-shell-padding);
 }
 
 .status-panel {
@@ -50,7 +50,7 @@ body {
   text-shadow: var(--title-text-shadow);
   cursor: grab;
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: var(--window-title-size);
   letter-spacing: 2px;
   -webkit-app-region: drag;
   app-region: drag;
@@ -59,6 +59,13 @@ body {
 .status-titlebar h1 {
   margin: 0;
   font: inherit;
+}
+
+html[lang="en"] .status-titlebar,
+html[data-locale="en"] .status-titlebar,
+html[lang="en"] .pet-status-name,
+html[data-locale="en"] .pet-status-name {
+  letter-spacing: 0.5px;
 }
 
 .status-titlebar:active {
@@ -71,10 +78,10 @@ body {
   justify-content: center;
   position: relative;
   z-index: 10;
-  width: 30px;
-  height: 30px;
+  width: var(--window-icon-btn-size);
+  height: var(--window-icon-btn-size);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--window-icon-btn-radius);
   background: transparent;
   color: var(--color-ink-light);
   cursor: pointer;
@@ -96,8 +103,8 @@ body {
 }
 
 .status-close svg {
-  width: 16px;
-  height: 16px;
+  width: var(--window-icon-size);
+  height: var(--window-icon-size);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.9;

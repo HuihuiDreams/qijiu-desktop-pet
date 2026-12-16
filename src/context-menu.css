@@ -175,15 +175,6 @@ html[data-locale="en"] .menu-header-calligraphy {
   box-sizing: border-box;
 }
 
-button.menu-item {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
 button.menu-item:focus-visible,
 .menu-item:focus-visible {
   outline: 2px solid var(--color-jade, #3d8b6b);
@@ -204,19 +195,18 @@ button.menu-item:focus-visible,
 }
 
 .menu-item:hover {
-  background: linear-gradient(90deg, var(--menu-hover-bg) 0%, rgba(110, 198, 160, 0.08) 100%);
+  background: linear-gradient(90deg, var(--menu-hover-bg) 0%, rgb(from var(--color-jade) r g b / 0.08) 78%, transparent 100%);
   color: var(--color-jade-deep);
-  transform: translate3d(4px, 0, 0);
 }
 
 .menu-item:hover::before {
-  height: 60%;
-  box-shadow: 0 0 8px rgba(110, 198, 160, 0.5);
+  height: 64%;
+  box-shadow: 0 0 8px var(--color-jade-glow);
 }
 
 .menu-item:active {
-  background: rgba(110, 198, 160, 0.2);
-  transform: translate3d(2px, 0, 0) scale(0.97);
+  background: rgb(from var(--color-jade) r g b / 0.2);
+  transform: scale(0.985);
 }
 
 .menu-item.disabled {
@@ -293,7 +283,8 @@ button.menu-item:focus-visible,
     }
   }
 
-  .menu-item {
+  .menu-item,
+  .menu-item::before {
     transition: none;
   }
 }

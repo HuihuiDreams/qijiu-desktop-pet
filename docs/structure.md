@@ -2,7 +2,7 @@
 
 本文档记录当前 DeskPet / qijiu-desktop-pet 的主要目录、运行时结构和关键机制，方便后续维护、调试和交接。领域模型与权威术语请参考 [docs/GLOSSARY.md](./GLOSSARY.md)，更细的设计取舍请参考 [docs/decisions](./decisions/) 下的 ADR。
 
-最后更新：2026-12-15
+最后更新：2026-12-16
 
 审查记录：[2026-10-06 全仓库代码审查复核报告](./archive/code-review-recheck-2026-10-06.md)，包含问题、修复状态、验证证据与测试范围。
 
@@ -197,26 +197,26 @@ qijiu-desktop-pet/
 │  └─ verify-signatures.ps1             # 签名/可执行文件校验
 ├─ src/
 │  ├─ index.html                        # 主宠物窗口 HTML
-│  ├─ index.css                         # 主窗口样式、动画和 UI 布局
-│  ├─ effects.css                       # 天气与粒子动效独立样式
+│  ├─ index.css                         # 主窗口样式、全局主题令牌（含相对颜色、--btn-primary-* 共享 CTA 令牌与 --window-* 独立子窗壳层尺度令牌）、动画和 UI 布局
+│  ├─ effects.css                       # 天气与粒子动效独立样式（含 prefers-reduced-motion 对天气层及互动光环/飘字的降级回退）
 │  ├─ screensaver.css                   # CP 屏保渲染视觉层：叠加图、暖光与心形粒子动画及减少动态效果回退
-│  ├─ context-menu.css                  # 右键菜单样式；中/日文书法标题保留仅视觉隐藏的文字姓名供读屏访问
-│  ├─ dialog-bubble.css                 # 对话气泡样式
-│  ├─ stat-bar.css                      # 状态进度条独立样式组件，供状态窗口（status.html）使用
+│  ├─ context-menu.css                  # 右键菜单样式；固定布局悬浮（左侧玉色光条展开，无横向 translate3d 防右端裁切）、减动效覆盖；中/日文书法标题保留仅视觉隐藏的文字姓名供读屏访问
+│  ├─ dialog-bubble.css                 # 对话气泡样式；通过局部 --bubble-accent 令牌区分岳七紫玉与沈九灵玉配色
+│  ├─ stat-bar.css                      # 状态进度条独立样式组件（使用 color-mix 从基准属性令牌派生渐变），供状态窗口（status.html）使用
 │  ├─ app.js                            # 渲染进程组合根：初始化、game loop、保存、皮肤切换、状态同步；渲染进程巨石文件拆分（ADR-042 Phase R1 起）逐步收敛为薄编排层
 │  ├─ i18nHelpers.js                    # 渲染进程 i18n 纯函数辅助：getI18nDictionaries/getCurrentLocale/translateUi/getI18nUi/getDialogues/applyI18n，locale → zh → fallback 回退链，无可变状态
 │  ├─ debug.js                          # 开发调试入口：测试交互、屏幕信息等；仅当 `window.electronAPI.debugToolsEnabled` 为真时定义控制台辅助函数。该开关由 `PetWindow` 在未打包运行时通过 `additionalArguments` 下发、`preload.js` 读取；`app.js` 挂载的 `window.__DEBUG_*` 数据对象不受影响，打包版性能基线（`tools/performance`）依赖它们
 │  ├─ status.html                       # 独立状态窗口 HTML
-│  ├─ status.css                        # 独立状态窗口样式，包含居中定位、入场动画 panelSlideIn 与悬停交互，复用 index.css 的 .xianxia-panel 基类；书法标题保留可读屏的文字姓名
-│  ├─ statusWindow.js                   # 独立状态窗口渲染和 i18n 更新
+│  ├─ status.css                        # 独立状态窗口样式，复用 index.css 的 .xianxia-panel 基类与 --window-* 壳层令牌，包含居中定位、入场动画 panelSlideIn 与悬停交互；书法标题保留可读屏的文字姓名
+│  ├─ statusWindow.js                   # 独立状态窗口渲染、BODY_PADDING=16 自适应尺寸测量和 i18n 更新
 │  ├─ pomodoro.html                     # 独立番茄钟窗口 HTML
-│  ├─ pomodoro.css                      # 番茄钟窗口差异样式，复用 .xianxia-panel 基类与设计令牌，包含表盘“七九”暗金底心（三语深浅一致，含减弱动态模式）与静修圆满落印/灵气波纹动效
+│  ├─ pomodoro.css                      # 番茄钟窗口差异样式，复用 .xianxia-panel 基类、--window-* 壳层令牌与设计令牌（隐藏数字输入框原生微调箭头、呼吸动画仅驱动 transform/opacity 静态阴影），包含表盘“七九”暗金底心（三语深浅一致，含减弱动态模式）与静修圆满落印/灵气波纹动效
 │  ├─ pomodoroWindow.js                 # 番茄钟窗口渲染、输入、置顶切换、完成态与 Web Audio 铜磬敲钟仪式
 │  ├─ settings.html                     # 统一设置窗口 HTML（520×456，3 标签页），使用严格 CSP
-│  ├─ settings.css                      # 统一设置窗口样式，复用 .xianxia-panel 基类与设计令牌，包含开关、分段控件、滑块、水墨滚动条、左右下角「岳清源 / 沈清秋」竖排书法底纹（打开时落笔遮罩扫出，不拦截输入）与减动效覆盖
-│  ├─ settingsWindow.js                 # 统一设置窗口渲染、Roving tabindex、滑块实时预览/提交（拖动期间不接受快照回写）、按控件串行的设置提交与 IPC 失败回读快照、城市异步校验与状态同步
+│  ├─ settings.css                      # 统一设置窗口样式，复用 .xianxia-panel 基类、--window-* 壳层令牌与设计令牌，包含开关、分段控件（[aria-disabled="true"] 禁用态降噪）、--scale-fill 双色滑块轨道、140ms 标签页切换轻入场（settingsTabIn）、水墨滚动条、左右下角「岳清源 / 沈清秋」竖排书法底纹（打开时落笔遮罩扫出，不拦截输入）与减动效覆盖
+│  ├─ settingsWindow.js                 # 统一设置窗口渲染、Roving tabindex、滑块实时预览/提交（updateScaleDisplay() 同步 --scale-fill，拖动期间不接受快照回写）、按控件串行的设置提交与 IPC 失败回读快照、城市异步校验与状态同步
 │  ├─ skin-selector.html                # 皮肤画廊独立窗口 HTML，严格 CSP 允许 pet-asset 图片
-│  ├─ skin-selector.css                 # 皮肤画廊网格与修仙面板差异样式
+│  ├─ skin-selector.css                 # 皮肤画廊网格与修仙面板差异样式，复用 --window-* 壳层令牌，包含 skinSelectorPanelIn 面板弹入过渡、:empty 状态栏收起、径向光晕与水墨托影卡片预览底衬、离屏卡片 content-visibility 延迟渲染与减动效覆盖
 │  ├─ settings-calligraphy.css          # 选肤与统一设置窗口共用的金色书法标题样式；保留三语标题；此文件不含竖排书法底纹（选肤窗口只用「七九」印，设置窗口底纹见 settings.css），装饰不拦截输入
 │  ├─ skinSelectorWindow.js             # 皮肤画廊渲染、实时预览与确定/取消流程、画师名次级展示、键盘关闭与 i18n 更新
 │  ├─ update-progress.html              # 更新进度窗口 HTML，使用严格 CSP 和外部资源
@@ -256,7 +256,7 @@ qijiu-desktop-pet/
 │  └─ assets/
 │     ├─ icon.ico / icon.icns / icon.png / iconTemplate.png / iconTemplate@2x.png # 应用图标与托盘图标资源（`iconTemplate*.png` 为仓库保留模板文件，不打入 `app.asar`）
 │     ├─ calligraphy-*.webp             # 水墨书法题签、纵向暗纹与闲章（中日文 UI 微装饰）
-│     ├─ fonts/                         # `index.css` 的 `@font-face` 字体子集（MaShanZheng、ShipporiMincho、YujiSyuku，woff2）及 YujiSyuku 的 OFL 许可证
+│     ├─ fonts/                         # `index.css` 的 `@font-face` 字体子集（MaShanZheng、ShipporiMincho、YujiSyuku、Charm、CormorantGaramond，woff2）及各自 OFL 许可证
 │     ├─ default/                       # 默认皮肤：基础动作、互动动作、双角色行走帧
 │     ├─ birds/                         # birds 皮肤：同一资源契约下的替换皮肤
 │     ├─ animal_ears/                   # animal_ears 皮肤：兽耳角色皮肤
@@ -269,7 +269,7 @@ qijiu-desktop-pet/
 │  │  ├─ petScale.integration.test.js   # 体型缩放端到端集成测试（授权校验、设置读取、拖动预览广播、确认持久化、恢复默认与关窗刷盘）
 │  │  ├─ skinLifecycle.integration.test.js # 选肤器端到端集成测试（真实窗口双向装配、换肤预览、加载汇报、确认落盘、取消安全回滚与鉴权拦截）
 │  │  └─ storage.integration.test.js    # 存储 IPC 白名单、持久化读写与 skinId 强制归一化安全集成测试
-│  ├─ e2e/                              # Playwright Electron E2E（共享隔离 userData 的 `helpers/electron.js`：`launchApp`/`closeApp`）：`startup.spec.js`（启动）、`contextMenu.spec.js`（右键菜单）、`breakReminder.spec.js`（久坐提醒）、`skinSelector.spec.js`（选肤画廊三语）、`pomodoroWindow.spec.js`（静修窗口三语）、`settingsWindow.spec.js`（统一设置窗口三语）、`ipcIsolation.spec.js`（子窗 preload 隔离）及 `font.spec.js`（日语字体，可由 `test:font` 独立运行）
+│  ├─ e2e/                              # Playwright Electron E2E（共享隔离 userData 的 `helpers/electron.js`：`launchApp`/`closeApp`）：`startup.spec.js`（启动）、`contextMenu.spec.js`（右键菜单）、`breakReminder.spec.js`（久坐提醒）、`skinSelector.spec.js`（选肤画廊三语）、`pomodoroWindow.spec.js`（静修窗口三语）、`settingsWindow.spec.js`（统一设置窗口三语）、`ipcIsolation.spec.js`（子窗 preload 隔离）及 `font.spec.js`（中/英/日排版与等宽数字，可由 `test:font` 独立运行）
 │  ├─ helpers/                          # 测试辅助：sourceCorpus.js（统一的主进程源码读取入口）、appSource.js（从无法 require 的 `src/app.js` 中取出真实代码块，供行为测试配合假对象运行）、mockElectron.js（拦截 require('electron') 的替身）、workflowScripts.js（按步骤提取 GitHub Actions 脚本并以共用版本输入用例实际执行，Windows 上经 `WSLENV` 透传变量并转换文件路径，供 `releasePreflightWorkflow.test.js` 与 `buildInstallerWorkflow.test.js` 使用）
 │  ├─ test_font.html                    # 手工验证 `html[lang]` 覆盖 CSS 字体变量的静态页面（`07a5927` 引入），不被任何自动化测试引用
 │  └─ 覆盖范围：多屏、移动、养成、皮肤、i18n、更新、状态保存、安全和打包校验
@@ -438,6 +438,7 @@ src/assets/{skinId}/
 - 独立番茄钟窗口使用 `data-i18n` 和 `data-i18n-title` 刷新标题、按钮、完成台词和置顶按钮说明。
 - `preload.js` 暴露 `getLocale`、`setLocale` 和 `onLocaleChange` 等 IPC API。
 - 日语排版在 `src/index.css` 中区分展示与正文：本地切片的 `Yuji Syuku` 用于 `--font-display`，保留 `Shippori Mincho` 用于 `--font-body`，使仙侠题字有行书笔势而不牺牲小字号可读性。`src/assets/fonts/YujiSyuku-OFL.txt` 随字体资源保存 SIL Open Font License 1.1 及版权声明。
+- 英文展示与跨语言数字排版同样采用本地切片 OFL 字体：`html[lang="en"], html[data-locale="en"]` 将 `--font-display` 覆盖为 `Charm`（`Charm-Subset.woff2` / `Charm-OFL.txt`）；`--font-numeric` 绑定 `Cormorant Garamond`（`CormorantGaramond-Subset.woff2` / `CormorantGaramond-OFL.txt`）并配合 `tabular-nums lining-nums`，为番茄钟、状态数值与设置缩放百分比提供零抖动的古典衬线数字；`--font-body` 补充 `Songti SC`、`STSong` 与 `Hiragino Sans GB` 以改善 macOS 中文回退观感。
 
 ### 3.10 更新系统
 

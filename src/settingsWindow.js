@@ -249,6 +249,16 @@
     if (scaleSliderEl) {
       scaleSliderEl.value = String(percent);
       scaleSliderEl.setAttribute?.('aria-valuetext', `${percent}%`);
+      const hasMin = scaleSliderEl.min !== undefined && scaleSliderEl.min !== '';
+      const hasMax = scaleSliderEl.max !== undefined && scaleSliderEl.max !== '';
+      const min = hasMin ? Number(scaleSliderEl.min) : 50;
+      const max = hasMax ? Number(scaleSliderEl.max) : 150;
+      const low = Number.isFinite(min) ? min : 50;
+      const high = Number.isFinite(max) && max > low ? max : low + 100;
+      const rawFill = ((Number(percent) - low) / (high - low)) * 100;
+      const clampedFill = Number.isFinite(rawFill) ? Math.max(0, Math.min(100, rawFill)) : 50;
+      const fillPercent = Math.round(clampedFill * 100) / 100;
+      scaleSliderEl.style?.setProperty?.('--scale-fill', `${fillPercent}%`);
     }
   }
 
