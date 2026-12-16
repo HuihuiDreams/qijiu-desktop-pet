@@ -628,3 +628,15 @@ test('DialogBubble uses injected getDialogues() and reflects dynamic locale chan
   });
 });
 
+test('dialog-bubble.css scopes Yueqi purple-jade accent via --bubble-accent override', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'dialog-bubble.css'), 'utf8');
+  const baseRule = css.match(/\.dialog-bubble\s*\{[^}]+\}/s)?.[0] || '';
+  const yueqiRule = css.match(/\.pet--yueqi\s+\.dialog-bubble,\s*\.dialog-bubble\[data-pet="yueqi"\]\s*\{[^}]+\}/s)?.[0] || '';
+
+  assert.match(baseRule, /--bubble-accent:\s*var\(--color-jade\);/);
+  assert.match(baseRule, /border:\s*1px\s+solid\s+rgb\(from\s+var\(--bubble-accent\)\s+r\s+g\s+b\s*\/\s*0\.28\);/);
+  assert.match(baseRule, /border-left:\s*calc\(3px\s*\*\s*var\(--bubble-scale\)\)\s+solid\s+var\(--bubble-accent\);/);
+  assert.match(yueqiRule, /--bubble-accent:\s*var\(--color-yueqi\);/);
+});
+
+
