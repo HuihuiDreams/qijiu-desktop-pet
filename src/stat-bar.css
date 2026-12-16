@@ -27,10 +27,10 @@
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
 }
 
-.stat-bar-fill--affection { background: linear-gradient(90deg, #c83f66, #e66d8e); }
-.stat-bar-fill--hunger { background: linear-gradient(90deg, #c66c22, #e4973f); }
-.stat-bar-fill--qi { background: linear-gradient(90deg, #71339f, #9655c7); }
-.stat-bar-fill--mood { background: linear-gradient(90deg, #249e58, #4dca7c); }
+.stat-bar-fill--affection { background: linear-gradient(90deg, color-mix(in srgb, var(--color-affection) 90%, #000), color-mix(in srgb, var(--color-affection) 75%, #fff)); }
+.stat-bar-fill--hunger { background: linear-gradient(90deg, color-mix(in srgb, var(--color-hunger) 90%, #000), color-mix(in srgb, var(--color-hunger) 75%, #fff)); }
+.stat-bar-fill--qi { background: linear-gradient(90deg, color-mix(in srgb, var(--color-qi) 90%, #000), color-mix(in srgb, var(--color-qi) 75%, #fff)); }
+.stat-bar-fill--mood { background: linear-gradient(90deg, color-mix(in srgb, var(--color-mood) 90%, #000), color-mix(in srgb, var(--color-mood) 75%, #fff)); }
 
 .stat-value {
   color: var(--color-ink-light);

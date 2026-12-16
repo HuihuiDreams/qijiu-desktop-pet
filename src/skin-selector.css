@@ -168,6 +168,17 @@ button {
   .skin-card--loading {
     animation: none;
   }
+
+  .skin-card,
+  .skin-selector-btn,
+  .skin-selector-close {
+    transition: none;
+  }
+
+  .skin-card:hover:not(:disabled),
+  .skin-card:focus-visible {
+    transform: none;
+  }
 }
 
 .skin-card-preview {

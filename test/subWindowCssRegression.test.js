@@ -166,3 +166,18 @@ test('sub-window ARIA semantics and the ripple animation follow best practices',
   assert.equal(elements.meta.textContent, '43%');
   assert.equal(elements.fill.style.width, '42.6%');
 });
+
+test('pomodoro hides native number spinners and effects/skin-selector cover reduced motion', () => {
+  const pomodoroCss = readSource('src/pomodoro.css');
+  assert.match(pomodoroCss, /\.pomodoro-minutes-input::-webkit-inner-spin-button,\s*\.pomodoro-minutes-input::-webkit-outer-spin-button\s*\{[^}]*-webkit-appearance:\s*none;/s);
+
+  const effectsCss = readSource('src/effects.css');
+  const effectsReduced = effectsCss.slice(effectsCss.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(effectsReduced, /\.qi-aura\s*\{[^}]*animation:\s*qiAuraFadeReduced/s);
+  assert.match(effectsReduced, /\.interaction-effect\s*\{[^}]*animation:\s*floatFadeReduced/s);
+
+  const skinCss = readSource('src/skin-selector.css');
+  const skinReduced = skinCss.slice(skinCss.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(skinReduced, /\.skin-card,\s*\.skin-selector-btn,\s*\.skin-selector-close\s*\{[^}]*transition:\s*none;/s);
+  assert.match(skinReduced, /\.skin-card:hover:not\(:disabled\),\s*\.skin-card:focus-visible\s*\{[^}]*transform:\s*none;/s);
+});

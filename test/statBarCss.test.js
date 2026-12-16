@@ -29,3 +29,11 @@ test('stat-bar.css preserves spring transition and ink shimmer while adding redu
   assert.match(statBarCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.stat-bar-fill\s*\{[\s\S]*?transition:\s*none;?[\s\S]*?\}/);
 });
 
+test('stat-bar.css derives fill gradients from theme stat tokens instead of hardcoded hex stops', () => {
+  for (const stat of ['affection', 'hunger', 'qi', 'mood']) {
+    const rule = statBarCss.match(new RegExp(`\\.stat-bar-fill--${stat}\\s*\\{[^}]+\\}`))?.[0] || '';
+    assert.ok(rule, `.stat-bar-fill--${stat} rule must exist`);
+    assert.match(rule, new RegExp(`color-mix\\(in srgb,\\s*var\\(--color-${stat}\\)`));
+  }
+});
+
