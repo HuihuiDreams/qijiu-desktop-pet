@@ -207,7 +207,6 @@ button.menu-item:focus-visible,
 .menu-item:hover {
   background: linear-gradient(90deg, var(--menu-hover-bg) 0%, rgba(179, 135, 67, 0.08) 100%);
   color: var(--color-aziraphale-deep);
-  transform: translate3d(4px, 0, 0);
 }
 
 .menu-item:hover::before {
@@ -217,7 +216,7 @@ button.menu-item:focus-visible,
 
 .menu-item:active {
   background: rgba(179, 135, 67, 0.18);
-  transform: translate3d(2px, 0, 0) scale(0.97);
+  transform: scale(0.97);
 }
 
 .menu-item.disabled {

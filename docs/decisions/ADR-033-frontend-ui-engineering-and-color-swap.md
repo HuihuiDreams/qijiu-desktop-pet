@@ -56,3 +56,6 @@ Accepted
 - **一处修改，全局生效**：引入 Design Tokens 后，未来调整颜色比例或圆角风格只需修改 `:root` 中的代码。
 - **角色语义准确**：颜色变量名的全量更名消除了认知心智负担，`.pet--yueqi` 明确对应 `--color-yueqi` 变量。
 - **文件管理成本微增**：`index.html` 头部需要维护额外的 `<link>` 标签，但这相较于带来的可维护性提升是可接受的。
+
+### Amendment (2026-12-16): Prevent context menu clipping
+- `.context-menu` intentionally clips overflow; `.menu-item` hover and active states therefore avoid horizontal translation that could move the row beyond the panel edge. The active scale feedback remains.

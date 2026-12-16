@@ -27,6 +27,17 @@ test('menu items include transform transition for active scaling', () => {
   assert.match(menuItemRule, /transform\s+0\.1s\s+ease/);
 });
 
+test('menu hover and active states avoid horizontal shifts clipped by the menu surface', () => {
+  const hoverRule = contextMenuCss.match(/\.menu-item:hover\s*\{[^}]+\}/s)?.[0] || '';
+  const activeRule = contextMenuCss.match(/\.menu-item:active\s*\{[^}]+\}/s)?.[0] || '';
+  const menuRule = contextMenuCss.match(/\.context-menu\s*\{[^}]+\}/s)?.[0] || '';
+
+  assert.match(menuRule, /overflow:\s*hidden/);
+  assert.doesNotMatch(hoverRule, /translate/);
+  assert.doesNotMatch(activeRule, /translate/);
+  assert.match(activeRule, /transform:\s*scale\(/);
+});
+
 test('context menu resets popover defaults and eliminates z-index 9999 and touch-action', () => {
   const menuRule = contextMenuCss.match(/\.context-menu\s*\{[^}]+\}/s)?.[0] || '';
   assert.doesNotMatch(menuRule, /z-index:\s*9999/);
