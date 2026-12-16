@@ -107,6 +107,43 @@ test.describe('unified settings window', () => {
     ).toBe('settings-open-skin-button');
   });
 
+  test('scale fill ends at the thumb center away from the midpoint', async () => {
+    const [settingsWindow] = await Promise.all([
+      electronApp.waitForEvent('window', { timeout: 15000 }),
+      electronApp.evaluate(async ({ app }) => {
+        app.openSettingsForQA('appearance');
+      }),
+    ]);
+    await settingsWindow.waitForLoadState('load', { timeout: 15000 });
+
+    const alignment = await settingsWindow.evaluate(() => {
+      const slider = document.getElementById('scale-slider');
+      slider.value = '130';
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+
+      const thumbSize = Number.parseFloat(getComputedStyle(slider).getPropertyValue('--scale-thumb-size'));
+      const ratio = (Number(slider.value) - Number(slider.min)) / (Number(slider.max) - Number(slider.min));
+      const expectedCenter = thumbSize / 2 + ratio * (slider.clientWidth - thumbSize);
+      const host = document.createElement('div');
+      host.style.cssText = `position: fixed; left: -10000px; top: 0; width: ${slider.clientWidth}px; margin: 0; padding: 0; border: 0; box-sizing: content-box; visibility: hidden;`;
+      const fill = document.createElement('div');
+      fill.style.cssText = 'width: var(--scale-fill); height: 1px; box-sizing: content-box;';
+      fill.style.setProperty('--scale-fill', slider.style.getPropertyValue('--scale-fill'));
+      host.appendChild(fill);
+      document.body.appendChild(host);
+      const fillWidth = fill.getBoundingClientRect().width;
+      host.remove();
+
+      return { fillWidth, expectedCenter, fillValue: slider.style.getPropertyValue('--scale-fill') };
+    });
+    expect(alignment.fillValue).toBe('calc(80% - 5.4px)');
+    expect(Math.abs(alignment.fillWidth - alignment.expectedCenter)).toBeLessThan(1);
+
+    const closedPromise = settingsWindow.waitForEvent('close', { timeout: 10000 });
+    await settingsWindow.locator('#settings-close').click();
+    await closedPromise;
+  });
+
   for (const locale of ['zh', 'en', 'ja']) {
     test(`all 3 tabs fit without horizontal or vertical scroll overflow (${locale})`, async () => {
       await appWindow.evaluate(async (nextLocale) => {

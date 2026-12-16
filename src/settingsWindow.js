@@ -258,7 +258,14 @@
       const rawFill = ((Number(percent) - low) / (high - low)) * 100;
       const clampedFill = Number.isFinite(rawFill) ? Math.max(0, Math.min(100, rawFill)) : 50;
       const fillPercent = Math.round(clampedFill * 100) / 100;
-      scaleSliderEl.style?.setProperty?.('--scale-fill', `${fillPercent}%`);
+      const thumbSize = Number.parseFloat(
+        window.getComputedStyle?.(scaleSliderEl)?.getPropertyValue?.('--scale-thumb-size'),
+      ) || 18;
+      const fillCorrection = Math.round((thumbSize / 2 - thumbSize * clampedFill / 100) * 100) / 100;
+      const fillSize = fillCorrection === 0
+        ? `${fillPercent}%`
+        : `calc(${fillPercent}% ${fillCorrection > 0 ? '+' : '-'} ${Math.abs(fillCorrection)}px)`;
+      scaleSliderEl.style?.setProperty?.('--scale-fill', fillSize);
     }
   }
 

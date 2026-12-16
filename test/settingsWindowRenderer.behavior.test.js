@@ -360,21 +360,21 @@ test('pet scale slider previews on input, commits on change, and resets to 100%'
   slider.dispatch('input', { target: { value: '130' } });
   assert.equal(valueEl.textContent, '130%');
   assert.equal(slider.getAttribute('aria-valuetext'), '130%');
-  assert.equal(slider.style.getPropertyValue('--scale-fill'), '80%');
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), 'calc(80% - 5.4px)');
   assert.deepEqual(env.calls.at(-1), ['previewPetScale', 130]);
 
   await Promise.all(slider.dispatch('change', { target: { value: '130' } }));
-  assert.equal(slider.style.getPropertyValue('--scale-fill'), '80%');
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), 'calc(80% - 5.4px)');
   assert.deepEqual(env.calls.at(-1), ['commitPetScale', 130]);
 
   slider.dispatch('input', { target: { value: '50' } });
-  assert.equal(slider.style.getPropertyValue('--scale-fill'), '0%');
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), 'calc(0% + 9px)');
   slider.dispatch('input', { target: { value: '150' } });
-  assert.equal(slider.style.getPropertyValue('--scale-fill'), '100%');
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), 'calc(100% - 9px)');
   slider.dispatch('input', { target: { value: '200' } });
-  assert.equal(slider.style.getPropertyValue('--scale-fill'), '100%');
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), 'calc(100% - 9px)');
   slider.dispatch('input', { target: { value: '10' } });
-  assert.equal(slider.style.getPropertyValue('--scale-fill'), '0%');
+  assert.equal(slider.style.getPropertyValue('--scale-fill'), 'calc(0% + 9px)');
 
   await Promise.all(resetBtn.dispatch('click'));
   assert.equal(valueEl.textContent, '100%');
