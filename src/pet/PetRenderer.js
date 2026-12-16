@@ -579,7 +579,7 @@ class PetRenderer {
       el.textContent = text;
       el.style.position = 'absolute';
       el.dataset.headXRatio = String(headXRatio);
-      if (petId && el.dataset) el.dataset.pet = petId;
+      if (petId) el.dataset.pet = petId;
       this.positionOverlayBubble(el, overlayPos, headXRatio);
       el.style.top = 'auto'; // 移除 top 定位
       el.style.zIndex = '101';

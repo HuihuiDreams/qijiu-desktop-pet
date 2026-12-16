@@ -43,5 +43,3 @@ test('stat-bar.css .stat-value uses classical tabular lining numerals without mo
   assert.match(rule, /font-variant-numeric:\s*tabular-nums lining-nums;/);
   assert.doesNotMatch(statBarCss, /JetBrains Mono|Geist Mono/);
 });
-
-
