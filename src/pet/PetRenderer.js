@@ -573,12 +573,13 @@ class PetRenderer {
    */
   showOverlayBubbles(shenjuText, yueqiText, overlayPos, duration) {
     this._clearOverlayBubbles();
-    const makeOverlayBubble = (text, headXRatio) => {
+    const makeOverlayBubble = (text, headXRatio, petId) => {
       const el = document.createElement('div');
       el.className = 'dialog-bubble overlay-bubble';
       el.textContent = text;
       el.style.position = 'absolute';
       el.dataset.headXRatio = String(headXRatio);
+      if (petId && el.dataset) el.dataset.pet = petId;
       this.positionOverlayBubble(el, overlayPos, headXRatio);
       el.style.top = 'auto'; // 移除 top 定位
       el.style.zIndex = '101';
@@ -625,8 +626,8 @@ class PetRenderer {
       this._overlayBubbleTimers.push(fadeTimer, removeTimer);
     };
 
-    if (shenjuText) makeOverlayBubble(shenjuText, INTERACTION_BUBBLE_HEAD_X.shenjiu);
-    if (yueqiText) makeOverlayBubble(yueqiText, INTERACTION_BUBBLE_HEAD_X.yueqi);
+    if (shenjuText) makeOverlayBubble(shenjuText, INTERACTION_BUBBLE_HEAD_X.shenjiu, 'shenjiu');
+    if (yueqiText) makeOverlayBubble(yueqiText, INTERACTION_BUBBLE_HEAD_X.yueqi, 'yueqi');
     this.adjustOverlayBubblesOverlap(overlayPos);
   }
 

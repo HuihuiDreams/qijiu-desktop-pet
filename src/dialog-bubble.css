@@ -6,6 +6,7 @@
   /* 1x design scale; overlay bubbles override it with the active display scaleRatio. */
   --bubble-scale: 1;
   --bubble-stack-offset: 0px;
+  --bubble-accent: var(--color-jade);
   bottom: calc(100% + 10px + var(--bubble-stack-offset));
   left: 50%;
   transform: translateX(-50%) translateY(0) scale(1);
@@ -13,7 +14,7 @@
   transition: opacity 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
               transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
   background: var(--color-cloud);
-  border: 1px solid rgba(110, 198, 160, 0.2);
+  border: 1px solid rgb(from var(--bubble-accent) r g b / 0.28);
   border-radius: calc(14px * var(--bubble-scale));
   padding: calc(7px * var(--bubble-scale)) calc(14px * var(--bubble-scale));
   font-size: calc(12.5px * var(--bubble-scale));
@@ -32,7 +33,12 @@
   letter-spacing: 0.3px;
   line-height: 1.5;
   /* Ink-wash border accent */
-  border-left: calc(2.5px * var(--bubble-scale)) solid var(--color-jade);
+  border-left: calc(3px * var(--bubble-scale)) solid var(--bubble-accent);
+}
+
+.pet--yueqi .dialog-bubble,
+.dialog-bubble[data-pet="yueqi"] {
+  --bubble-accent: var(--color-yueqi);
 }
 
 @starting-style {

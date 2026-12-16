@@ -1393,6 +1393,44 @@ test('hideOverlay cancels active getAnimations on overlay bubbles', () => {
   }
 });
 
+test('showOverlayBubbles tags shenjiu and yueqi dataset.pet while preserving overlay-bubble class', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const activeBubbles = [];
+  const stage = {
+    appendChild(el) {
+      activeBubbles.push(el);
+    },
+    querySelectorAll(selector) {
+      return selector === '.overlay-bubble' ? [...activeBubbles] : [];
+    },
+  };
+  const renderer = new PetRenderer({ stage });
+
+  const originalDocument = global.document;
+  global.document = {
+    createElement() {
+      return {
+        className: '',
+        dataset: {},
+        style: { setProperty() {} },
+        classList: { add() {} },
+        remove() {},
+      };
+    },
+  };
+
+  try {
+    renderer.showOverlayBubbles('left', 'right', { x: 0, y: 0, width: 100, scale: 1 }, 1000);
+    assert.equal(activeBubbles.length, 2);
+    assert.equal(activeBubbles[0].className, 'dialog-bubble overlay-bubble');
+    assert.equal(activeBubbles[0].dataset.pet, 'shenjiu');
+    assert.equal(activeBubbles[1].className, 'dialog-bubble overlay-bubble');
+    assert.equal(activeBubbles[1].dataset.pet, 'yueqi');
+  } finally {
+    global.document = originalDocument;
+  }
+});
+
 
 function createDragHarness({
   hovered = false,
