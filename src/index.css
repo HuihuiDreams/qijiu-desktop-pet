@@ -110,10 +110,14 @@
   /* Simple light text shadow (gold removed per request) */
   --title-text-shadow: 0 1px 1px rgba(255, 255, 255, 0.9);
 
+  /* Primary CTA button — 玉金主操作按钮 */
+  --btn-primary-bg: linear-gradient(135deg, rgb(from var(--color-jade) r g b / 0.92), rgb(from var(--color-gold) r g b / 0.62));
+  --btn-primary-border: 1px solid rgb(from var(--color-jade-deep) r g b / 0.34);
+
   /* Purple / Yueqi — 紫玉 / 岳七专属 */
   --color-yueqi: #9b59b6;
   --color-yueqi-deep: #5b2c70;
-  --color-yueqi-glow: rgba(155, 89, 182, 0.3);
+  --color-yueqi-glow: rgb(from var(--color-yueqi) r g b / 0.3);
   --color-yueqi-light: #d8b0ec;
   --color-yueqi-dark: #6c3483;
 }

@@ -358,9 +358,9 @@ input {
 .settings-action-button {
   flex: 0 0 auto;
   padding: 7px 14px;
-  border: 1px solid rgba(61, 139, 107, 0.34);
+  border: var(--btn-primary-border);
   border-radius: 8px;
-  background: linear-gradient(135deg, rgba(110, 198, 160, 0.92), rgba(201, 162, 77, 0.62));
+  background: var(--btn-primary-bg);
   color: #162a22;
   font-size: 12.5px;
   font-weight: 700;
@@ -562,9 +562,9 @@ input {
   height: 30px;
   min-width: 72px;
   padding: 0 14px;
-  border: 1px solid rgba(61, 139, 107, 0.34);
+  border: var(--btn-primary-border);
   border-radius: 8px;
-  background: linear-gradient(135deg, rgba(110, 198, 160, 0.92), rgba(201, 162, 77, 0.62));
+  background: var(--btn-primary-bg);
   color: #162a22;
   font-size: 12.5px;
   font-weight: 700;
@@ -706,6 +706,7 @@ input {
   .settings-secondary-button,
   .settings-action-button,
   .settings-close-button,
+  .settings-slider::-webkit-slider-thumb,
   .city-confirm-button {
     transition: none;
   }

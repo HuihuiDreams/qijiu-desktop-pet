@@ -48,12 +48,20 @@ test('update progress checking state keeps the fill width the sweep keyframes we
 
 test('CTA confirm/action buttons use dark ink ink-on-jade contrast (#162a22 >= 4.5:1) and sub-window ARIA follows best practices', () => {
   const settingsCss = readSource('src/settings.css');
-  assert.match(extractRule(settingsCss, '.settings-action-button'), /color:\s*#162a22;/);
-  assert.match(extractRule(settingsCss, '.city-confirm-button'), /color:\s*#162a22;/);
-  assert.match(extractRule(readSource('src/skin-selector.css'), '.skin-selector-btn-confirm'), /color:\s*#162a22;/);
-  assert.match(extractRule(readSource('src/pomodoro.css'), '.pomodoro-primary-button'), /color:\s*#162a22;/);
-
+  const skinSelectorCss = readSource('src/skin-selector.css');
   const pomodoroCss = readSource('src/pomodoro.css');
+  for (const [css, selector] of [
+    [settingsCss, '.settings-action-button'],
+    [settingsCss, '.city-confirm-button'],
+    [skinSelectorCss, '.skin-selector-btn-confirm'],
+    [pomodoroCss, '.pomodoro-primary-button'],
+  ]) {
+    const rule = extractRule(css, selector);
+    assert.match(rule, /color:\s*#162a22;/);
+    assert.match(rule, /background:\s*var\(--btn-primary-bg\);/);
+    assert.match(rule, /border:\s*var\(--btn-primary-border\);/);
+  }
+
   const rippleKeyframes = pomodoroCss.slice(pomodoroCss.indexOf('@keyframes pomodoroRippleExpand'));
   const rippleBody = rippleKeyframes.slice(0, rippleKeyframes.indexOf('\n}\n') + 3);
   assert.doesNotMatch(rippleBody, /\b(width|height|border-width)\s*:/);
@@ -117,4 +125,21 @@ test('pomodoro hides native number spinners and effects/skin-selector cover redu
   const skinReduced = skinCss.slice(skinCss.indexOf('@media (prefers-reduced-motion: reduce)'));
   assert.match(skinReduced, /\.skin-card,\s*\.skin-selector-btn,\s*\.skin-selector-close\s*\{[^}]*transition:\s*none;/s);
   assert.match(skinReduced, /\.skin-card:hover:not\(:disabled\),\s*\.skin-card:focus-visible\s*\{[^}]*transform:\s*none;/s);
+});
+
+test('pomodoro avoids animated drop-shadow in infinite breath loop, uses jade tokens for progress fill, and settings covers slider thumb reduced motion', () => {
+  const pomodoroCss = readSource('src/pomodoro.css');
+  const breathStart = pomodoroCss.indexOf('@keyframes pomodoroMeditationBreath');
+  assert.ok(breathStart >= 0, '@keyframes pomodoroMeditationBreath must exist');
+  const breathBody = pomodoroCss.slice(breathStart, pomodoroCss.indexOf('\n}\n', breathStart) + 3);
+  assert.doesNotMatch(breathBody, /\bfilter\s*:/);
+  assert.match(breathBody, /transform:/);
+  assert.match(breathBody, /opacity:/);
+
+  const fillRule = extractRule(pomodoroCss, '.pomodoro-progress-fill');
+  assert.match(fillRule, /linear-gradient\(90deg,\s*var\(--color-jade-deep\),\s*var\(--color-jade\)\)/);
+
+  const settingsCss = readSource('src/settings.css');
+  const settingsReduced = settingsCss.slice(settingsCss.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(settingsReduced, /\.settings-slider::-webkit-slider-thumb/);
 });

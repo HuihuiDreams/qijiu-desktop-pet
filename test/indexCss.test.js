@@ -63,6 +63,11 @@ test('index.css modernizes alpha color tokens using CSS Relative Color syntax', 
   assert.match(indexCss, /--shadow-glow-jade:\s*0\s+0\s+12px\s+rgb\(from\s+var\(--color-jade\)\s+r\s+g\s+b\s*\/\s*0\.45\);/);
   assert.match(indexCss, /--shadow-glow-gold:\s*0\s+0\s+12px\s+rgb\(from\s+var\(--color-gold\)\s+r\s+g\s+b\s*\/\s*0\.45\);/);
 
+  // Yueqi glow and primary CTA derived tokens
+  assert.match(indexCss, /--color-yueqi-glow:\s*rgb\(from\s+var\(--color-yueqi\)\s+r\s+g\s+b\s*\/\s*0\.3\);/);
+  assert.match(indexCss, /--btn-primary-bg:\s*linear-gradient\(135deg,\s*rgb\(from\s+var\(--color-jade\)\s+r\s+g\s+b\s*\/\s*0\.92\),\s*rgb\(from\s+var\(--color-gold\)\s+r\s+g\s+b\s*\/\s*0\.62\)\);/);
+  assert.match(indexCss, /--btn-primary-border:\s*1px\s+solid\s+rgb\(from\s+var\(--color-jade-deep\)\s+r\s+g\s+b\s*\/\s*0\.34\);/);
+
   // Solid tokens remain untouched
   assert.match(indexCss, /--color-jade-deep:\s*#3d8b6b;/);
   assert.match(indexCss, /--color-shenjiu-light:\s*#b8e4d0;/);
