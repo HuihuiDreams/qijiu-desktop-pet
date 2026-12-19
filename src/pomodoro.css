@@ -248,7 +248,7 @@ html[data-locale="en"] .pomodoro-complete-title {
 .pomodoro-ghost-button:focus-visible,
 .pomodoro-icon-button:focus-visible,
 .pomodoro-step-button:focus-visible {
-  outline: 2px solid rgba(110, 198, 160, 0.7);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }
 
@@ -265,9 +265,9 @@ html[data-locale="en"] .pomodoro-complete-title {
 .pomodoro-primary-button {
   border: var(--btn-primary-border);
   background: var(--btn-primary-bg);
-  color: #162a22;
+  color: var(--btn-primary-text);
   box-shadow:
-    0 8px 18px rgba(61, 139, 107, 0.22),
+    0 8px 18px rgb(from var(--color-jade-deep) r g b / 0.22),
     inset 0 1px 0 rgba(255, 255, 255, 0.42);
   font-weight: 700;
 }
@@ -275,8 +275,8 @@ html[data-locale="en"] .pomodoro-complete-title {
 .pomodoro-primary-button:hover {
   transform: translate3d(0, -1px, 0);
   box-shadow:
-    0 10px 22px rgba(61, 139, 107, 0.28),
-    0 0 14px rgba(110, 198, 160, 0.35),
+    0 10px 22px rgb(from var(--color-jade-deep) r g b / 0.28),
+    0 0 14px rgb(from var(--color-jade) r g b / 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 

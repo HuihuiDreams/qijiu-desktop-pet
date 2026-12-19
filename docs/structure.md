@@ -197,7 +197,7 @@ qijiu-desktop-pet/
 │  └─ verify-signatures.ps1             # 签名/可执行文件校验
 ├─ src/
 │  ├─ index.html                        # 主宠物窗口 HTML
-│  ├─ index.css                         # 主窗口样式、全局主题令牌（含相对颜色、--btn-primary-* 共享 CTA 令牌与 --window-* 独立子窗壳层尺度令牌）、动画和 UI 布局
+│  ├─ index.css                         # 主窗口样式、全局主题令牌（含相对颜色、--btn-primary-* 共享 CTA 令牌、--focus-ring-color 与 --window-* 独立子窗壳层尺度令牌）、动画和 UI 布局
 │  ├─ effects.css                       # 天气与粒子动效独立样式（含 prefers-reduced-motion 对天气层及互动光环/飘字的降级回退）
 │  ├─ screensaver.css                   # CP 屏保渲染视觉层：叠加图、暖光与心形粒子动画及减少动态效果回退
 │  ├─ context-menu.css                  # 右键菜单样式；固定布局悬浮（左侧玉色光条展开，无横向 translate3d 防右端裁切）、减动效覆盖；中/日文书法标题保留仅视觉隐藏的文字姓名供读屏访问

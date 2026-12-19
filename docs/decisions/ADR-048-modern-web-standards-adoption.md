@@ -83,7 +83,7 @@ DeskPet 运行在 Electron 45+（内置 Chromium 156+ 运行时）之上，原�
 
 ### 2026-12-16：前端设计 P0 颜色函数扩展与减动效补全
 - **状态条 `color-mix()` 主题派生**：`src/stat-bar.css` 将四条属性填充条的硬编码十六进制渐变升级为现代 CSS `color-mix(in srgb, var(--color-*) ...)`，直接由 `--color-affection`、`--color-hunger`、`--color-qi`、`--color-mood` 派生明暗端点，使跨分支主题覆盖自动联动。
-- **全局相对颜色扩展与主按钮 Token 收敛**：`src/index.css` 将 `--color-yueqi-glow` 升级为相对颜色语法，并新增基于 `--color-jade`、`--color-gold`、`--color-jade-deep` 派生的 `--btn-primary-bg` / `--btn-primary-border` 共享 Token（`src/index.css` 中 `rgb(from ...)` 表达式由 7 处增至 11 处），供 `src/settings.css`、`src/pomodoro.css`、`src/skin-selector.css` 主 CTA 按钮复用。
+- **全局相对颜色扩展与主按钮 Token 收敛**：`src/index.css` 将 `--color-yueqi-glow` 升级为相对颜色语法，并新增基于 `--color-jade`、`--color-gold`、`--color-jade-deep` 派生的 `--btn-primary-bg` / `--btn-primary-border` / `--btn-primary-text` / `--btn-primary-shadow` / `--btn-primary-shadow-hover` 与 `--focus-ring-color` 共享 Token，供 `src/settings.css`、`src/pomodoro.css`、`src/skin-selector.css`、`src/status.css` 的主 CTA 按钮阴影/文字与 `:focus-visible` 焦点环复用。
 - **`prefers-reduced-motion` 补充覆盖**：在 `src/effects.css` 为 `.qi-aura` 与 `.interaction-effect` 增加无位移淡入淡出回退（`qiAuraFadeReduced` / `floatFadeReduced`），在 `src/skin-selector.css` 收束卡片与按钮过渡及悬浮位移，并在 `src/settings.css` 补全 `.settings-slider::-webkit-slider-thumb`；`src/index.css` 仍按 `test/reducedMotionCss.test.js` 锁定的既有策略保留桌宠常驻活动动画。
 
 ### 2026-12-16：跨窗口交互反馈、相对颜色与减动效补齐

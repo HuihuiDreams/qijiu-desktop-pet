@@ -113,7 +113,7 @@ html[data-locale="en"] .pet-status-name {
 }
 
 .status-close:focus-visible {
-  outline: 2px solid rgba(110, 198, 160, 0.7);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }
 

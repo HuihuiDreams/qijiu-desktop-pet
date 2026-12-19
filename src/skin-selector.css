@@ -305,13 +305,13 @@ html[data-locale="en"] .skin-selector-titlebar {
 .skin-selector-btn-confirm {
   border: var(--btn-primary-border);
   background: var(--btn-primary-bg);
-  color: #162a22;
+  color: var(--btn-primary-text);
   font-weight: 700;
-  box-shadow: 0 4px 10px rgba(61, 139, 107, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 .skin-selector-btn-confirm:hover:not(:disabled) {
-  box-shadow: 0 6px 14px rgba(61, 139, 107, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow: var(--btn-primary-shadow-hover);
 }
 
 .skin-selector-btn:disabled,
@@ -324,6 +324,6 @@ html[data-locale="en"] .skin-selector-titlebar {
 
 .skin-selector-btn:focus-visible,
 .skin-selector-close:focus-visible {
-  outline: 2px solid rgba(110, 198, 160, 0.7);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }

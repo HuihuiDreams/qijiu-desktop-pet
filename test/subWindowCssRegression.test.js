@@ -52,10 +52,14 @@ test('update progress checking state keeps the fill width the sweep keyframes we
   assert.match(readSource('src/update-progress.js'), /mode === 'checking' \? '38%'/);
 });
 
-test('CTA confirm/action buttons use dark ink ink-on-jade contrast (#162a22 >= 4.5:1) and sub-window ARIA follows best practices', () => {
+test('CTA confirm/action buttons use dark ink ink-on-jade contrast (#162a22 >= 4.5:1) via shared tokens and sub-window ARIA follows best practices', () => {
+  const indexCss = readSource('src/index.css');
+  assert.match(indexCss, /--btn-primary-text:\s*#162a22;/);
+
   const settingsCss = readSource('src/settings.css');
   const skinSelectorCss = readSource('src/skin-selector.css');
   const pomodoroCss = readSource('src/pomodoro.css');
+  const statusCss = readSource('src/status.css');
   for (const [css, selector] of [
     [settingsCss, '.settings-action-button'],
     [settingsCss, '.city-confirm-button'],
@@ -63,9 +67,23 @@ test('CTA confirm/action buttons use dark ink ink-on-jade contrast (#162a22 >= 4
     [pomodoroCss, '.pomodoro-primary-button'],
   ]) {
     const rule = extractRule(css, selector);
-    assert.match(rule, /color:\s*#162a22;/);
+    assert.match(rule, /color:\s*var\(--btn-primary-text\);/);
     assert.match(rule, /background:\s*var\(--btn-primary-bg\);/);
     assert.match(rule, /border:\s*var\(--btn-primary-border\);/);
+    if (selector === '.pomodoro-primary-button') {
+      assert.match(rule, /rgb\(from var\(--color-jade-deep\)/);
+    } else {
+      assert.match(rule, /box-shadow:\s*var\(--btn-primary-shadow\);/);
+    }
+  }
+
+  for (const [css, label] of [
+    [settingsCss, 'settings.css'],
+    [skinSelectorCss, 'skin-selector.css'],
+    [pomodoroCss, 'pomodoro.css'],
+    [statusCss, 'status.css'],
+  ]) {
+    assert.match(css, /:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus-ring-color\);/s, `${label} focus ring`);
   }
 
   const rippleKeyframes = pomodoroCss.slice(pomodoroCss.indexOf('@keyframes pomodoroRippleExpand'));

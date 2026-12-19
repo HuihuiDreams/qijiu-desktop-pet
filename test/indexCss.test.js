@@ -67,6 +67,9 @@ test('index.css modernizes alpha color tokens using CSS Relative Color syntax', 
   assert.match(indexCss, /--color-yueqi-glow:\s*rgb\(from\s+var\(--color-yueqi\)\s+r\s+g\s+b\s*\/\s*0\.3\);/);
   assert.match(indexCss, /--btn-primary-bg:\s*linear-gradient\(135deg,\s*rgb\(from\s+var\(--color-jade\)\s+r\s+g\s+b\s*\/\s*0\.92\),\s*rgb\(from\s+var\(--color-gold\)\s+r\s+g\s+b\s*\/\s*0\.62\)\);/);
   assert.match(indexCss, /--btn-primary-border:\s*1px\s+solid\s+rgb\(from\s+var\(--color-jade-deep\)\s+r\s+g\s+b\s*\/\s*0\.34\);/);
+  assert.match(indexCss, /--btn-primary-text:\s*#162a22;/);
+  assert.match(indexCss, /--btn-primary-shadow:\s*0\s+4px\s+10px\s+rgb\(from\s+var\(--color-jade-deep\)\s+r\s+g\s+b\s*\/\s*0\.18\)/);
+  assert.match(indexCss, /--btn-primary-shadow-hover:\s*0\s+6px\s+14px\s+rgb\(from\s+var\(--color-jade-deep\)\s+r\s+g\s+b\s*\/\s*0\.25\)/);
 
   // Solid tokens remain untouched
   assert.match(indexCss, /--color-jade-deep:\s*#3d8b6b;/);
@@ -93,12 +96,13 @@ test('index.css bundles Charm & Cormorant Garamond OFL fonts and refines en/zh t
 });
 
 
-test('index.css defines shared sub-window chrome dimension tokens', () => {
+test('index.css defines shared sub-window chrome dimension and focus-ring tokens', () => {
   assert.match(indexCss, /--window-shell-padding:\s*8px;/);
   assert.match(indexCss, /--window-title-size:\s*18px;/);
   assert.match(indexCss, /--window-icon-btn-size:\s*28px;/);
   assert.match(indexCss, /--window-icon-btn-radius:\s*8px;/);
   assert.match(indexCss, /--window-icon-size:\s*16px;/);
+  assert.match(indexCss, /--focus-ring-color:\s*rgb\(from\s+var\(--color-jade\)\s+r\s+g\s+b\s*\/\s*0\.75\);/);
 });
 
 

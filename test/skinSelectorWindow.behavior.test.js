@@ -401,7 +401,7 @@ test('skin-selector.css aligns close and action button visual styles and focus-v
   assert.match(css, /\.skin-selector-close:hover:not\(:disabled\)\s*\{[\s\S]*?color:\s*var\(--color-jade-deep\);/);
   assert.match(css, /\.skin-selector-btn-confirm\s*\{[\s\S]*?background:\s*var\(--btn-primary-bg\);/);
   assert.match(css, /\.skin-selector-btn-confirm:disabled\s*\{[\s\S]*?opacity:\s*0\.55;[\s\S]*?cursor:\s*not-allowed;/);
-  assert.match(css, /\.skin-selector-btn:focus-visible,\s*\.skin-selector-close:focus-visible\s*\{[\s\S]*?outline:\s*2px solid rgba\(110, 198, 160, 0\.7\);/);
+  assert.match(css, /\.skin-selector-btn:focus-visible,\s*\.skin-selector-close:focus-visible\s*\{[\s\S]*?outline:\s*2px solid var\(--focus-ring-color\);/);
 });
 
 test('skin-selector.css applies disabled styles to close and action buttons', () => {

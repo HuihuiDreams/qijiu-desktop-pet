@@ -130,6 +130,9 @@
   /* Primary CTA button — 玉金主操作按钮 */
   --btn-primary-bg: linear-gradient(135deg, rgb(from var(--color-jade) r g b / 0.92), rgb(from var(--color-gold) r g b / 0.62));
   --btn-primary-border: 1px solid rgb(from var(--color-jade-deep) r g b / 0.34);
+  --btn-primary-text: #162a22;
+  --btn-primary-shadow: 0 4px 10px rgb(from var(--color-jade-deep) r g b / 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  --btn-primary-shadow-hover: 0 6px 14px rgb(from var(--color-jade-deep) r g b / 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.5);
 
   /* Sub-window chrome — 独立子窗壳层尺度 */
   --window-shell-padding: 8px;
@@ -137,6 +140,7 @@
   --window-icon-btn-size: 28px;
   --window-icon-btn-radius: 8px;
   --window-icon-size: 16px;
+  --focus-ring-color: rgb(from var(--color-jade) r g b / 0.75);
 
   /* Purple / Yueqi — 紫玉 / 岳七专属 */
   --color-yueqi: #9b59b6;
