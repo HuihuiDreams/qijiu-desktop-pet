@@ -305,4 +305,9 @@ html[data-locale="en"] .status-seal-qijiu {
   .status-panel {
     animation: none;
   }
+
+  .status-close,
+  .pet-status-block {
+    transition: none;
+  }
 }

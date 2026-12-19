@@ -25,18 +25,29 @@ test('pomodoro.css provides reduced-motion coverage for pomodoro panel entrance 
   const css = readSource('src/pomodoro.css');
   const blocks = css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)/g) || [];
   assert.equal(blocks.length, 3, 'pomodoro.css should have exactly 3 reduced-motion blocks (dial/panel, stamp ceremony, tooltip)');
+  const firstReduced = css.slice(
+    css.indexOf('@media (prefers-reduced-motion: reduce)'),
+    css.indexOf('.pomodoro-timer'),
+  );
   assert.match(
-    css,
+    firstReduced,
     /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.pomodoro-panel\s*\{[\s\S]*?animation:\s*none;?[\s\S]*?\.pomodoro-dial-emblem/
   );
+  assert.match(
+    firstReduced,
+    /\.pomodoro-progress-fill,[\s\S]*?\.pomodoro-primary-button,[\s\S]*?\.pomodoro-icon-button,[\s\S]*?\.pomodoro-step-button\s*\{[\s\S]*?transition:\s*none;/
+  );
+  assert.match(firstReduced, /\.pomodoro-primary-button:hover\s*\{[\s\S]*?transform:\s*none;/);
 });
 
-test('status.css provides reduced-motion coverage for status panel entrance', () => {
+test('status.css provides reduced-motion coverage for status panel entrance and interactive transitions', () => {
   const css = readSource('src/status.css');
+  const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
   assert.match(
-    css,
+    reduced,
     /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.status-panel\s*\{[\s\S]*?animation:\s*none;?[\s\S]*?\}/
   );
+  assert.match(reduced, /\.status-close,\s*\.pet-status-block\s*\{[\s\S]*?transition:\s*none;/);
 });
 
 test('skin-selector.css provides reduced-motion coverage for panel entrance and card loading feedback', () => {

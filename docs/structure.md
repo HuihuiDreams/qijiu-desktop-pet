@@ -207,10 +207,10 @@ qijiu-desktop-pet/
 │  ├─ i18nHelpers.js                    # 渲染进程 i18n 纯函数辅助：getI18nDictionaries/getCurrentLocale/translateUi/getI18nUi/getDialogues/applyI18n，locale → zh → fallback 回退链，无可变状态
 │  ├─ debug.js                          # 开发调试入口：测试交互、屏幕信息等；仅当 `window.electronAPI.debugToolsEnabled` 为真时定义控制台辅助函数。该开关由 `PetWindow` 在未打包运行时通过 `additionalArguments` 下发、`preload.js` 读取；`app.js` 挂载的 `window.__DEBUG_*` 数据对象不受影响，打包版性能基线（`tools/performance`）依赖它们
 │  ├─ status.html                       # 独立状态窗口 HTML
-│  ├─ status.css                        # 独立状态窗口样式，复用 index.css 的 .xianxia-panel 基类与 --window-* 壳层令牌，包含居中定位、入场动画 panelSlideIn 与悬停交互；书法标题保留可读屏的文字姓名
+│  ├─ status.css                        # 独立状态窗口样式，复用 index.css 的 .xianxia-panel 基类与 --window-* 壳层令牌，包含居中定位、入场动画 panelSlideIn、悬停交互与减动效过渡禁用；书法标题保留可读屏的文字姓名
 │  ├─ statusWindow.js                   # 独立状态窗口渲染、BODY_PADDING=16 自适应尺寸测量和 i18n 更新
 │  ├─ pomodoro.html                     # 独立番茄钟窗口 HTML
-│  ├─ pomodoro.css                      # 番茄钟窗口差异样式，复用 .xianxia-panel 基类、--window-* 壳层令牌与设计令牌（隐藏数字输入框原生微调箭头、呼吸动画仅驱动 transform/opacity 静态阴影），包含表盘“七九”暗金底心（三语深浅一致，含减弱动态模式）与静修圆满落印/灵气波纹动效
+│  ├─ pomodoro.css                      # 番茄钟窗口差异样式，复用 .xianxia-panel 基类、--window-* 壳层令牌与设计令牌（隐藏数字输入框原生微调箭头、呼吸动画仅驱动 transform/opacity 静态阴影），包含表盘“七九”暗金底心（三语深浅一致，含减弱动态模式及进度条/按钮过渡禁用）与静修圆满落印/灵气波纹动效
 │  ├─ pomodoroWindow.js                 # 番茄钟窗口渲染、输入、置顶切换、完成态与 Web Audio 铜磬敲钟仪式
 │  ├─ settings.html                     # 统一设置窗口 HTML（520×456，3 标签页），使用严格 CSP
 │  ├─ settings.css                      # 统一设置窗口样式，复用 .xianxia-panel 基类、--window-* 壳层令牌与设计令牌，包含开关、分段控件（[aria-disabled="true"] 禁用态降噪）、--scale-fill 双色滑块轨道（终点与拇指中心对齐，边框由 --color-jade 派生）、140ms 标签页切换轻入场（settingsTabIn）、水墨滚动条、左右下角「岳清源 / 沈清秋」竖排书法底纹（打开时落笔遮罩扫出，不拦截输入）与减动效覆盖

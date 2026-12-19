@@ -386,6 +386,18 @@ html[data-locale="en"] .pomodoro-complete-title {
   .pomodoro-dial-emblem {
     animation: none !important;
   }
+
+  .pomodoro-progress-fill,
+  .pomodoro-primary-button,
+  .pomodoro-ghost-button,
+  .pomodoro-icon-button,
+  .pomodoro-step-button {
+    transition: none;
+  }
+
+  .pomodoro-primary-button:hover {
+    transform: none;
+  }
 }
 
 .pomodoro-timer {
