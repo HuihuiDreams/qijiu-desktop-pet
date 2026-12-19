@@ -181,3 +181,21 @@ test('pomodoro hides native number spinners and effects/skin-selector cover redu
   assert.match(skinReduced, /\.skin-card,\s*\.skin-selector-btn,\s*\.skin-selector-close\s*\{[^}]*transition:\s*none;/s);
   assert.match(skinReduced, /\.skin-card:hover:not\(:disabled\),\s*\.skin-card:focus-visible\s*\{[^}]*transform:\s*none;/s);
 });
+
+test('pomodoro avoids animated drop-shadow in the infinite breath loop and uses tabular lining serif numerals', () => {
+  const pomodoroCss = readSource('src/pomodoro.css');
+  const breathStart = pomodoroCss.indexOf('@keyframes pomodoroMeditationBreath');
+  assert.ok(breathStart >= 0, '@keyframes pomodoroMeditationBreath must exist');
+  const breathBody = pomodoroCss.slice(breathStart, pomodoroCss.indexOf('\n}\n', breathStart) + 3);
+  assert.doesNotMatch(breathBody, /\bfilter\s*:/);
+  assert.match(breathBody, /transform:/);
+  assert.match(breathBody, /opacity:/);
+
+  for (const selector of ['.pomodoro-timer', '.pomodoro-minutes-input']) {
+    const rule = extractRule(pomodoroCss, selector);
+    assert.match(rule, /font-family:\s*var\(--font-numeric\);/);
+    assert.match(rule, /font-variant-numeric:\s*tabular-nums lining-nums;/);
+  }
+  assert.doesNotMatch(pomodoroCss, /JetBrains Mono|Geist Mono/);
+  assert.match(readSource('src/index.css'), /--font-numeric:\s*'Cormorant Garamond'/);
+});

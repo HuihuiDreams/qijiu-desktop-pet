@@ -34,10 +34,10 @@
 
 .stat-value {
   color: var(--color-ink-light);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums lining-nums;
   font-weight: 600;
-  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  font-family: var(--font-numeric);
 }
 
 @media (prefers-reduced-motion: reduce) {

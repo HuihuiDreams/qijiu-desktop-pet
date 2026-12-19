@@ -63,6 +63,7 @@
 - **补强 Playwright 依赖防回归断言 (`Tighten Playwright Dependency Guard in dependabotConfig Test`)**：在 `test/dependabotConfig.test.js` 中补充断言，确保 `package.json` 的运行时 `dependencies` 未声明 `playwright`，且 `package-lock.json` 中 `node_modules/playwright-core` 的解析版本与 `node_modules/@playwright/test` 完全一致。
 - **覆盖层气泡数据集守卫简化 (`Overlay Bubble Dataset Guard Simplification`)**：删除 `PetRenderer.showOverlayBubbles()` 中冗余的 `el.dataset` 判空，保留 `petId` 存在时设置气泡宠物标记的行为。
 - **对话气泡测试结尾空行清理 (`Dialog Bubble Test Trailing Blank Lines Cleanup`)**：移除 `test/dialogBubble.test.js` 文件末尾多余空行。
+- **番茄钟呼吸动画去除动态滤镜并统一衬线等宽数字 (`Pomodoro Breath Static Shadow & Tabular Serif Numerals`)**：移除 `src/pomodoro.css` 中 `@keyframes pomodoroMeditationBreath` 的动态 `filter: drop-shadow`（仅驱动 `transform`/`opacity`，避免长驻循环逐帧重绘）；升级 `CormorantGaramond-Subset.woff2` 以保留 OpenType `tnum`/`lnum` 特性与可变字重轴，在 `src/index.css` 新增 `--font-numeric`，使 `.pomodoro-timer`、`.pomodoro-minutes-input` 与 `src/stat-bar.css` 的 `.stat-value` 统一使用 `font-variant-numeric: tabular-nums lining-nums`，取代缺失时回退为代码感等宽字体的 `JetBrains Mono` / `Geist Mono`；并在 `prefers-reduced-motion: reduce` 下补齐番茄钟进度条与按钮的过渡及悬浮位移禁用，同步更新 `test/statBarCss.test.js`、`test/subWindowCssRegression.test.js` 与 `test/reducedMotionCss.test.js`。
 
 ### Fixed
 - **自启动服务 macOS 弃用选项清理 (`macOS Login Item Settings Deprecation Cleanup`)**：在 `src/main/services/AutoLaunchService.js` 中移除已在 Electron 44+ 中彻底废弃的 `openAsHidden: true` 参数（macOS Ventura 及以上已转由系统后台任务与通知统一调度），消除运行时控制台告警并保持静默自启动逻辑稳健。

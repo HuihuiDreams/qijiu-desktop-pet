@@ -29,6 +29,9 @@ test('pomodoro.css provides reduced-motion coverage for pomodoro panel entrance 
     css,
     /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.pomodoro-panel\s*\{[\s\S]*?animation:\s*none;?[\s\S]*?\.pomodoro-dial-emblem/
   );
+  const firstReduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'), css.indexOf('.pomodoro-timer'));
+  assert.match(firstReduced, /\.pomodoro-progress-fill,[\s\S]*?\.pomodoro-step-button\s*\{[\s\S]*?transition:\s*none;/);
+  assert.match(firstReduced, /\.pomodoro-primary-button:hover\s*\{[\s\S]*?transform:\s*none;/);
 });
 
 test('status.css provides reduced-motion coverage for status panel entrance', () => {
