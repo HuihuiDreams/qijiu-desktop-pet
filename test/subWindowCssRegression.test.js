@@ -222,9 +222,21 @@ test('settings slider border derives its alpha color from the jade token', () =>
   assert.doesNotMatch(sliderRule, /rgba\(110,\s*198,\s*160,\s*0\.45\)/);
 });
 
-test('skin-selector.css collapses empty status, animates panel entrance, and uses layered radial preview backdrop', () => {
+test('sub-window live-region status elements collapse out-of-flow on :empty and skin-selector animates entrance', () => {
   const skinCss = readSource('src/skin-selector.css');
-  assert.match(extractRule(skinCss, '.skin-selector-status:empty'), /display:\s*none;/);
+  const skinEmptyRule = extractRule(skinCss, '.skin-selector-status:empty');
+  assert.doesNotMatch(skinEmptyRule, /display:\s*none/);
+  assert.match(skinEmptyRule, /position:\s*absolute;/);
+  assert.match(skinEmptyRule, /clip-path:\s*inset\(50%\);/);
+  assert.match(skinEmptyRule, /min-height:\s*0;/);
+
+  const settingsCss = readSource('src/settings.css');
+  const settingsEmptyRule = extractRule(settingsCss, '.city-status:empty,\n.settings-inline-status:empty');
+  assert.doesNotMatch(settingsEmptyRule, /display:\s*none/);
+  assert.match(settingsEmptyRule, /position:\s*absolute;/);
+  assert.match(settingsEmptyRule, /clip-path:\s*inset\(50%\);/);
+  assert.match(settingsEmptyRule, /min-height:\s*0;/);
+
   assert.match(extractRule(skinCss, '.skin-selector-panel'), /animation:\s*skinSelectorPanelIn\s+0\.34s/);
   assert.match(skinCss, /@keyframes skinSelectorPanelIn\s*\{/);
   const previewRule = extractRule(skinCss, '.skin-card-preview');
