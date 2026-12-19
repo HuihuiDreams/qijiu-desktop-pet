@@ -8,7 +8,7 @@ body {
 }
 
 body {
-  padding: 10px;
+  padding: var(--window-shell-padding);
   color: var(--color-ink);
 }
 
@@ -23,6 +23,18 @@ button {
   width: 100%;
   height: 100%;
   padding: 18px 20px 16px;
+  animation: skinSelectorPanelIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes skinSelectorPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .skin-selector-titlebar {
@@ -37,7 +49,7 @@ button {
   color: var(--color-aziraphale-deep);
   cursor: grab;
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: var(--window-title-size);
   letter-spacing: 2px;
   -webkit-app-region: drag;
   app-region: drag;
@@ -50,12 +62,12 @@ button {
 
 .skin-selector-close {
   display: inline-flex;
-  width: 30px;
-  height: 30px;
+  width: var(--window-icon-btn-size);
+  height: var(--window-icon-btn-size);
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--window-icon-btn-radius);
   background: transparent;
   color: var(--color-ink-light);
   cursor: pointer;
@@ -81,8 +93,8 @@ button {
 }
 
 .skin-selector-close svg {
-  width: 17px;
-  height: 17px;
+  width: var(--window-icon-size);
+  height: var(--window-icon-size);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -94,6 +106,21 @@ button {
   margin: 0 4px 8px;
   color: var(--color-crimson);
   font-size: 12px;
+}
+
+.skin-selector-status:empty {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .skin-gallery {
@@ -165,6 +192,7 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .skin-selector-panel,
   .skin-card--loading {
     animation: none;
   }
@@ -289,6 +317,6 @@ button {
 
 .skin-selector-btn:focus-visible,
 .skin-selector-close:focus-visible {
-  outline: 2px solid rgba(179, 135, 67, 0.8);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }

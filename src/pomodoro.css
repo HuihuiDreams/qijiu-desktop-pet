@@ -5,7 +5,7 @@ html, body {
 }
 
 body {
-  padding: 8px;
+  padding: var(--window-shell-padding);
   color: var(--color-ink);
 }
 
@@ -50,7 +50,7 @@ input {
   color: var(--color-aziraphale-deep);
   cursor: grab;
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: var(--window-title-size);
   letter-spacing: 2px;
   -webkit-app-region: drag;
   app-region: drag;
@@ -92,7 +92,7 @@ html[lang="ja"] .pomodoro-titlebar>span {
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--window-icon-btn-radius);
   background: transparent;
   color: var(--color-ink-light);
   cursor: pointer;
@@ -100,8 +100,8 @@ html[lang="ja"] .pomodoro-titlebar>span {
 }
 
 .pomodoro-icon-button {
-  width: 28px;
-  height: 28px;
+  width: var(--window-icon-btn-size);
+  height: var(--window-icon-btn-size);
 }
 
 .pomodoro-icon-button:hover,
@@ -130,8 +130,8 @@ html[lang="ja"] .pomodoro-titlebar>span {
 }
 
 .pomodoro-icon {
-  width: 16px;
-  height: 16px;
+  width: var(--window-icon-size);
+  height: var(--window-icon-size);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.9;
@@ -276,7 +276,7 @@ html[data-locale="ja"] .pomodoro-heading {
 .pomodoro-ghost-button:focus-visible,
 .pomodoro-icon-button:focus-visible,
 .pomodoro-step-button:focus-visible {
-  outline: 2px solid rgba(179, 135, 67, 0.8);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }
 

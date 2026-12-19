@@ -172,6 +172,74 @@ test.describe('unified settings window', () => {
     ).toBe('settings-open-skin-button');
   });
 
+  test('scale fill ends at the real UA thumb center away from the midpoint', async () => {
+    const [settingsWindow] = await Promise.all([
+      electronApp.waitForEvent('window', { timeout: 15000 }),
+      electronApp.evaluate(async ({ app }) => {
+        app.openSettingsForQA('appearance');
+      }),
+    ]);
+    await settingsWindow.waitForLoadState('load', { timeout: 15000 });
+    await expect(settingsWindow.locator('#settings-current-skin-name')).not.toHaveText('');
+    await settingsWindow.evaluate(async () => {
+      await Promise.allSettled(document.getAnimations({ subtree: true }).map((a) => a.finished));
+    });
+
+    const alignment = await settingsWindow.evaluate(() => {
+      const slider = document.getElementById('scale-slider');
+      slider.value = '130';
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+
+      const style = getComputedStyle(slider);
+      const fillValue = slider.style.getPropertyValue('--scale-fill');
+      const host = document.createElement('div');
+      host.style.cssText = `position: fixed; left: -10000px; top: 0; width: ${slider.clientWidth}px; margin: 0; padding: 0; border: 0; box-sizing: content-box; visibility: hidden;`;
+      const fill = document.createElement('div');
+      fill.style.cssText = 'width: var(--scale-fill); height: 1px; box-sizing: content-box;';
+      fill.style.setProperty('--scale-fill', fillValue);
+      host.appendChild(fill);
+      document.body.appendChild(host);
+      const fillWidth = fill.getBoundingClientRect().width;
+      host.remove();
+
+      const rect = slider.getBoundingClientRect();
+      const borderLeft = Number.parseFloat(style.borderLeftWidth) || 0;
+
+      // Arm the probe: fine step so Blink does not snap, and swallow the click's input/change
+      // so the commit IPC snapshot cannot reset step/value before we read the raw hit value.
+      window.__scaleFillHit = null;
+      slider.step = '0.1';
+      slider.value = '100';
+      slider.addEventListener('input', (e) => {
+        window.__scaleFillHit = { value: Number(e.target.value), step: e.target.step };
+        e.stopImmediatePropagation();
+      }, { capture: true, once: true });
+      slider.addEventListener('change', (e) => {
+        e.stopImmediatePropagation();
+      }, { capture: true, once: true });
+
+      return {
+        backgroundOrigin: style.backgroundOrigin,
+        fillValue,
+        paintedFillClientX: rect.left + borderLeft + fillWidth,
+        centerY: rect.top + rect.height / 2,
+      };
+    });
+    expect(alignment.fillValue).toBe('calc(80% - 5.4px)');
+    expect(alignment.backgroundOrigin).toContain('padding-box');
+
+    // Hit-test the painted fill edge through Blink's real range track/thumb layout.
+    await settingsWindow.mouse.click(alignment.paintedFillClientX, alignment.centerY);
+    const hit = await settingsWindow.evaluate(() => window.__scaleFillHit);
+    expect(hit).not.toBeNull();
+    expect(hit.step).toBe('0.1');
+    expect(Math.abs(hit.value - 130), `hit=${hit.value}`).toBeLessThanOrEqual(0.5);
+
+    const closedPromise = settingsWindow.waitForEvent('close', { timeout: 10000 });
+    await settingsWindow.locator('#settings-close').click();
+    await closedPromise;
+  });
+
   for (const locale of ['zh', 'en', 'ja']) {
     test(`all 3 tabs fit without horizontal or vertical scroll overflow (${locale})`, async () => {
       await appWindow.evaluate(async (nextLocale) => {

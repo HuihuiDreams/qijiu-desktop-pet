@@ -9,11 +9,11 @@ function readSource(relativePath) {
   return fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
 }
 
-test('settings.css provides reduced-motion coverage for panel entrance, transitions, and pulse search', () => {
+test('settings.css provides reduced-motion coverage for panel entrance, tab transition, transitions, and pulse search', () => {
   const css = readSource('src/settings.css');
   assert.match(
     css,
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.settings-panel[\s\S]*?animation:\s*none;?[\s\S]*?\}/
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.settings-panel,[\s\S]*?\.settings-tabpanel:not\(\[hidden\]\)[\s\S]*?animation:\s*none;?[\s\S]*?\}/
   );
   assert.match(
     css,
@@ -34,19 +34,21 @@ test('pomodoro.css provides reduced-motion coverage for pomodoro panel entrance 
   assert.match(firstReduced, /\.pomodoro-primary-button:hover\s*\{[\s\S]*?transform:\s*none;/);
 });
 
-test('status.css provides reduced-motion coverage for status panel entrance', () => {
+test('status.css provides reduced-motion coverage for status panel entrance and interactive transitions', () => {
   const css = readSource('src/status.css');
+  const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
   assert.match(
-    css,
+    reduced,
     /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.status-panel\s*\{[\s\S]*?animation:\s*none;?[\s\S]*?\}/
   );
+  assert.match(reduced, /\.status-close,\s*\.pet-status-block\s*\{[\s\S]*?transition:\s*none;/);
 });
 
-test('skin-selector.css provides reduced-motion coverage for card loading feedback', () => {
+test('skin-selector.css provides reduced-motion coverage for panel entrance and card loading feedback', () => {
   const css = readSource('src/skin-selector.css');
   assert.match(
     css,
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.skin-card--loading\s*\{[\s\S]*?animation:\s*none;?[\s\S]*?\}/
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.skin-selector-panel,[\s\S]*?\.skin-card--loading\s*\{[\s\S]*?animation:\s*none;?[\s\S]*?\}/
   );
 });
 

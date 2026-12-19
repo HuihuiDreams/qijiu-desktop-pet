@@ -5,7 +5,7 @@ html, body {
 }
 
 body {
-  padding: 10px;
+  padding: var(--window-shell-padding);
 }
 
 .status-panel {
@@ -50,7 +50,7 @@ body {
   text-shadow: var(--title-text-shadow);
   cursor: grab;
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: var(--window-title-size);
   letter-spacing: 2px;
   -webkit-app-region: drag;
   app-region: drag;
@@ -71,10 +71,10 @@ body {
   justify-content: center;
   position: relative;
   z-index: 10;
-  width: 30px;
-  height: 30px;
+  width: var(--window-icon-btn-size);
+  height: var(--window-icon-btn-size);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--window-icon-btn-radius);
   background: transparent;
   color: var(--color-ink-light);
   cursor: pointer;
@@ -96,8 +96,8 @@ body {
 }
 
 .status-close svg {
-  width: 16px;
-  height: 16px;
+  width: var(--window-icon-size);
+  height: var(--window-icon-size);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.9;
@@ -106,7 +106,7 @@ body {
 }
 
 .status-close:focus-visible {
-  outline: 2px solid rgba(110, 198, 160, 0.7);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }
 
@@ -266,6 +266,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .status-panel {
     animation: none;
+  }
+
+  .status-close,
+  .pet-status-block {
+    transition: none;
   }
 
   .stat-row {

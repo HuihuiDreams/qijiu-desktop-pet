@@ -10,10 +10,16 @@ function readSource(relativePath) {
 }
 
 function extractRule(css, selector) {
-  const start = css.indexOf(`${selector} {`);
-  assert.ok(start >= 0, `${selector} rule must exist`);
-  // 去掉注释，注释里可以提到被替换掉的变量名
-  return css.slice(start, css.indexOf('}', start) + 1).replace(/\/\*[\s\S]*?\*\//g, '');
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(?:^|\\n)${escaped}\\s*\\{`, 'g');
+  let match;
+  while ((match = re.exec(css)) !== null) {
+    const start = match.index + (match[0].startsWith('\n') ? 1 : 0);
+    if (css.slice(0, start).trimEnd().endsWith(',')) continue;
+    // 去掉注释，注释里可以提到被替换掉的变量名
+    return css.slice(start, css.indexOf('}', start) + 1).replace(/\/\*[\s\S]*?\*\//g, '');
+  }
+  assert.fail(`${selector} rule must exist`);
 }
 
 test('pomodoro tooltip uses the body font instead of the calligraphy display font at 11px', () => {
@@ -198,4 +204,77 @@ test('pomodoro avoids animated drop-shadow in the infinite breath loop and uses 
   }
   assert.doesNotMatch(pomodoroCss, /JetBrains Mono|Geist Mono/);
   assert.match(readSource('src/index.css'), /--font-numeric:\s*'Cormorant Garamond'/);
+});
+
+test('all four sub-window stylesheets consume shared chrome tokens, focus-ring token, and BODY_PADDING 16', () => {
+  const configs = [
+    {
+      file: 'src/settings.css',
+      titleSelector: '.settings-titlebar',
+      btnSelector: '.settings-close-button',
+      iconSelector: '.settings-close-icon',
+    },
+    {
+      file: 'src/skin-selector.css',
+      titleSelector: '.skin-selector-titlebar',
+      btnSelector: '.skin-selector-close',
+      iconSelector: '.skin-selector-close svg',
+    },
+    {
+      file: 'src/pomodoro.css',
+      titleSelector: '.pomodoro-titlebar',
+      btnSelector: '.pomodoro-icon-button',
+      iconSelector: '.pomodoro-icon',
+    },
+    {
+      file: 'src/status.css',
+      titleSelector: '.status-titlebar',
+      btnSelector: '.status-close',
+      iconSelector: '.status-close svg',
+    },
+  ];
+
+  for (const { file, titleSelector, btnSelector, iconSelector } of configs) {
+    const css = readSource(file);
+    assert.match(extractRule(css, 'body'), /padding:\s*var\(--window-shell-padding\);/, `${file} body`);
+    assert.match(extractRule(css, titleSelector), /font-size:\s*var\(--window-title-size\);/, `${file} title`);
+    assert.match(extractRule(css, btnSelector), /width:\s*var\(--window-icon-btn-size\);/, `${file} btn width`);
+    assert.match(extractRule(css, btnSelector), /height:\s*var\(--window-icon-btn-size\);/, `${file} btn height`);
+    if (file === 'src/pomodoro.css') {
+      assert.match(extractRule(css, '.pomodoro-icon-button,\n.pomodoro-step-button'), /border-radius:\s*var\(--window-icon-btn-radius\);/);
+    } else {
+      assert.match(extractRule(css, btnSelector), /border-radius:\s*var\(--window-icon-btn-radius\);/, `${file} btn radius`);
+    }
+    assert.match(extractRule(css, iconSelector), /width:\s*var\(--window-icon-size\);/, `${file} icon width`);
+    assert.match(extractRule(css, iconSelector), /height:\s*var\(--window-icon-size\);/, `${file} icon height`);
+    if (file === 'src/settings.css') {
+      assert.match(css, /--settings-focus-ring:\s*var\(--focus-ring-color\);/);
+    } else {
+      assert.match(css, /:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus-ring-color\);/s, `${file} focus ring`);
+    }
+  }
+
+  assert.match(readSource('src/statusWindow.js'), /const BODY_PADDING = 16;/);
+});
+
+test('sub-window live-region status elements collapse out-of-flow on :empty and skin-selector animates entrance', () => {
+  const skinCss = readSource('src/skin-selector.css');
+  const skinEmptyRule = extractRule(skinCss, '.skin-selector-status:empty');
+  assert.doesNotMatch(skinEmptyRule, /display:\s*none/);
+  assert.match(skinEmptyRule, /position:\s*absolute;/);
+  assert.match(skinEmptyRule, /clip-path:\s*inset\(50%\);/);
+  assert.match(skinEmptyRule, /min-height:\s*0;/);
+
+  const settingsCss = readSource('src/settings.css');
+  const settingsEmptyRule = extractRule(settingsCss, '.city-status:empty,\n.settings-inline-status:empty');
+  assert.doesNotMatch(settingsEmptyRule, /display:\s*none/);
+  assert.match(settingsEmptyRule, /position:\s*absolute;/);
+  assert.match(settingsEmptyRule, /clip-path:\s*inset\(50%\);/);
+  assert.match(settingsEmptyRule, /min-height:\s*0;/);
+
+  assert.match(extractRule(skinCss, '.skin-selector-panel'), /animation:\s*skinSelectorPanelIn\s+0\.34s/);
+  assert.match(skinCss, /@keyframes skinSelectorPanelIn\s*\{/);
+  assert.match(extractRule(settingsCss, '.settings-scale-value'), /font-variant-numeric:\s*tabular-nums lining-nums;/);
+  assert.match(extractRule(settingsCss, '.settings-slider'), /var\(--scale-fill,\s*50%\)/);
+  assert.match(settingsCss, /\.settings-suboption\[aria-disabled="true"\]\s+\.settings-segment-button\[aria-pressed="true"\]/);
 });

@@ -276,8 +276,8 @@ function renderPetStats(pet) {
   return block;
 }
 
-// Body padding (10px each side).
-const BODY_PADDING = 20;
+// Body padding (--window-shell-padding: 8px each side).
+const BODY_PADDING = 16;
 
 function findByClass(root, className) {
   if (!root || !className) return null;

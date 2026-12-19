@@ -70,4 +70,13 @@ test('index.css modernizes alpha color tokens using CSS Relative Color syntax', 
   assert.match(indexCss, /--color-ink-light:\s*#5c5664;/);
 });
 
+test('index.css defines shared sub-window chrome dimension and focus-ring tokens', () => {
+  assert.match(indexCss, /--window-shell-padding:\s*8px;/);
+  assert.match(indexCss, /--window-title-size:\s*18px;/);
+  assert.match(indexCss, /--window-icon-btn-size:\s*28px;/);
+  assert.match(indexCss, /--window-icon-btn-radius:\s*8px;/);
+  assert.match(indexCss, /--window-icon-size:\s*16px;/);
+  assert.match(indexCss, /--focus-ring-color:\s*rgb\(from\s+var\(--color-brass\)\s+r\s+g\s+b\s*\/\s*0\.85\);/);
+});
+
 
