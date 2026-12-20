@@ -117,7 +117,10 @@ test.describe('unified settings window', () => {
     await settingsWindow.waitForLoadState('load', { timeout: 15000 });
     await expect(settingsWindow.locator('#settings-current-skin-name')).not.toHaveText('');
     await settingsWindow.evaluate(async () => {
-      await Promise.allSettled(document.getAnimations({ subtree: true }).map((a) => a.finished));
+      const finiteAnimations = document.getAnimations({ subtree: true }).filter(
+        (animation) => animation.effect?.getComputedTiming?.().iterations !== Infinity,
+      );
+      await Promise.allSettled(finiteAnimations.map((animation) => animation.finished));
     });
 
     const alignment = await settingsWindow.evaluate(() => {

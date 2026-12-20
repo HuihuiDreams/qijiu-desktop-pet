@@ -233,11 +233,16 @@ test('all four sub-window stylesheets consume shared chrome tokens and statusWin
   assert.match(readSource('src/statusWindow.js'), /const BODY_PADDING = 16;/);
 });
 
-test('settings slider border derives its alpha color from the jade token', () => {
-  const sliderRule = extractRule(readSource('src/settings.css'), '.settings-slider');
+test('settings slider border and city input focus shadow derive alpha colors from the jade token', () => {
+  const settingsCss = readSource('src/settings.css');
+  const sliderRule = extractRule(settingsCss, '.settings-slider');
 
   assert.match(sliderRule, /border:\s*1px solid rgb\(from var\(--color-jade\) r g b \/ 0\.45\)/);
   assert.doesNotMatch(sliderRule, /rgba\(110,\s*198,\s*160,\s*0\.45\)/);
+
+  const cityInputFocusRule = extractRule(settingsCss, '.city-input:focus');
+  assert.match(cityInputFocusRule, /0 0 0 2px rgb\(from var\(--color-jade\) r g b \/ 0\.4\)/);
+  assert.doesNotMatch(cityInputFocusRule, /rgba\(110,\s*198,\s*160,\s*0\.4\)/);
 });
 
 test('sub-window live-region status elements collapse out-of-flow on :empty and skin-selector animates entrance', () => {

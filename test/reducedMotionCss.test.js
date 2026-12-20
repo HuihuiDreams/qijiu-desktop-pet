@@ -35,7 +35,7 @@ test('pomodoro.css provides reduced-motion coverage for pomodoro panel entrance 
   );
   assert.match(
     firstReduced,
-    /\.pomodoro-progress-fill,[\s\S]*?\.pomodoro-primary-button,[\s\S]*?\.pomodoro-icon-button,[\s\S]*?\.pomodoro-step-button\s*\{[\s\S]*?transition:\s*none;/
+    /\.pomodoro-progress-fill,[\s\S]*?\.pomodoro-primary-button,[\s\S]*?\.pomodoro-ghost-button,[\s\S]*?\.pomodoro-icon-button,[\s\S]*?\.pomodoro-step-button\s*\{[\s\S]*?transition:\s*none;/
   );
   assert.match(firstReduced, /\.pomodoro-primary-button:hover\s*\{[\s\S]*?transform:\s*none;/);
 });
