@@ -1,13 +1,16 @@
 # Changelog
+
 本文件记录 DeskPet（岳七 & 沈九修仙桌宠）的所有重要变更。
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)。
 
 ## [Unreleased]
 
 ### Added
+
 - **内部 JS 模块边界改进计划 (`Internal JS Module Boundaries Plan`)**：新增 [docs/archive/internal-module-boundaries-plan.md](docs/archive/internal-module-boundaries-plan.md)，规划按四个独立阶段渐进收敛 IPC 失败信封与查询/命令契约（[ADR-032](docs/decisions/ADR-032-ipc-result-shape.md)）、`WindowManager` 安全窗口推送与主进程服务 DI 边界、渲染层可变全局与实体 Monkey-Patching 清理，以及渲染层 `(deps = {})` 构造与 `electronAPI` 注入约定（[ADR-042](docs/decisions/ADR-042-main-and-renderer-module-decomposition.md)）。
 
 ### Changed
+
 - **设置窗口滚动条与调试脚本采用现代标准写法 (`Modern Web Guidance Legacy Scan Cleanup`)**：依据 Modern Web Guidance `legacy-scan` 结果，`src/settings.css` 中 `.settings-tabpanel` 的 `::-webkit-scrollbar*` 四条厂商前缀规则改为标准 `scrollbar-width: thin` 与 `scrollbar-color`（置于 `@supports (scrollbar-color: auto)` 内；滚动条略宽于原 5px，且不再有悬停加深效果）；`src/debug.js` 的 `areas.slice().sort(...)` 改为 `areas.toSorted(...)`。`pomodoro.html` 与 `update-progress.html` 的自定义 `role="progressbar"` 经核实属真实命中，但涉及自定义填充、光效与不确定态动画，暂未改为 `<progress>`。见 [ADR-048](docs/decisions/ADR-048-modern-web-standards-adoption.md)。
 - **内部模块边界改进计划登记为主分支专属工作文档 (`Register Internal Module Boundaries Plan As Main-Only Working Doc`)**：将 `docs/plan/internal-module-boundaries-plan.md` 加入 `scripts/sync-to-cp.js` 的 `MAIN_ONLY_WORKING_DOC_FILES`（并补充 `test/syncToCp.test.js` 断言），避免后续按阶段勾选复选框时在 `cp/crowley-aziraphale` 产生挑拣冲突（[ADR-049](docs/decisions/ADR-049-main-to-cp-auto-sync.md)）。
 - **设置服务失败快照收敛至 `error.details` 与 IPC 查询/命令分层对齐 (`Settings IPC Error Details & Query/Command Contract Layering`)**：扩展 `ipcContracts.js` 的 `createIpcFailure(code, message, details)` 支持可选 `error.details` 字段，并将 `SettingsService.js` 全部失败响应中原先置于顶层的 `snapshot` 统一收拢为 `createIpcFailure(code, message, { snapshot })`；同步收敛 `src/settingsWindow.js` 的 `applyResultSnapshot()` 与 `handleCityConfirm()` 失败分支统一读取 `res?.data?.snapshot || res?.error?.details?.snapshot`。在 [ADR-032](docs/decisions/ADR-032-ipc-result-shape.md) 与 `docs/structure.md` 中明确命令写入型与只读查询型（含既有兼容接口 `set-locale` 及 `get-skin-gallery-items` 特例）的契约分层，并新增 `test/localeService.test.js` 补齐 `LocaleService` 行为测试及更新 `ipcContracts.test.js`、`settingsService.test.js`、`settingsWindowRenderer.behavior.test.js`。
@@ -38,6 +41,7 @@
 - **子窗主按钮阴影/文字与焦点环令牌化及滑块 E2E 真实命中校验 (`Tokenize CTA Shadows/Focus Rings & Real Range Hit-Test E2E`)**：在 `src/index.css` 抽离 `--btn-primary-text`、`--btn-primary-shadow`、`--btn-primary-shadow-hover` 与基于 `--color-jade` 相对颜色的 `--focus-ring-color`，收敛 `settings.css`、`skin-selector.css`、`pomodoro.css` 与 `status.css` 中残留的硬编码翡翠绿阴影和 `:focus-visible` 焦点环（[ADR-048](docs/decisions/ADR-048-modern-web-standards-adoption.md)）；并将 `test/e2e/settingsWindow.spec.js` 的滑块填充对齐用例改为通过 Chromium 真实点击 `<input type="range">` 轨道命中值来验证，消除与 JS 偏移公式的代数自证。
 
 ### Fixed
+
 - **技能与更新日志相对路径断链修复及链接测试扩展 (`Broken Relative Links Fixed & docLinks Test Expanded`)**：为 [.agents/skills/release-and-packaging/SKILL.md](.agents/skills/release-and-packaging/SKILL.md)（7 处）与 [.agents/skills/skin-asset-pipeline/SKILL.md](.agents/skills/skin-asset-pipeline/SKILL.md)（1 处）中指向仓库根目录的相对链接补全 `../../../` 前缀；将 `CHANGELOG.md` 历史版本中 4 处仍指向旧 ``docs/plan/`` 路径的已归档计划链接（`time-weather-sync-plan.md`、`cangqiong-pomodoro-plan.md`、`meeting-auto-hide-plan.md`）修正为 `docs/archive/` 路径；同时扩展 `test/docLinks.test.js` 覆盖 `README.md`、`CHANGELOG.md` 与 `.agents/skills/*/SKILL.md` 的相对链接校验，并将 `test/releasePackagingSkill.test.js` 与 `test/skinAssetPipeline.test.js` 中的技能链接解析基准由 `repoRoot` 修正为 `path.dirname(skillPath)`，防止断链回流。
 - **发布文档、安全报告基线、ADR-048 修订与未启动规划对齐 (`Release Docs, Security Report Baseline, ADR-048 Amendments & Proposed Plans Aligned`)**：移除 [docs/git-workflow.md](docs/git-workflow.md) 中已下线的自动源码链接删除步骤说明；修正 [.agents/skills/release-and-packaging/SKILL.md](.agents/skills/release-and-packaging/SKILL.md) 中推送脚本不校验 CHANGELOG 内部格式的描述，并为本地冒烟构建与 `push.sh`/`push.ps1` 示例补齐 `CSC_IDENTITY_AUTO_DISCOVERY=false`、`--publish never` 与带原因正文的原子提交格式；更正 [.agents/skills/skin-asset-pipeline/SKILL.md](.agents/skills/skin-asset-pipeline/SKILL.md) 中的角色简称笔误（`岳清` → `岳七`）；将 [docs/security_best_practices_report.md](docs/security_best_practices_report.md) 的 Electron 版本号更新为 `^45.6.1`；为 [ADR-048](docs/decisions/ADR-048-modern-web-standards-adoption.md) 补充 `Amendments` 记录 `src/settings.css` 相对颜色（4 处）、标准 `scrollbar-width`/`scrollbar-color` 与 `src/debug.js` `toSorted()` 清理（`7a6a31a`）；并将 `docs/plan/` 下 4 份未开始的 `Proposed` 规划（`hub-feature-plan.md`、`keyboard-activity-awareness-plan.md`、`outlook-teams-calendar-reminder-plan.md`、`zongmen-task-todo-plan.md`）同步对齐 [ADR-042](docs/decisions/ADR-042-main-and-renderer-module-decomposition.md) 与 [ADR-050](docs/decisions/ADR-050-unified-settings-window.md) 边界。
 - **番茄钟闭关完成提示音未响修复 (`Pomodoro Completion Chime Audio Resume & Anti-Throttling`)**：修复 `src/pomodoroWindow.js` 的 `playMeditationChime()` 在 IPC 触发的定时器中冷启动 `AudioContext`、未等待 `ctx.resume()` 完成即按 `currentTime = 0` 排程振荡器导致声音被自动播放策略拦截或起音被 CoreAudio 唤醒截断的问题；改为在 `playMeditationChime()` 中先等待 `ctx.resume()` 完成后再排程振荡器（预留 40ms 唤醒缓冲并提升输出增益至 0.36）；同时在 `src/main/windows/PomodoroWindow.js` 的 `webPreferences` 设置 `backgroundThrottling: false` 与仅限该窗口的 `autoplayPolicy: 'no-user-gesture-required'`（不使用全局 `autoplay-policy` 开关，也不再在点击手势内预解锁并长期持有 `AudioContext`）；补充 `test/pomodoroWindow.test.js` 回归测试并同步 [ADR-037](docs/decisions/ADR-037-lightweight-pomodoro-companion.md)。
@@ -56,11 +60,13 @@
 ## [0.12.1] - 2026-12-07
 
 ### Added
+
 - **设置服务 IPC 注册与清理一致性源码断言 (`SettingsService IPC Handle/Clear Sync Assertion`)**：在 `test/settingsService.test.js` 中新增源码扫描断言，确保 `SettingsService.js` 内所有 `ipc.handle('settings-*')` 通道均同步列于 `clearIpcHandlers()` 且清理函数保持在 `init()` 之后（避免破坏 `ipcPermissionMatrix.test.js` 的首现位置鉴权前缀扫描）。
 - **番茄钟服务行为测试 (`PomodoroService Behavior Tests`)**：新增 `test/pomodoroService.test.js`，用 `mock.timers` 覆盖 `PomodoroService` 的 ticker 生命周期（完成后自停、恢复宠物焦点并刷新托盘，重复启动不产生两个 ticker，停止后不再推送 `pomodoro-state`）、分钟数归一化落盘与番茄钟窗口销毁时跳过推送；此前该模块在 `appLifecycle.behavior.test.js` 中被整体 mock，没有任何直接测试。同步更新 `docs/structure.md` 测试清单。
 - **设置窗口双人书法水墨底纹 (`Settings Paired Calligraphy Watermark`)**：统一设置窗口由两只桌宠共用，因此在内容区左右下角分立「岳清源」「沈清秋」竖排书法（复用右键菜单素材），以 CSS `mask` 着深墨色（`--color-ink`）、透明度 0.15（中/英/日三语深浅一致，不在英文模式下变淡），固定于 `.settings-body` 下层，卡片滚动时底纹不动，且不拦截点击；打开窗口时两名依次以自上而下的「落笔」遮罩扫出（约 0.9 秒，沈清秋延后 0.24 秒），`prefers-reduced-motion` 下直接显示。规则仅写入 `settings.css`，选肤窗口共用的 `settings-calligraphy.css` 仍只保留「七九」印；补充 `test/calligraphyDecoration.test.js` 断言并同步 [ADR-050](docs/decisions/ADR-050-unified-settings-window.md) 与 `docs/structure.md`。
 
 ### Changed
+
 - **文档与用户说明对齐托盘菜单及统一设置结构 (`README & User Readme Feature Order Aligned With Tray & Settings`)**：重排 `README.md`、`readme_zh.txt`、`readme_en.txt`、`readme_ja.txt` 的功能章节顺序，按托盘菜单（苍穹静修 → 选择皮肤与显示）及统一设置「外观与交互 → 陪伴与守护 → 系统偏好」顺序（界面感知 → 天气感知与时空同步 → 久坐提醒 → CP 高甜屏保 → 会议自动隐藏 → 更新说明 → 养成数值）组织；并同步更新 `README.md` 中过时的托盘菜单列表与设置入口描述为 `⚙️ 设置…` 三标签页路径。
 - **Release Preflight 双平台接入核心 Electron E2E (`Core Electron E2E in Windows & macOS Release Preflight`)**：新增 `npm run test:e2e:ci` 运行无原生托盘弹窗/焦点抢占依赖的核心 E2E 用例（`startup.spec.js`、`settingsWindow.spec.js`、`ipcIsolation.spec.js`、`font.spec.js`），并接入 `.github/workflows/release-preflight.yml` 的 Windows 与 macOS 预检作业；同步更新 `test/releasePreflightWorkflow.test.js`、`docs/git-workflow.md` 与 `docs/structure.md`（[ADR-050](docs/decisions/ADR-050-unified-settings-window.md)）。
 - **安装包构建前强制运行单元与集成测试 (`Build Installers Runs Tests Before Packaging`)**：`.github/workflows/build-installer.yml` 的 Windows 与 macOS 构建作业原先在 `npm ci` 后直接打包上传草稿 Release，手动触发或推送 tag 时可以从未通过预检的提交产出安装包；现两个作业在 `npm ci` 后、`electron-builder` 前运行 `npm test` 与 `npm run test:integration`（与 `release-preflight.yml` 对齐），任一失败即中止构建，并新增 `test/buildInstallerWorkflow.test.js` 步骤顺序断言、同步更新 `docs/git-workflow.md`。
@@ -75,6 +81,7 @@
 - **依赖版本例行升级 (`Dependabot Dependency Updates for 0.12.1`)**：升级 `electron`（`^45.4.1 -> ^45.6.1`）、`@electron/asar`（`^4.3.2 -> ^4.3.4`）、`glob`（`^14.0.6 -> ^15.0.0`）以及 `playwright` / `@playwright/test`（`^1.65.0 -> ^1.65.2`）。
 
 ### Fixed
+
 - **macOS 待批准自启动开关无法关闭修复 (`macOS Pending-Approval Auto-Launch Toggle Off`)**：修复 macOS 登录项处于 `requires-approval`（`enabled: false, preference: true, pendingApproval: true`）时，`src/settingsWindow.js` 仅按 `enabled` 渲染 `aria-checked="false"`，导致点击开关执行 `!isSwitchOn()` 始终送出 `true` 而无法撤销偏好的问题；开关展示改为 `enabled || pendingApproval`（不影响 Windows 任务管理器禁用时保持关闭态的判断），点击即可正常取消待批准请求，补充渲染与服务层回归测试。
 - **统一设置窗口宽高按工作区安全夹紧 (`SettingsWindow Dimensions Clamped to WorkArea`)**：修复 `SettingsWindow.getInitialSettingsWindowBounds()` 仅夹紧 `x`/`y` 坐标而保持固定 `520×456` 尺寸、在高 DPI 或小尺寸工作区下窗口底部超出工作区且不触发 `.settings-tabpanel` 内部滚动的问题；现同步按 `display.workArea` 夹紧初始宽高并同步更新 [ADR-050](docs/decisions/ADR-050-unified-settings-window.md) 与 `test/settingsWindow.test.js`。
 - **设置页档位列表由快照驱动及 IPC 幂等清理 (`Settings Allowed-Lists Snapshot Sync & Idempotent IPC Init`)**：`src/settingsWindow.js` 改为根据快照中的 `breakReminder.allowedIntervals` 与 `screensaver.allowedThresholds` 动态对齐分段按钮（避免与 `src/settings.html` 静态列表漂移）；`SettingsService.init()` 注册 `settings-*` handler 前先调用 `removeHandler()`，防止重复初始化时触发 Electron 二次注册异常；补充对应测试。
@@ -134,12 +141,14 @@
 - **全库文档、ADR 与技能清单二次对齐 (`Docs, ADRs & Release Skill Alignment`)**：修正 [docs/security_best_practices_report.md](docs/security_best_practices_report.md) 偏移行号与端点位置；将 [ADR-032](docs/decisions/ADR-032-ipc-result-shape.md)、[ADR-041](docs/decisions/ADR-041-skin-selector-performance-and-scaling.md)、[ADR-049](docs/decisions/ADR-049-main-to-cp-auto-sync.md) 与 [docs/performance/README.md](docs/performance/README.md) 中的已归档 `docs/plan/` 引用更新至 `docs/archive/`（并更正 [ADR-041](docs/decisions/ADR-041-skin-selector-performance-and-scaling.md) 皮肤示例 ID 与 [docs/plan/keyboard-activity-awareness-plan.md](docs/plan/keyboard-activity-awareness-plan.md) 冲突的 ADR 占位编号）；为 [ADR-012](docs/decisions/ADR-012-render-performance-optimization.md)、[ADR-013](docs/decisions/ADR-013-devtools-memory-optimization.md)、[ADR-016](docs/decisions/ADR-016-frontend-visual-redesign.md)、[ADR-018](docs/decisions/ADR-018-always-on-top-reliability.md)、[ADR-024](docs/decisions/ADR-024-i18n-multilingual-support.md)、[ADR-025](docs/decisions/ADR-025-visible-update-progress-and-local-update-testing.md)、[ADR-034](docs/decisions/ADR-034-ui-performance-and-visual-upgrades.md)、[ADR-038](docs/decisions/ADR-038-weather-sync.md) 与 [ADR-040](docs/decisions/ADR-040-encrypted-skin-assets.md) 补齐当前实现演进注释；同步 [docs/structure.md](docs/structure.md) 至 `312d0c5`（补齐 `updateProgressWindow` 全屏 RDP 协同、`PetRenderer` 拖拽二次校验与点击抑制、目录树遗漏文件及 `settings.css` 相对颜色语法）并更新 [docs/plan/feature-ideas-plan.md](docs/plan/feature-ideas-plan.md)、[docs/archive/code-review-remediation-2026-12-plan.md](docs/archive/code-review-remediation-2026-12-plan.md) 与 `.agents/skills/release-and-packaging/SKILL.md` 的打包排除/交付物清单。本次只改文档与技能，不涉及代码行为。
 
 ### Removed
+
 - **移除未被引用的天气刷新、超时与退避常量 (`Remove Unused Weather Config Constants`)**：`CONFIG.WEATHER_MIN_REFRESH_MINUTES`（30 分钟）、`CONFIG.WEATHER_TIMEOUT_MS`（4000ms）与 `CONFIG.WEATHER_BACKOFF_MS`（20 分钟）从未被生产代码使用，真实的请求超时（10 秒）、失败退避（10 分钟）与最短刷新间隔（30 分钟）由 `weatherSyncService.js` 的 `WEATHER_FETCH_TIMEOUT_MS`、`FALLBACK_TTL_MS` 与 `MIN_REFRESH_INTERVAL_MINUTES` 决定，保留它们会误导读者；现从 `src/data/config.js` 与 `test/config.test.js` 移除，并在 [ADR-038](docs/decisions/ADR-038-weather-sync.md) 追加修订说明实际生效的常量。
 - **移除名不副实的安装包前置检查 (`Remove verify:installer`)**：`scripts/verify-installer.js` 只检查开发目录中 `package.json`、`main.js`、`preload.js`、`build/installer.nsh`、`scripts/afterPack.js` 五个文件是否存在，从不检查安装包，却在 `Release Preflight` 中以「Verify installer prerequisites」名义运行，给出虚假信心；这些文件缺失时 `electron-builder` 本身就会失败。现删除该脚本、`verify:installer` npm 脚本与预检步骤，同步 `README.md`、`docs/git-workflow.md`、`docs/structure.md`、`docs/cp-migration-guide.md` 与两份 `.agents/skills` 技能说明；真正的包内容检查仍由构建后的 `verify:package` 负责。
 - **移除主窗口 `preload.js` 中 9 个子窗口专属死方法 (`Remove 9 Dead Sub-Window Methods From Main preload.js`)**：状态窗与番茄钟已使用各自专用最小 preload（`statusPreload.js`、`pomodoroPreload.js`），主进程亦通过 sender 鉴权拒绝主窗口调用这些子窗口接口；现从主窗口 `preload.js` 移除 `closeStatusWindow`、`resizeStatusWindow`、`onStatusWindowData`、`getPomodoroState`、`startPomodoro`、`stopPomodoro`、`closePomodoroWindow`、`setPomodoroAlwaysOnTop` 与 `onPomodoroState`（保留 `openPomodoroWindow` 与状态窗显隐、语言、自启等主窗口 API），同步更新 `test/preloadSubscriptions.test.js` 与 `docs/structure.md`（[ADR-014](docs/decisions/ADR-014-electron-security-hardening.md)、[ADR-037](docs/decisions/ADR-037-lightweight-pomodoro-companion.md)）。
 - **清理 P3 死代码、门控调试天气入口并同步安全/结构文档 (`Clean Up P3 Dead Code, Gate debugTriggerWeather & Sync Security/Structure Docs`)**：移除 `ScreensaverController` 不可达的 `exiting` 状态分支（维持 `stopSession()` 同步释放中断租约）、`SkinService` 与 `SkinSelectorWindow` 未使用的 `skinSelectorSelectionInProgress` 状态导出、`src/app.js` 未使用的 `getWalkAreaForPoint` 及 `src/index.html` 多余加载的 `stat-bar.css`，以及换肤离屏预加载与天气粒子层免重建改动后不再被调用或读取的 `SpriteView._collectPetResources()`、`WeatherParticleLayer` 的 `isInteracting` 字段和测试里残留的 `setSkinSelectorSelectionInProgress` mock；将 `window.debugTriggerWeather` 迁入 `src/debug.js` 的 `debugToolsEnabled` 门控块内并复用 `window.__DEBUG_DIALOG`；`src/data/dialogues.js` 的中文兜底词条新增 `throwup`（岳七 2 句、沈九 3 句）与 `dream`（`lowAffection` / `highAffection` / `linked`），并将 `idle.yueqi` 第 2 句「今日天气不错。」改为「该去批阅公文了。」、`shareFood.yueqi` 第 3 句「清秋，尝尝这个灵果。」改为「清秋，尝尝这个。」，与 `src/data/i18n.js` 中文词条一致；同步更新 `docs/structure.md` 与 `docs/security_best_practices_report.md`（更新行号与 SBP-002 状态）。
 
 ### Security
+
 - **本机 IDE / Agent 工作目录不再进入安装包 (`Local IDE & Agent Directories Excluded From Package`)**：electron-builder 不读取 `.gitignore`，本机 2026-11-18 的 macOS 构建 `app.asar` 中实际混入了 `.kiro/`（Kiro steering 规则）、`.skillopt-sleep/`（Agent 任务记录）、`.vscode/` 与 Playwright 输出 `test-results/`，而 `verify:package` 只检查 `.codex` / `.agents` / `.claude` 等少数目录，未能拦截；同时 `release-and-packaging` 技能声称该检查会拦截 `security-scans/` 与明文 WebP，实际并不检查。现 `package.json` 的 `build.files` 新增 `!.kiro/**`、`!.skillopt-sleep/**`、`!.vscode/**`、`!test-results/**`，`scripts/verify-package-contents.js` 的禁止路径补齐上述目录与 `security-scans`，并拒绝皮肤目录下的明文 WebP（`src/assets/<skin>/**/*.webp`，根目录书法水印 WebP 按设计明文打包，[ADR-040](docs/decisions/ADR-040-encrypted-skin-assets.md)）；补充 `test/packageContentsSecurity.test.js`，以 `electron-builder --mac --dir --arm64` 重新构建确认 `app.asar` 已不含这些目录且校验通过，并同步 `docs/structure.md` 与 `.agents/skills/release-and-packaging/SKILL.md`。
 - **补齐环境变量、签名证书与本地临时目录的打包排除与校验 (`Exclude Local Env Files, Certificates & Temp Outputs From Package`)**：补齐 `.gitignore` 中其余未列入 `package.json` `build.files` 的本地敏感与临时项（`.env` / `.env.*`、代码签名证书与私钥 `*.pfx`/`*.p12`/`*.key`/`*.pem`/`*.cer`/`*.crt`/`*.der`、`dist-update-test/`、`output/` 与 `__pycache__/`），同步在 `scripts/verify-package-contents.js` 拦截上述路径及扩展名并修正校验报错/成功提示文案以涵盖非 Agent 禁止文件与皮肤明文 WebP，补充 `test/packageContentsSecurity.test.js` 覆盖（含 `src/data/keyboard.js` 等正常代码不被误伤的负向样本）并更新 `docs/structure.md` 与 `.agents/skills/release-and-packaging/SKILL.md`。
 - **发布工作流权限收敛与推送脚本分支保护 (`Workflow Least-Privilege Permissions & Push Script Branch Guard`)**：将 `.github/workflows/build-installer.yml` 顶层默认权限收窄为 `contents: read` 并将 `contents: write` 仅授予所需作业，在 Windows/macOS 构建 checkout 关闭凭据持久化（`persist-credentials: false`）、补全 Windows `readme*.txt` 上传 `--repo` 参数、移除无效的自动源码归档删除步骤，并在 `build-installer.yml` 与 `release-preflight.yml` 中移除与 `npm test` 重复的 `npm run test:integration`；同步为 `push.sh` 与 `push.ps1` 补充 `main` 分支入口校验、严格锚定根目录 `CHANGELOG.md` 变更检测及 PowerShell 标准输入提交传递（`push.ps1` 先把 `$OutputEncoding` 设为无 BOM 的 UTF-8，避免 Windows PowerShell 5.1 把中文提交信息写成 `?`），更新工作流单测（`push.sh` 测试替换 `open`/`xdg-open`，不再在本机打开编辑器）、`docs/git-workflow.md` 与 release skill。
@@ -148,10 +157,12 @@
 ## [0.12.0] - 2026-11-16
 
 ### Added
+
 - **统一设置窗口主进程窗口基座与聚合服务 (`Unified Settings Window Main Base & SettingsService`)**：新增沙盒化统一设置窗口 `SettingsWindow`（`520×456`、工作区边界夹紧、`180ms` `screen-saver` 置顶脉冲、关窗未落盘体型预览兜底刷盘，并纳入 `PetWindow` 子窗层级排序与连带关闭链）、最小权限语义化 `settingsPreload.js` 及聚合控制器 `SettingsService`（全 `settings-*` 通道绑定 `isSenderWindow(settingsWindow)` 鉴权与边界校验）；同时扩展 `PetScaleService.confirm(percent)` / `flushPreview()`、`AutoLaunchService.getAutoLaunchState()`、`BreakReminderController.updateBreakReminderSettings()`、`WeatherSyncController.setCityName()`、`LocaleService.changeLocale()` 与 `SkinService` 确认态通知，并由 `SkinSelectorWindow` 维护 `returnFocusToSettings` 标识隔离设置窗唤起与托盘唤起的焦点回传（[ADR-050](docs/decisions/ADR-050-unified-settings-window.md)）。
 - **统一设置窗口三语界面与无障碍交互 (`Unified Settings Window UI/UX & Trilingual I18N`)**：新增 `src/settings.html`、`src/settings.css` 与 `src/settingsWindow.js` 并在 `src/data/i18n.js` 补全中/英/日三语设置词典；采用免滚动玉简卡片与内联当前城市徽章、单行 CSS Grid 等分分段键帽布局，实现顶部 3 标签页 Roving `tabindex` 键盘漫游、`role="switch"` 与非纯色分段控件、体型滑块 `input` 实时预览与 `change` 即时落盘、未设城市开启天气同步自动聚焦引导、子档位原生 `disabled` 联动、IME 组合态 `Esc` 守卫、严格 CSP 与零 `innerHTML` 安全渲染及减动效降级覆盖（[ADR-050](docs/decisions/ADR-050-unified-settings-window.md)）。
 
 ### Changed
+
 - **已完成实施计划归档 (`Completed Plans Archived`)**：将已完成的 `docs/plan/audit-remediation-plan.md` 与 `docs/plan/windows-fullscreen-rdp-plan.md` 归档至 `docs/archive/`。
 - **皮肤服务无效素材根目录配置清理 (`SkinService Ineffective appRoot Cleanup`)**：移除 `SkinService.js` 中三处向受保护素材加载器传入的 `appRoot: __dirname`（`src/main/services/protected-assets` 并不存在，加载器本就会回退到仓库根目录、`resourcesPath` 与 `appPath` 下的 `protected-assets`），不改变开发与打包环境的素材查找结果；加载器中 `manifestNotFound` 负缓存按既有测试约定保持到显式清理，不做修改（[审核复核 L4](docs/archive/code-review-audit-verification-2026-11-13.md)）。
 - **更新进度窗口检查中动画改用 transform (`Update Progress Sweep Animation Uses Transform`)**：`update-progress.css` 的 `@keyframes sweep` 原先逐帧修改 `left` 触发布局，改为 `transform: translateX()`（百分比按检查中 38% 的填充宽度换算为约 -105% / 79% / 263%，对应原来相对进度条的 -40% / 30% / 100%），并为 `.checking .fill` 显式设置 `left: 0`；补充样式回归测试（[审核复核 L10](docs/archive/code-review-audit-verification-2026-11-13.md)）。
@@ -162,6 +173,7 @@
 - **托盘菜单精简与设置入口收敛 (`Streamlined Tray Menu & Unified Settings Entry`)**：将调整大小、界面感知、天气同步及城市设置、久坐提醒及提醒间隔、高甜屏保及触发等待、界面语言与开机自动启动 7 项配置从系统托盘菜单迁入统一设置窗口，在 `TrayManager.js` 仅保留实时控制、状态面板、专注窗口、选肤入口、`⚙️ 设置…`、更新与生命周期项；并迁移受影响的单测与集成测试套件至 `SettingsWindow` / `SettingsService` 契约（[ADR-050](docs/decisions/ADR-050-unified-settings-window.md)）。
 
 ### Fixed
+
 - **macOS 待批准自启动意图保留 (`macOS Pending Approval Auto-Launch Intent Preservation`)**：修复 `AutoLaunchService.setAutoLaunchPreference(true)` 在 macOS 返回 `status: 'requires-approval'` 时误走失败回滚分支、保留旧存储偏好 `false` 却未撤销系统注册的问题；显式识别 `requires-approval` 待批准状态并持久化用户开启偏好（`autoLaunch: true`、`pendingApproval: true`），同时保持运行期 `isAutoLaunchEnabled()` 为 `false` 直至用户在系统设置中批准，避免批准后下次启动 `syncAutoLaunchPreference()` 按 `false` 撤销注册；补充完整生命周期回归测试。
 - **更新检查 SemVer 构建元数据剥离 (`SemVer Build Metadata Stripping in Update Check`)**：修复 `updateManager.js` 中 `parseSemver` 未先剥离 `+build` 构建元数据导致 `0.11.3-beta.2+build.1` 被误判为比 `0.11.3-beta.10` 更新、以及 `0.11.3` 被误判为比 `0.11.3+build.1` 更新的问题；严格遵循 SemVer 2.0.0 第 10 条规范在比较前忽略 `+` 及其后构建元数据，并补充对应回归测试。
 - **启动阶段已保存皮肤被写回默认值修复 (`Saved Skin Overwritten By Early Save-Data`)**：修复主进程 `confirmedSkinId` 启动时固定为 `default`、渲染进程在 `applySkinById` 之前因离线结算触发 `save-data` 时，`StorageIpc` 用 `default` 覆盖已保存 `petState.skinId` 并落盘，导致此时崩溃或被强制结束会永久丢失所选皮肤的问题；`SkinService` 新增 `restoreConfirmedSkinFromStore()`，在 `AppLifecycle.initCoreServices()` 于 store 就绪后立即用可用皮肤列表校验并同步已保存皮肤（校验失败保持 `default`），补充启动首次 `save-data` 回归测试（[审核复核 H1](docs/archive/code-review-audit-verification-2026-11-13.md)）。
@@ -196,18 +208,20 @@
 - **统一设置窗口城市失败焦点恢复、自启提示清理、无障碍与 E2E 覆盖补齐 (`Settings City Error Focus, Auto-Launch Status Cleanup, A11y & E2E Coverage`)**：修复 `src/settingsWindow.js` 中 `handleCityConfirm` 在 `cityInputEl` 仍处于 `disabled` 时早于 `finally` 解除禁用调用 `focus()` 导致城市解析失败或抛错后输入框焦点丢失的问题；将开机自启开关状态清理迁入 `runSetting` 串行任务并在成功非待批准路径显式清错，避免连点先败后成时残留错误提示；移除 `src/settings.html` `<main>` 上的冗余 `aria-live="polite"` 并为 `#auto-launch-switch` 补齐 `aria-describedby="auto-launch-hint"`；同步修正 `readme_zh.txt` / `readme_en.txt`、`docs/structure.md`、`CHANGELOG.md` 顺序与过期说明及注释/测试清理，并补充 `settingsWindowRenderer.behavior.test.js`、`settingsWindow.test.js`、`test/e2e/ipcIsolation.spec.js` 与 `test/e2e/settingsWindow.spec.js` 回归与实机 E2E 覆盖（[ADR-050](docs/decisions/ADR-050-unified-settings-window.md)）。
 
 ### Removed
+
 - **历史性能复测清单与本地原始采样 JSON 清理 (`Legacy Performance Retest Checklist & Raw JSON Cleanup`)**：移除已归档的 `docs/performance/task3-retest-checklist.md`（及本机留存的未追踪 `docs/performance/raw/`、`docs/performance/task3-post-optimization.json` 原始采样数据），`docs/performance/` 仅保留采样指南 `README.md` 与 `2026-07-23-windows-baseline.md` 基线报告。
 - **下线废弃独立城市与体型子窗口及残留死通道 (`Remove Deprecated CitySettingWindow, PetScaleWindow & Dead Preload APIs`)**：移除 `CitySettingWindow`、`PetScaleWindow` 及其对应的 10 个窗口/preload/前端文件、不再使用的 `get-city-settings` / `set-city-name` / `close-city-setting-window` / `pet-scale-*` 独立窗 IPC，以及主窗口 `preload.js` 中未曾使用的 3 个旧城市设置死方法（`getCitySettings`、`setCityName`、`closeCitySettingWindow`）；保留主窗口 `get-pet-scale` / `pet-scale-changed` 兼容契约。
 - **托盘精简后的无调用方方法与孤立词条清理 (`Orphaned Tray-Era APIs & i18n Keys Cleanup`)**：移除生产代码已无调用方的 `WeatherSyncController.getCitySettings`、`PetScaleService.hasPendingPreview` / `cancel`、`SkinSelectorWindow.setReturnFocusToSettings` / `getReturnFocusToSettings`、`BreakReminderController.setBreakReminderEnabled` / `setBreakReminderIntervalMinutes`、`LocaleService.setCurrentLocale`；删除 `src/data/i18n.js` 三语中的 24 个孤立词条（`trayPetScale`、`petScaleTitle` / `Current` / `Confirm` / `Cancel`、`trayLanguage`、`trayAutoLaunch*`、`trayWindowAwareness*`、`trayBreakReminder*`、`trayScreensaver*`、`trayWeatherSync*`、`citySettingTitle`、`langZh` / `langEn` / `langJa`），其中顺带去除了旧英文词条 `Disable Sweat Screensaver` 的拼写错误；同步调整 `i18n.test.js`、`citySettingI18n.test.js` 及相关服务单测，保留仍被设置页使用的 `citySettingConfirm` 等城市词条（[ADR-050](docs/decisions/ADR-050-unified-settings-window.md)）。
 
 ### Security
+
 - **Release Preflight 工作流令牌权限收紧 (`Release Preflight Least-Privilege Token`)**：将 `.github/workflows/release-preflight.yml` 顶层权限由 `contents: write` 降为 `contents: read`，避免同仓库分支的 `pull_request` 在执行 `npm ci`、`npm test` 与构建脚本时持有可写令牌；原先在 Windows 预检作业内的版本号同步与 `git push` 拆为仅 `workflow_dispatch` 触发的 `sync-version` 作业（唯一声明 `contents: write`），Windows 预检作业改为 `needs: sync-version` 并在手动触发时检出分支最新提交后再次确认版本一致；macOS 预检作业新增 `npm run test:integration`；新增 `test/releasePreflightWorkflow.test.js` 静态断言权限边界（[审核复核 M6](docs/archive/code-review-audit-verification-2026-11-13.md)、[docs/git-workflow.md](docs/git-workflow.md)）。
 - **本地未跟踪备份目录不再进入安装包 (`Local backups/ Excluded From Package`)**：electron-builder 不读取 `.gitignore`，本机打包时被忽略的 `backups/`（含明文 `.webp` 皮肤备份）会进入 `app.asar`；`package.json` 的 `build.files` 新增 `!backups/**`，`scripts/verify-package-contents.js` 的禁止路径新增 `backups`，打包后检查会拦截；补充 `packageContentsSecurity` 测试（[审核复核 L17](docs/archive/code-review-audit-verification-2026-11-13.md)）。
-
 
 ## [0.11.3] - 2026-11-11
 
 ### Added
+
 - **推送脚本集成好兆头分支同步预检守卫 (`Push Scripts Good Omens Sync Preflight`)**：在 `./push.sh` 与 `push.ps1` 中集成自动同步前置检查，于 `main` 分支提交后、推送到远端前自动执行 `npm run sync:cp` 进行干跑校验；若改动在目标分支存在代码冲突或测试失败，自动执行 `git reset HEAD~1` 回退本地提交并提供 `[skip-cp]` 规避指引，支持通过 `SKIP_SYNC_CHECK=1` 紧急放行，从源头杜绝破坏性提交推向远端触发 Action 报错（详见 [ADR-049](./docs/decisions/ADR-049-main-to-cp-auto-sync.md) 与 [docs/git-workflow.md](./docs/git-workflow.md)）。
 - **Dependabot 依赖项自动化检测配置 (`Dependabot npm Updates`)**：新增 `.github/dependabot.yml`，配置每周一定时检测项目根目录 npm 依赖更新并开启 Pull Request（上限 10 个未合 PR），并将 `playwright` 与 `@playwright/*` 纳入同一更新分组（`groups.playwright`）以防版本范围漂移；保持默认的人工审查机制，不配置任何自动通过或自动合并，联动现有 CI 流水线运行单元测试与安全审计，确保依赖变更完全由人工把关与决定合并。
 - **领域词汇表建立 (`Domain Glossary`)**：新增 [docs/GLOSSARY.md](./docs/GLOSSARY.md)，系统化审查并沉淀了 DeskPet 的核心领域模型。包含角色与实体、修仙养成与状态、养成互动与行为、双人情景与互动、空间感知与桌面物理、专注与伴工情境、时空感知与天候、换装与资产表现共 8 大核心聚类的权威术语定义与防混淆规范（`_Avoid_` 规则），为后续功能演进与跨角色迁移建立无二义性的领域通用语言（Ubiquitous Language）。
@@ -218,6 +232,7 @@
 - **主分支向好兆头分支自动评估与同步流水线 (`Main-to-CP Auto-Sync Workflow`)**：新增 `.github/workflows/sync-to-cp.yml`、`scripts/sync-to-cp.js` 与 `npm run sync:cp`（默认 dry-run）。`main` 有新推送时，在隔离的临时 `git worktree` 中以启发式规则 + GitHub Models（临时 `GITHUB_TOKEN`，仅 AI 否决、不覆盖启发式拒绝）评估提交，自动拦截皮肤目录、专属台词与 workflow 文件改动，智能合并 `CHANGELOG.md` `## [Unreleased]` 条目、还原好兆头 `package.json` 身份字段，通过 `npm test` 门禁后推送至 `cp/crowley-aziraphale`；checkout 使用 `persist-credentials: false`，子进程不可读取 Token。改写 / 删除已有日志 bullet 的提交不同步 CHANGELOG（避免重复），积压按从旧到新取前 50 条，Windows 本地 `--push` 兼容 `npm.cmd`。详见 [ADR-049](./docs/decisions/ADR-049-main-to-cp-auto-sync.md) 与 [docs/git-workflow.md](./docs/git-workflow.md)，附 `test/syncToCp.test.js`。
 
 ### Changed
+
 - **macOS 窗口感知与打扰守卫采样节拍减负 (`macOS Window Awareness pmset Sampling Throttle`)**：由于 macOS 不支持窗口边缘行走物理交互、仅将防休眠断言用于放映与屏保防打扰，在 `WindowAwarenessService.js` 中将 macOS 采样间隔由 2 秒放宽至 30 秒（子进程创建削减 93%），并在 `PresentationGuard.js` 中适配 60 秒有效缓存窗口，显著降低 MacBook 上高频反复拉起 `pmset` 子进程带来的 CPU 与电量损耗（代价是全屏检测最坏增加约 30 秒延迟）；补充相关单元测试。
 - **macOS 会议检测 UDP 探测并行化 (`macOS Meeting Detection UDP Endpoint Probing Parallelization`)**：在 `meetingDetector.js` 的 `collectMacProcessInfo` 中将基于 `lsof` 的多 PID UDP 状态探测由 `for...of` 串行等待重构为 `Promise.all` 并行采集，将单个会议应用拥有多个子进程时的网络端点检测耗时从线性累加（$O(\sum t)$）优化至并发上限（$O(\max t)$），避免因冷启动或超时拖慢 5 秒轮询节拍导致桌宠延迟退避隐藏；补充多 PID 并行探测与进程顺序保持回归测试（[ADR-035](./docs/decisions/ADR-035-meeting-auto-hide.md)）。
 - **核心运行时与依赖大版本基线升级 (`Runtime & Dependency Major Upgrades: Electron 45, electron-store 12 & asar 4`)**：
@@ -234,6 +249,7 @@
 - 更新开发者 README：明确 Node.js 22.12.0+ 要求、`npm ci` 锁定安装及 Electron 二进制准备步骤，补充 Windows 目录读取权限与 PowerShell 命令排障说明（[ADR-020](./docs/decisions/ADR-020-windows-release-and-code-signing.md)）。
 
 ### Fixed
+
 - **更新检查预发布版本与前缀解析修复 (`Pre-release & Prefix SemVer Comparison Fix`)**：在 `updateManager.js` 中重写 `isNewerVersion`，支持自动剥离 `v` 前缀并解析 `-beta.x` / `-rc.x` 等语义化预发布标签；修复带有 `-beta` 的新版本被错误切分为 `NaN -> 0` 导致被误判为旧版本的缺陷，补齐完整的预发布与数字段比较单元测试。
 - **开机自启设置状态核验与失败回滚 (`Auto Launch Setting Verification & Failure Rollback`)**：在 `AutoLaunchService.js` 中将开机自启动生效判定与操作系统真实登录项状态对齐（Windows 使用 `executableWillLaunchAtLogin` 识别任务管理器已禁用启动项的情况，macOS 使用 `status` 识别 `requires-approval`，缺失时回退 `openAtLogin`）；当系统策略阻止或 API 抛错时，自动回滚内存偏好与持久化存储并返回 `success: false`，修复托盘菜单在注册失败时依然虚假显示“已开启”的问题；补充专项单元测试套件。
 - **离线时间戳校验与防卡死封顶 (`Offline Timestamp Validation & Freeze Prevention`)**：在 `TimeSystem.getOfflineTime()` 与 `NurtureSystem.applyOfflineDecay()` 中增加数值有限性校验与 7 天最大时长封顶（604,800,000 ms），杜绝远古或秒级时间戳导致启动时空转数百万次引发主线程卡顿，并防止非法非数字时间戳造成 `NaN` 累加器污染导致属性衰减永久停摆；补充边界单元测试。
@@ -267,20 +283,24 @@
 - **推送预检守卫真机验证、环境变量隔离与大积压覆盖加固 (`Push Sync Preflight Verification, Env Isolation & Backlog Coverage`)**：修复推送脚本在默认 dry-run 模式下仅进行元数据静态判定、无法真实拦截代码冲突与测试失败的问题，新增 `--verify` 专用模式在临时 worktree 中完整模拟 cherry-pick 与单元测试；修复环境中的 `SYNC_PUSH=true` 污染导致预检阶段误向远端提前推送分支的问题，通过 `resolveSyncCliOptions` 强制屏蔽并在 `push.sh` 与 `push.ps1` 中执行环境变量沙箱还原；修复待评估提交积压超过 50 条时因限制前 50 条回溯而漏检未推送提交与 `HEAD` 的隐患，在 `--verify` 模式下确保 `origin/main..HEAD` 与 `HEAD` 均被强制纳入预检覆盖（[ADR-049](docs/decisions/ADR-049-main-to-cp-auto-sync.md)）。
 
 ### Removed
+
 - **废弃换肤 IPC 通道清理 (`Skin Selector Dead select-skin IPC Channel Removal`)**：移除 `src/main/services/SkinService.js` 中无任何调用方的 `select-skin` IPC 处理器与 `skinSelectorPreload.js` 对应暴露方法，收窄 IPC 暴露面并确保换肤严格受限于「预览→确认/取消」状态机；保留主进程内部 `SkinService.selectSkin()` 供托盘与回滚复用，并同步清理测试中的陈旧断言。
 - **清理废弃 ADR 检查临时脚本 (`Clean Up Deprecated Scratch ADR Scripts`)**：彻底移除硬编码开发者本机绝对路径的临时脚本 `tools/scratch_check_adrs.js` 与 `tools/scratch_check_adrs.py`，消除死代码并同步更新 `docs/structure.md` 目录树，统一以受测试保障的 `scripts/check_adrs.js` 开展 ADR 规范校验。
 - **主窗口废弃内嵌 `#status-panel` 孤儿 DOM 与重复样式清理 (`Legacy Embedded Status Panel Cleanup`)**：彻底移除 `src/index.html` 中遗留的 `<div id="status-panel">` 孤儿 DOM 节点及其所有子元素；将曾作用于独立状态窗口但滞留在 `src/index.css` 的面板定位（`top: 50%`、`left: 50%`、`transform: translate(-50%, -50%)`、`z-index: 10000`）、入场动画（`animation: panelSlideIn` 及 `@keyframes panelSlideIn`）、悬停边框与头像阴影等规则完整回迁至 `src/status.css`，并从 `src/index.css` 中干净剥离 `.status-panel`、`.status-panel-header`、`.status-close`、`.pet-status-*` 等冗余选择器；同时在 `src/ui/ContextMenu.js` 的 `hide()` 中解耦内嵌状态面板检查直接恢复鼠标点击穿透，在 `src/pet/PetRenderer.js` 的 `mouseleave` 事件中移除未判空的 `#status-panel` 查询，杜绝 DOM 移除引发的 `TypeError` 崩溃风险。
 
 ### Security
+
 - **移除 `disable-site-isolation-trials` 恢复 Chromium 站点隔离基线 (`SBP-001`)**：从 `src/main/AppLifecycle.js` 的 `configureChromiumMemoryBudget()` 中移除 `app.commandLine.appendSwitch('disable-site-isolation-trials')`，恢复 Chromium 默认站点隔离（Site Isolation）跨源进程安全边界，并在 `test/mainMemoryBudget.test.js` 中增加防回退断言。
 - 将 `electron-store → conf → ajv` 及构建工具共享的间接依赖 `fast-uri` 从 3.1.7 升级至兼容补丁版 3.1.9，修复 URI 主机名规范化、scheme 解析及相对引用转义等上游安全问题；同时将开发环境传递依赖 `undici`（`@electron/get` 依赖）从 7.29.0 升级至 7.30.2 以消除 `GHSA-w293-vg96-wgc3` 等上游高危安全通告，并在 `test/dependencyUriSecurity.test.js` 中补充 URI 回归、正常 schema 引用解析及锁文件版本防回退测试，同步更新 `docs/security_best_practices_report.md` 状态标记（[ADR-029](./docs/decisions/ADR-029-security-audit-and-local-hardening.md)）。
 
 ## [0.11.2] - 2026-10-23
 
 ### Added
+
 - **架构决策记录 ADR-048 归档与现代 Web 标准基线**：新增 [ADR-048](./docs/decisions/ADR-048-modern-web-standards-adoption.md)《桌面渲染层现代 Web 标准采纳》，正式归档在 Electron 42+（现代 Chromium 运行时基线）环境下采纳 Popover API、CSS Anchor Positioning、Relative Color Syntax、`content-visibility` 及 `@starting-style` 的架构依据、零外部 Polyfill 策略与 Node 假 DOM 渐进回退规范；并在 `AGENTS.md` 与 `docs/structure.md` 中补齐浏览器支持与现代 Web 标准策略。
 
 ### Changed
+
 - **番茄钟悬浮提示现代化升级**：将“苍穹静修”番茄钟窗口的按钮 Tooltip 从老旧的 JS 几何回流测量重构为原生 Popover Top Layer 与 CSS Anchor Positioning（锚点定位），消除 `getBoundingClientRect()` 与 `offsetHeight` 强制同步回流，实现水墨提示框出入场 `@starting-style` 离散过渡及无障碍 `Escape` 键一键收起（WCAG 1.4.13 合规）。
 - **优化皮肤选择器画廊渲染性能**：仅对首屏视口下方（第 7 张及之后）的卡片应用 `content-visibility: auto` 与 `contain-intrinsic-size: auto none auto 182px` 延迟离屏渲染，防止首屏加载回流及列表滚动跳变，并将卡片悬浮样式收窄为 `.skin-card:hover:not(:disabled)` 防止加载锁定期误触发浮动动效。
 - **全局色彩体系现代化**：采用 CSS 相对颜色语法（Relative Color Syntax `rgb(from var(...) r g b / alpha)`）由基准玉色、仙金、丹砂与墨色变量自动派生半透明色彩与发光阴影，消除硬编码 RGB 重复定义并保留设计师精调实色 Token。
@@ -292,6 +312,7 @@
 - 将刮风效果调整为按平均风速触发的轻风、普通风、强风三档，起点分别为 3.4、5.5、8 米/秒；继续忽略阵风，并在雷暴时隐藏风粒子。
 
 ### Fixed
+
 - **Windows 活动窗口感知常驻进程优化与挂起休眠调度 (`Windows Active Window Awareness Persistent Process`)**：修复 Windows 平台下 `activeWindowProvider` 每 2 秒通过 `execFile` 冷启动一次 `powershell.exe` 并重新编译 C# P/Invoke 代码（`Add-Type`）造成的 200ms~500ms 瞬时 CPU 脉冲与磁盘 I/O 开销。现在改用单例常驻的 PowerShell 子进程与标准输入输出循环采样，C# 类型仅在启动时编译一次，单次采样耗时降至 1ms 以内；同时在 `WindowAwarenessService` 中联动系统 `powerMonitor` 的 `suspend` 与 `resume` 事件，在系统睡眠挂起时主动停止采样并回收子进程，系统唤醒后自动恢复采样（详见 [ADR-030](./docs/decisions/ADR-030-window-awareness.md)）。
 
 - 修复 Windows 活动窗口采样在 PowerShell 输入管道异步触发 `EPIPE` 等错误时产生主进程未捕获异常的问题；流错误统一返回不可用状态并清理进程，下次采样可重新启动。
@@ -299,9 +320,11 @@
 - 修复番茄钟按钮提示框退场时因过早移除定位锚点而跳至窗口左上角的问题；退场动画结束后再清理锚点，快速重显或切换按钮时忽略过期清理与失焦事件（[ADR-048](./docs/decisions/ADR-048-modern-web-standards-adoption.md)）。
 
 ### Removed
+
 - 移除无调用方的 `WindowManager.getAllWindows()`。
 
 ### Security
+
 - **加固 GitHub Actions 发布工作流环境变量与输入校验**：在 `.github/workflows/build-installer.yml` 与 `release-preflight.yml` 中，将所有 `inputs.version`、`github.ref_name` 与 `github.repository` 通过步骤级 `env` 环境变量传递，杜绝在 Bash 与 PowerShell 脚本内直接内联 `${{ ... }}` 表达式引发的脚本注入风险；对传入的版本号与 Tag 进行严格 SemVer 格式正则校验。
 - **打包配置排除本地开发配置目录**：在 `package.json` 的 `build.files` 中将 `!.claude/**` 显式列入打包排除项，并在 `scripts/verify-package-contents.js` 的 `FORBIDDEN_TOP_LEVEL_PATHS` 中加入 `.claude` 检查，防止本地打包时将本地开发者配置（如 `.claude/settings.local.json`）误打入分发安装包中。
 - **防范性能基线工具原型污染**：在 `tools/performance/metrics.js` 的 `summarizeProcessSamples` 中，将样本分类聚合字典初始化为无原型的 `Object.create(null)`，并跳过 `__proto__`、`constructor`、`prototype` 等特殊属性键，防止解析外部基线 JSON 样本时污染 Node.js 进程的 `Object.prototype`。
@@ -309,6 +332,7 @@
 ## [0.11.1] - 2026-10-21
 
 ### Added
+
 - 新增书法微装饰与水墨暗纹系统：将岳清源、沈清秋（竖排）与岳七、沈九（横排）的书法作品融入右键菜单（`ContextMenu`）与修仙状态面板（`StatusWindow`）；中/日文模式下展示横排书法标题名牌，英文模式下保持标准西文标题同时共享极淡的水墨背景暗纹（`岳清源` / `沈清秋`）与右下角“七九”泥金闲章，提升文化沉浸感且不干扰西文可读性；新增针对书法素材与多语言隔离的自动化测试套件（`test/calligraphyDecoration.test.js`）。
 - 在番茄钟静修窗口（`PomodoroWindow`）计时盘中心融入“七九”暗金行草底心与静修表盘环：倒计时运行态下，表盘圆心全语种淡显 4s 冥想吐纳呼吸感的暗金“七九”书法图腾，且支持 `prefers-reduced-motion` 动效降级保护。
 - 新增番茄钟静修圆满「七九」暗金盖印与灵气波纹落定仪式：静修倒计时结束时，在界面正中落下“七九”暗金印章并触发冲击波纹与双重淡金色灵气扩散动效；基于纯原生 Web Audio API 动态合成空灵悠远的铜磬敲钟共鸣音频（`playMeditationChime`），无需外部音频文件与网络请求且严格契约 CSP 安全策略；动画落定后平滑转为高雅的水墨闲章水印衬托双人立绘，且完善支持 `prefers-reduced-motion` 动效降级保护。
@@ -316,6 +340,7 @@
 - 将书法微装饰延伸到换皮肤、设置城市与调整大小窗口：标题旁共用“七九”泥金文字，保留三语功能标题，不添加竖排书法底纹，装饰不拦截点击或拖动。
 
 ### Changed
+
 - 托盘说明文案 `trayDesc` 由原 `statusFooter`（“Make QiJiu Great Again!”）改为复用 `trayTitle`，随 `statusFooter` 字典键移除而同步调整。
 - 重构 `src/main/services/PetScaleService.js` 消除内部双套状态机实现：模块级 `init()` 与导出方法统一委托给 `createPetScaleService()` 实例，使单元测试与生产运行共享完全一致的状态与 IPC 逻辑。
 - 调整 `spawnOverlayQiAura()` 签名由传入预计算 DPI 缩放值改为接收 `(x, y) => scale` 查询回调，由光环锚点在 `PetRenderer` 内部溯源显示器 DPI 倍率；同步移除 `src/app.js` 中对 `INTERACTION_OVERLAY_AURA_TOP_OFFSET` / `INTERACTION_OVERLAY_BASE_WIDTH` 光环几何常量的重复实现，避免常量变更后查询点与真实光环圆心漂移。
@@ -330,6 +355,7 @@
 - 对齐主 README 与中、英、日三语用户说明：补充苍穹静修完成时的铜磬声、盖印波纹与减少动态效果支持，修正静修阶段的双人立绘描述，并补齐体型调节的范围、预览与保存流程及书法装饰说明。
 
 ### Fixed
+
 - 修复双人覆盖层互动（亲吻、拥抱、双修、喂食）触发时的伴生灵气光环（`qi-aura`）未随桌宠体型缩放的问题：在 `PetRenderer` 中新增 `spawnOverlayQiAura()`，使光环圆心纵向偏移（`82 * combinedScale`）与光环直径（`overlayPos.width * 1.2`）同步计入用户体型比例与显示器 DPI 倍率，消除小体型下光环尺寸过大及向下偏离人物中心的视觉错位（[ADR-047](docs/decisions/ADR-047-pet-scale-setting.md)）。
 - 修复桌宠体型缩放（50%~150%）后局部天气粒子效果比例失调的问题：`WeatherParticleLayer` 将宠物体型倍率（`pet.size / CONFIG.PET_SIZE`）与显示器 DPI `scaleRatio` 合并写入 `--weather-effect-scale`，移除容器 `132×120` 固定最小下限以允许 50% 小体型时等比收缩，并在 `src/effects.css` 中将雨雪下落、风痕漂移与高温阳炎升腾的关键帧位移距离同 `--weather-effect-scale` 联动，避免 50% 体型下粒子与范围过大及 150% 体型下粒子在半空提前消失；同时在拖动滑块预览体型时实时同步更新活跃天气粒子组且不重建 DOM 节点（[ADR-047](docs/decisions/ADR-047-pet-scale-setting.md)）。
 - 修复高温天气底座光晕宽度重复乘以体型与显示器 DPI 倍率的问题：百分比宽度仅随已缩放的粒子容器变化，避免小体型下过窄、放大后过宽并被裁切；保留像素尺寸与动画位移的等比缩放。
@@ -338,11 +364,13 @@
 - 修复右键菜单与修仙状态面板在中/日文模式下无法通过读屏软件读取角色姓名的问题：文字姓名改为仅视觉隐藏，保留完整姓名与昵称供辅助技术访问。
 
 ### Removed
+
 - 移除修仙状态面板右下角的英文标语“Make QiJiu Great Again!”及关联多语言字典键 `statusFooter`，精简页脚视觉层级并使状态面板底边专注于水墨与泥金微印。
 
 ## [0.11.0] - 2026-10-15
 
 ### Added
+
 - 新增全代码库五维质量与架构深度审查报告（[`docs/code-review-report-2026-10-06.md`](docs/archive/code-review-report-2026-10-06.md)），涵盖正确性、简洁性、架构设计、安全加固及性能效率的完整审计评估与评级（A+）。
 - 新增[全仓库代码审查复核报告](docs/archive/code-review-recheck-2026-10-06.md)，记录七项问题及修复状态、复现证据、测试结果及平台与依赖审计限制。
 - 新增[代码审查复核修复计划](docs/archive/code-review-fix-plan-2026-10-06.md)，按 R2、R3、R4、R5、R7、R6 明确独立修复、行为测试、中文变更记录、文档同步及分平台验收要求。
@@ -352,6 +380,7 @@
 - 建立跨模块/IPC 轻量级集成测试体系（Integration Test）：新增测试套件目录 `test/integration/`、环境装配器 `createIntegrationHarness.js` 与独立运行脚本 `scripts/run-integration-tests.js`（支持命令参数与用例过滤），并在 `package.json` 中配置 `npm run test:integration` 与 `npm run test:all`。首期覆盖环境装配契约（harness）、桌宠体型缩放（`PetScaleService` ↔ `PetScaleWindow` ↔ IPC ↔ `StoreManager`）、存储安全白名单（`StorageIpc` ↔ 持久化读写 ↔ `skinId` 强制归一化）以及选肤器预览/确认/取消状态机（`SkinService` ↔ `SkinSelectorWindow` ↔ IPC 广播）全链路集成测试，填补单元测试与 Playwright E2E 之间的中层集成测试空白。
 
 ### Changed
+
 - 优化桌宠大小调节窗口（`PetScaleWindow`）布局与视觉层级：窗口初始高度由 240px 微调至 260px，面板启用弹性伸缩并拓宽内边距（`16px 22px 20px`），彻底消除右下角操作按钮（取消/确定）与底部内嵌装饰线/角花的重叠踩线问题；滑块刻度数值（50%、100%、150%）字体由 11px 提升至 13px 半粗体，配合等宽数字与精致胶囊轨道边框，显著增强跨 DPI 屏幕下的可读性与呼吸感。
 - 优化 `BreakReminderPresenter.js` 的定时器清理逻辑，在 `dismiss()` 时主动回收 300ms/800ms 气泡延时回调，提升自动化测试环境的稳定性（由于内部已有状态防御，原未清理的计时器在生产环境中属 False Positive，不会引发实际 Bug）。
 - 同步修正 `docs/structure.md` 中主进程服务目录树与架构图，反映重构收拢后的统一 `PresentationGuard.js` 打扰守卫，移除已失效的旧文件引用，并补全 `AutoLaunchService.js`、`StoreManager.js` 与 `IpcSenderAuthorization.js` 的模块说明。
@@ -362,6 +391,7 @@
 - 将 Git 提交与发布流程统一到 `docs/git-workflow.md`，删除重复的 `docs/release-workflow.md` 并同步文档引用；按实际脚本说明全量暂存、内部路径检查与测试职责，补齐资源保护和构建后包内容验证，明确既有 tag 复用、草稿手动发布、macOS ad-hoc 签名及更新验收流程。
 
 ### Fixed
+
 - 修复选肤器窗口（`SkinSelectorWindow`）在换肤确认关闭时仍触发 `cancelSkinSelection` 回滚广播的缺陷：为 `cancelSkinSelection` 补齐 `originalSkinId == null` 守卫，避免皮肤持久化确认并清除 `originalSkinId` 后，窗口关闭仍向渲染进程广播无 `persist` 标识的冗余 `switch-skin` 回滚事件。
 - 修正全代码库审查报告中的粒子对象池描述，按实际实现说明粒子数量限制、天气节点复用和屏保节点重建，并移除未经测量验证的垃圾回收收益断言；同步更新 `docs/structure.md` 的粒子层目录说明与运行时机制。
 - 修复审查问题 R1：屏保与久坐提醒的 Windows 坐标转换接线补齐 `screen.screenToDipRect(null, rect)` 首参，避免原生 API 抛错造成屏保误拒绝或提醒跳过演示窗口保护；新增两条生产接线回归测试（[ADR-031](docs/decisions/ADR-031-break-reminder.md)、[ADR-044](docs/decisions/ADR-044-cp-screensaver-session.md)）。
@@ -390,14 +420,17 @@
 ## [0.10.5] - 2026-09-15
 
 ### Added
+
 - 建立 Playwright E2E 测试体系：新增 `playwright.config.js`（串行执行、40s 超时、独立 userData 隔离），`test/e2e/helpers/electron.js` 封装 `launchApp`/`closeApp`，以及四个 spec 文件（`startup.spec.js`、`skinSelector.spec.js`、`contextMenu.spec.js`、`breakReminder.spec.js`），共覆盖 16 个端到端测试场景。通过 `npm run test:e2e` 独立触发，不影响 `npm test` 的 Node 单测执行速度。
 
 ### Changed
+
 - 简化 E2E 测试中的 Electron 路径解析：移除多余的跨平台路径拼接逻辑，直接使用 `require('electron')` 导出，提高代码整洁度。
 - 优化更新安装包完整性校验为非阻塞流式 I/O：`updateManager.js` 中的 `verifyDownloadedPackageIntegrity` 弃用同步 `fs.readFileSync`，改为基于 Node.js 原生 `fs.createReadStream` 与 `stream/promises.pipeline` 的异步流式分块计算，单次 `hash.digest()` 同时匹配 Base64 与 Hex 摘要，消除大安装包（70MB~120MB）完整性校验对主进程事件循环的短暂阻塞（[ADR-025](docs/decisions/ADR-025-visible-update-progress-and-local-update-testing.md)）。
 - 规范化全量 46 篇架构决策记录 (ADR)：依据 ADR 标准模板统一修正 Status 枚举值、规范各章节顺序（`Decision` → `Alternatives Considered` → `Consequences`）、统一中文括号标题，并将非标准补充段落归整为 `## Amendments` 或折入 `Consequences`；同时在 `docs/structure.md` 中补齐全部 ADR-001 至 ADR-046 完整索引，并新增 `docs/decisions/README.md` 索引目录。
 
 ### Fixed
+
 - 修复 `afterPack` 中重命名 macOS 可执行文件后未重新签名导致 Apple Silicon 上启动崩溃（Permission Denied 1100）的问题；在无证书构建模式下使用 `--deep` 对整个 `.app` Bundle 执行递归 ad-hoc 签名，避免 x64 架构下嵌套未签名框架（`ReactiveObjC.framework` 等）导致 `codesign` 报 `code object is not signed at all` 并在 CI 中中断打包。
 - 修复 macOS 环境下运行 Playwright E2E 测试结束时频繁弹出的“Electron 意外退出”崩溃弹窗问题；在 `closeApp` 辅助函数中加入 `app.quit()` 优雅退出逻辑，避免被 Playwright 强制终止导致系统拦截报错。
 - 为 `LocaleService.js` 和 `TrayManager.js` 中 `mainWindow` 的 5 处 `webContents.send` / `openDevTools` 调用补充 `!mainWindow.isDestroyed()` 防御性校验，与子窗口已有的守卫保持一致，消除窗口销毁竞态下的潜在崩溃。
@@ -407,9 +440,11 @@
 - 修复更新下载完成后的测试同步：流式 SHA-512 校验改为异步 I/O 后，测试改为等待实际的弹窗或完整性校验状态，避免固定次数事件循环轮询在文件读取尚未完成时产生误报。
 
 ### Removed
+
 - 清理 `citySettingWindow.js`、`pomodoroWindow.js`、`statusWindow.js` 中遗留的未使用变量 `let currentLocale` 及 `statusWindow.js` 中孤立的常量 `TITLEBAR_AND_PANEL_PADDING`。
 
 ### Security
+
 - 收紧安装包内容边界：electron-builder 显式排除 `.codex/`、`.agents/`、`.geminirules`、`AGENTS.md` 与 `CLAUDE.md`，并在 Windows、macOS 预检及正式构建后扫描 `app.asar`，阻止内部 Agent 规则或临时工作区进入发行包。
 - 按窗口最小权限收紧 renderer IPC：状态窗、番茄钟和城市设置窗改用专用 preload，所有存档、自动启动、语言、皮肤、窗口与设置通道在主进程校验实时 `event.sender`，伪造、缺失或已销毁窗口请求均在产生副作用前拒绝，同时保留 `app.openSkinSelectorForQA` 冒烟入口。
 - 将下载更新包的 SHA-512 校验改为 fail-closed：缺少下载路径或校验值、元数据类型错误、文件不可读及摘要不匹配时一律阻止安装并记录 `integrity-check-failed`，仅合法 Base64/Hex 摘要可进入安装确认。
@@ -418,17 +453,20 @@
 ## [0.10.4] - 2026-08-28
 
 ### Added
+
 - 新增 `overcast`（阴天）天气类型（映射 WMO 天气码 3），将“多云”与“阴天”的台词在表现上进行区分：
   - `weather_cloudy` 现对应 WMO 码 1、2 等少云/多云状态，使用全新的轻快台词。
   - `weather_overcast` 对应全覆盖阴天，继承原先较为沉郁压抑的台词。
   - 该改动已在中、英、日三语语言包中同步支持，粒子表现保持无雨雪状态。
 
 ### Changed
+
 - 完善架构决策记录 (ADR)：恢复了因重构意外删除的 `ADR-043`（按需启动缓存清理），新增 `ADR-046` 记录主进程测试的 Electron Mock 拦截策略，并在 `ADR-030` 中补充了 macOS 平台使用 `pmset` 屏幕休眠断言以模拟全屏窗口防御屏保的技术细节。
 - 在主 README (`README.md`) 及三语说明文档 (`readme_zh.txt`, `readme_en.txt`, `readme_ja.txt`) 中补充 Windows 平台系统运行要求：明确指出需要 Windows 10 / 11（64 位），并说明因底层基于现代 Electron 架构，不支持 Windows 7 / 8 / 8.1 等旧版本操作系统，也不支持 32 位系统。
 - 将非降水天气的 `heat` 高温效果触发门槛从 35°C 调整为 33°C；温度达到 33°C 时即显示高温粒子与专属天气台词。
 
 ### Fixed
+
 - 修复 `pomodoroWindow.js` 中语言切换回调引用未定义函数 `renderConfig(lastConfig)` 导致的运行时 `ReferenceError`，改为正确调用 `refreshState()`。
 - 清理 `pomodoroWindow.js`、`citySettingWindow.js`、`statusWindow.js`、`skinSelectorWindow.js` 中与 `WindowI18n.init` 重复的手写 `getLocale()` + `onLocaleChange` 订阅，消除双重执行；语言状态统一由 `WindowI18n` 管理，并移除选肤窗口迁移后遗留的未使用局部变量。
 - 修复 `WindowI18n.init`（`src/utils/windowI18n.js`）仅检查 `window.electronAPI` 导致选肤窗口中静默失效的问题；现在自动降级检测 `window.skinSelectorAPI`，使选肤窗口的语言切换生效。
@@ -442,10 +480,13 @@
 ## [0.10.3] - 2026-08-14
 
 ### Fixed
+
 - 修复 GitHub Actions 安装包构建工作流 (`build-installer.yml`) 中 Windows 与 macOS 构件发布时的竞态冲突：Windows 任务打包时改用 `--publish never` 并通过 `gh release upload --clobber` 统一上传安装包（与 macOS 逻辑对齐），且首次创建 Release 时统一带上 `--draft` 参数，解决 `electron-builder` 在 release 已被先行创建发布时放弃上传 `.exe` 安装包的问题，并确保后续构建产物均以 草稿 (Draft) 状态保存。
 
 ## [0.10.2] - 2026-08-14
+
 ### Fixed
+
 - 将测试运行产物 `test-results/` 加入 Git 忽略，避免本地测试状态文件被提交。
 - 修复了 macOS 开盖唤醒后，离线回归气泡（“你走了 X 个时辰”）与 CP 屏保退场动画可能同时出现的时序竞态问题；现在回归气泡会等待屏保安全退出后再自然弹出，同时宠物离线衰减仍能实时生效。
 - 补齐 DI 重构配套的 `TrayManager`/`PetWindow` 单元测试 mock：为 `webContents` 补上 `isDestroyed()`（`isSenderMainWindow` 鉴权路径需要），并为托盘番茄钟标签断言补充 `trayPomodoroRunning`/`trayPomodoroCompleted`/`trayMinuteUnit` 三个 I18N 键，修正新测试中与真实降级路径不一致的断言，全量测试恢复通过。
@@ -459,6 +500,7 @@
 - 修复 Windows 经 Zscaler 网络重启桌宠后天气粒子暂时消失的问题：同一城市会短期保存最近一次成功的天气结果，启动时立即回放该结果并在后台刷新；若已有缓存，首次请求暂时降级时不再清空已显示的天气效果；若尚无缓存且 Zscaler 冷启动导致首次请求超时，则清除失败缓存并自动重试一次，无需重新设置城市。
 
 ### Changed
+
 - 简化离线回归气泡的暂存逻辑：删除 `shown` 状态追踪与 `RETURN_BUBBLE_SEQUENCE_MS` 展示窗口计时器，同时移除 `ScreensaverSystem` 的 `onScreensaverStart` 注入钩子与 `OfflineReturnSystem.handleScreensaverStart()`；现在两条回归气泡的 `setTimeout` 在触发时各自重检屏保状态，被打断即把剩余内容重新暂存、屏保结束后补发，全部触发成功即释放暂存（`scheduleReturnBubbles()` 保留为两条定时器的共享实现）。已知边界：屏保在末条气泡已触发后才开始（用户回归后 3-7 秒内再次闲置）时，展示中的气泡被清除且不再补发，属可接受的极窄窗口。
 - 补充并大幅提升主进程核心服务模块（`TrayManager.js`, `PetWindow.js`, `SkinService.js`）的单元测试覆盖率，均提升至 80%~100%，包括完整的状态机流转、IPC 消息发送校验及界面行为验证。同时利用 `Module.prototype.require` 拦截技术在 Node.js 中安全地 Mock 了 `electron` 环境，保持生产代码的原味与整洁。
 - 补齐 `WeatherSyncController`、`SkinSelectorWindow`、`i18nHelpers`、`AmbientDialogueSystem` 四个模块的单元测试覆盖（共新增 32 个用例），覆盖此前未测试的 IPC handler、blur-close 状态机、DOM 操作分支及时段闲聊等缺失分支。
@@ -470,9 +512,11 @@
 ## [0.10.1] - 2026-08-04
 
 ### Added
+
 - **macOS CP 屏保支持 (`macOS CP Screensaver Support`)**：实现了 `createMacActiveWindowProvider`，利用 macOS 原生 `pmset -g assertions` 检测 `PreventUserIdleDisplaySleep` 休眠断言，向 macOS 用户开放了 CP 高甜屏保。注：此非侵入式检测方案与媒体播放状态强绑定，暂停的全屏视频会解除断言（允许屏保触发），而部分非全屏视频会议（如 Zoom/Meet）可能会保持断言（阻止触发）。
 
 ### Changed
+
 - 完善多语文档，明确指出在隐藏桌宠状态下，专属屏保及久坐提醒将停止触发，反映底层的全局静默逻辑。
 - 整理 `0.10.0` 的 `Fixed` 与 `Changed` 条目顺序；同步更新 `README.md`、`readme_zh.txt`、`readme_en.txt`、`readme_ja.txt`，补齐并对齐 CP 高甜屏保的托盘开关与等待时间菜单文案；在 `desktop-pet-maintenance` 维护技能中明确 Changelog 规则：`Unreleased` 条目统一追加至分类末尾，已发布版本按实现/提交时间从早到晚排序，补录时重排整个受影响分类。
 - 优化 CP 屏保视觉层质感，将光晕升级为多色阶渐变，并为爱心粒子引入 S 型摇曳上浮动画；同步在 CSS 中增加 `contain: strict;` 及 `will-change: transform, opacity;` 提升 GPU 渲染性能。
@@ -487,6 +531,7 @@
 - `release-preflight.yml` 的 macOS 校验 job 补充 `npm audit` 安全审计步骤（与 Windows job 对齐），防止仅平台相关的依赖树漏洞在发布前被漏检。
 
 ### Fixed
+
 - 修复系统启用“减少动态效果”时 CP 屏保暖光仍持续渐变的问题；现隐藏爱心粒子并保留静态暖光，避免用户仍看到循环动效。
 - 修复“禁用界面感知”的设定未保存到设置文件的问题；现在重启应用后能正确保持界面的感知开关状态。
 - 修复 `PetWindow.js` 中未清理 `screen` 模块全局事件监听器的问题，避免了在窗口重新创建时发生内存泄漏。
@@ -498,6 +543,7 @@
 ## [0.10.0] - 2026-07-29
 
 ### Added
+
 - **CP 局部屏保 Step 4 爱心氛围粒子层与视觉集成 (`CP Screensaver Heart Particle Layer & Visual Integration`)**：实现 `ScreensaverParticleLayer` 屏保爱心氛围粒子与暖光背景层，独立创建 DOM 容器 `.screensaver-particle-root`，设置 `pointer-events: none` 且严禁分配或碰撞 `weather-particle-layer` 等全局 ID；严格遵循节点上限 <= 20 约束（1 根节点 + 1 暖光背景 + 最多 12 爱心粒子 = 14 个节点）；动画 100% 移交 CSS keyframe（`opacity` 与 `transform`），严禁使用 `filter` / `backdrop-filter` / `box-shadow` keyframe 动画或 JS 逐帧 style 轮询；完美兼容 `prefers-reduced-motion: reduce`（减弱动态效果时 0 爱心粒子节点，仅保留暖光渐变）；实现 `clear()` / `destroy()` 完全销毁 DOM 与引用；将其无缝挂载至 `ScreensaverSystem` 的生命周期（`onStart` 挂载，`reset` / `cancel` / `onStop` / `dispose` 销毁），并在 `src/index.html` 中引入脚本。新增 `test/screensaverParticleLayer.test.js` 单元测试，全套测试 756 pass 0 fail。详见 [ADR-044](./docs/decisions/ADR-044-cp-screensaver-session.md)。
 - **CP 局部屏保 Step 3 CP 叠加层与动画流程 (`CP Screensaver Overlay Layer & Animation Flow`)**：扩展 `ScreensaverSystem` 实现屏保演出动画流程与 CP 互动叠加层；场景显示器基于两宠物视觉中点在 `StageGeometry.walkAreas` 中选择（落在间隙时回退至岳七所在显示器），扣除边距后在 `0.65–1.0` 间计算场景缩放（空间不足 < 0.65 时自动取消会话）；在 `SkinService` 与 `SkinManager` 中提供 `getAvailableOverlayKeys` 校验皮肤可用叠加层资源，自动跳过缺失素材；屏保 Overlay 元素统一携带 `data-screensaver-session-id` 属性与 `.screensaver-overlay-image` 类，严禁使用或碰撞全局 `interaction-overlay` ID；在被抓包状态（`onStop({ reason: 'input' })`）下展示 CSS 文本 `!` 提示（`.screensaver-caught-text`，非 emoji）；在 `runningBack` 状态下将目标点（`startPositions`）夹紧至当前有效 `walkArea` 后插值位移；在 `reset()` 中安全清除定时器、DOM 节点并调用 `interactionSystem.cancel()`，重置宠物为 `idle` 状态同时严格保留未执行的 `queuedAction`。详见 [ADR-044](./docs/decisions/ADR-044-cp-screensaver-session.md)。
 - **CP 局部屏保 Step 2 IPC 契约与渲染器状态机 (`CP Screensaver IPC Protocol & Renderer State Machine`)**：在 `preload.js` 中暴露安全 IPC 订阅接口（`onScreensaverStart` / `onScreensaverStop` / `onScreensaverCancel`）与 `notifyScreensaverReady` / `notifyScreensaverFinished` 确认通知，订阅函数均返回 `subscribeIpc` 清理句柄；在 `ScreensaverController` 中接入 `screensaver-ready`（主进程 active/exiting 收到时自动发送 `renderer_reload` 原因取消）与 sender 鉴权的 `screensaver-finished` 校验；实现 `ScreensaverSystem` 渲染进程状态机（`inactive | entering | performing | caught | runningBack`）、安全复位 `reset()` 与 `cancel(reason)`，且不修改 `PetVisibilityService.isPaused`；在 `InteractionSystem` 中新增无副作用的 `cancel()` 清除互动状态；在 `src/app.js` 帧循环中引入具名 gate，在屏保活跃时跳过移动、日常互动、环境闲聊与天气视觉粒子，同时保留属性衰减、时间更新、自动保存与基础渲染。详见 [ADR-044](./docs/decisions/ADR-044-cp-screensaver-session.md)。
@@ -541,10 +587,12 @@
 ## [0.9.4] - 2026-07-26
 
 ### Added
+
 - **Windows 性能基线与量化分流 (`Windows Performance Baseline & Triage`)**：新增 dev/packaged、默认 GPU/`--disable-gpu` 的六场景正式原始样本、三次五分钟空闲样本、强风序列控制复现和无侵入启动缓存探针，并提供协议校验与独立复算工具；基线报告以私有内存为主、工作集为辅，使用同批空闲对照修正跨时段 CPU 波动，对天气 CPU、启动缓存、透明窗口内存和空闲续航逐项给出量化分流。
 - **Electron 可复现性能采样工具 (`Electron Reproducible Performance Sampler`)**：新增隔离 userData 的 `npm run qa:electron:performance` 命令，可确定性采集空闲、行走、重雨、强风、高温和雷暴场景的帧间隔、Long Task、DOM/粒子数及 Electron 分进程 CPU、私有内存和工作集；支持真实 GPU/`--disable-gpu`、dev/packaged、显式刷新率、电源模式标签、可复用测试 profile 和 JSON 输出，并按场景保留原始样本及汇总结果，为后续只针对已证实瓶颈的优化提供统一基线。
 
 ### Fixed
+
 - **测试脚本 Windows 与 POSIX 跨平台适配 (`Cross-Platform Test Runner Script`)**：新增 `scripts/run-tests.js` 统一筛选 `test/*.test.js` 文件并驱动 `node --test` 执行，解决 POSIX (bash) 与 Windows (PowerShell/cmd) 之间对 Glob 通配符展开机制的不同导致的 CI `Could not find *.test.js` 问题。
 - **启动缓存清理异常捕获与环境变量检查修复 (`PetWindow Startup Cache & Env Check Fix`)**：修复了在主窗口 `clearCache` 失败时因直接使用 `.finally()` 而意外记录新缓存版本号的问题，现在仅在成功清理时（`.then()`）持久化版本号并安全捕获异常；修复了环境变量 `DESKTOP_PET_SIMULATE_PACKAGED` 的宽松 truthy 检查，防止将 `'0'` 等字符串误判为开启状态。
 - **天气粒子计数的类型结构修正 (`Weather Particle Counts Type Consistency`)**：修复了 `WeatherParticleLayer` 清理方法 `clear()` 中错误地将 `this.particleCounts` 重置为 `[]` 的类型不一致问题，现已恢复为 `{ weather: [], wind: [] }` 结构。
@@ -557,6 +605,7 @@
 - **日语字体不生效问题修复 (`Japanese Font Loading Fix`)**：修复了在日语环境下切换字体时，因为主窗口 `index.html` 对 `index.css?v=3` 进行了本地缓存，导致新加入的字体覆盖样式未能被正确读取的问题。同时强化了 CSS 多语言选择器，通过为主窗口和各悬浮子窗口统一注入 `data-locale="ja"` 属性，配合 `html[data-locale="ja"]` 选择器，彻底规避了 Chromium 引擎在动态修改 `lang` 属性时可能偶发的 `:lang()` 伪类样式不重绘 Bug。
 
 ### Changed
+
 - **探针等待公共逻辑提取 (`Startup Probe Utils Extraction`)**：重构并提取了 `measureStartup.js` 和 `measureStartupCache.js` 中重复定义的 `waitForCompleteProbe` 逻辑至独立的 `tools/performance/probeUtils.js` 模块，通过参数化保留了各自对空缓存探针的独特处理策略。
 - **性能测试采样 JSON 存储规则与 Git 索引优化 (`Performance Benchmark JSON Ignored in Git`)**：在 [.gitignore](file:///Users/huihui/Documents/qijiu-desktop-pet/.gitignore) 中添加了对 `docs/performance/raw/` 及 `docs/performance/*.json` 的忽略规则，并清除了现有原始采样 JSON 文件的 Git 索引追踪（本地物理文件保留），避免每次性能测试生成的大体积逐帧采样 JSON 对 Git 仓库与提交 Diff 造成污染。
 - **启动缓存策略优化 (`Startup Cache Strategy Optimization`)**：优化了宠物窗体无条件清理缓存的旧有逻辑。现在启动时，仅在应用版本号 (`app.getVersion()`) 发生变更、进入开发模式 (`!app.isPackaged`)，或带有指定的 `--clear-cache` 命令行参数启动时，才会执行完整的 `session.clearCache()` 操作。这一优化显著提升了常规热启动场景下的性能，热启动中位数耗时降低约 39ms (提升 20%)，满足了性能优化目标。详见 [ADR-043](./docs/decisions/ADR-043-conditional-startup-cache-clearing.md)。
@@ -567,31 +616,40 @@
 - **天气粒子层性能优化 (`Weather Particle Layer Performance Optimization`)**：针对基线采样证实的天气场景 CPU 超标（强风 CPU 增幅 +4.7pp），从 GPU 合成和 JS 脚本两个维度优化。CSS 方面移除风粒子的 `mask-image`、`filter: drop-shadow()` 和 `clip-path` 逐帧插值，改用 `opacity` + `transform` 组合实现进出场过渡，消除每帧 GPU 离屏面分配和重光栅化。JS 方面缓存 `normalizePets` 结果和 `layer.children` 引用、延迟 `distributeCount` 数组分配到状态确实变化后、新增位置 delta 检查避免无变化帧的冗余 DOM style 写入。风粒子视觉从硬边裁切改为柔和透明淡入淡出，其余天气场景不受影响。
 
 ### Security
+
 - **渲染器内容安全策略加固 (`Renderer Content-Security-Policy Hardening`)**：为配合本地字体的加载，审查并加固了所有 `src/*.html` 文件的 `Content-Security-Policy`。在保持 `default-src 'none'` 拦截默认网络请求的前提下，通过显式声明 `font-src 'self'` 安全放行了同源本地字体资产，避免了因 CSP 拦截导致的隐式降级回退。
 - **依赖漏洞修复 (`Dependency Vulnerability Fixes`)**：更新了 `electron-updater` 与 `brace-expansion`（由 `npm audit fix` 自动解决），修复了 `builder-util-runtime` 的跨源重定向凭据泄漏漏洞及 `brace-expansion` 的指数级时间膨胀 DoS 漏洞，消除了 GitHub Actions `Security audit` 步骤拦截的两个高危安全预警。
 
 ## [0.9.3] - 2026-07-21
+
 ### Added
+
 - **巨石拆分回归行为测试补强 (`Monolith Refactor Regression Coverage`)**：为主进程巨石拆分后的关键路径新增黑盒行为测试，覆盖 `AppLifecycle` 的启动接线与退出清理、`FinalSaveService` 的最终保存 ACK/超时/重复关闭协议、`WeatherSyncController` 的异步设置竞争与禁用分支，以及 `MeetingDetectorController` 的会议隐藏回调与检测器重启清理；测试以注入替身驱动真实模块入口，不再依赖源码字符串位置。
 
 ### Fixed
+
 - **Windows 多屏托盘重置位置修复**：重置坐标现在以主显示器对应的可行走区域为基准，不再按覆盖整个虚拟桌面的透明窗口比例计算；副屏位于主屏左侧、上侧或采用混合 DPI 时，两只角色都会回到主屏中部附近。
 - **Windows 会议检测器进程查询误判修复 (`Meeting Detector Process Lookup Fix`)**：修复了在 Windows 平台下，由于系统繁忙导致会议进程查询命令（`tasklist` 或 `powershell`）超时或失败时，检测器会误判会议已结束，从而导致桌面宠物在 Teams 等会议中途突然解除隐藏的 Bug。现在命令失败时会正确返回未知状态 (`isUnknown: true`)，维持既有的隐藏状态，同时避免后台产生过多错误日志。
 
 ### Changed
+
 - **刮风效果判定规则修改**：修改了刮风和起大风的判定条件。移除了对阵风 (Wind Gusts) 的依赖，现在的判定只受平均风速 (Wind Speed) 影响。平均风速 >= 19.8 km/h 才会触发刮风，>= 28.8 km/h 触发大风。
 - **构建忽略规则更新**：将 `.claude/` 文件夹添加到了 `.gitignore` 中。
 
 ### Security
+
 - **主窗口鼠标穿透 IPC 越权修复 (`Mouse Passthrough IPC Sender Authorization Fix`)**：修复了 `set-ignore-mouse-events` IPC 处理器缺乏发件方校验的问题（安全发现 `RAW-IPC-MOUSE-PASSTHROUGH`）。新增 `IpcSenderAuthorization.js` 专门负责纯辅助鉴权，强制要求调用该敏感 IPC 的发件方必须是 `mainWindow.webContents`。未授权渲染进程的篡改请求将被直接拒绝（静默 fail-closed），且不会扰乱既有的临时鼠标穿透租约恢复定时器；同时不影响主进程的冒烟测试 QA 入口。
 - **构建脚本可信路径修复 (`Build Script Trusted Path Fix`)**：修复了 Windows 下的 `afterPack` 打包后置脚本中使用裸命令 `powershell.exe` 调用系统工具可能导致的环境变量注入风险（安全发现 `NAKED-EXEC-POWERSHELL`）。现在脚本会依次读取 `SystemRoot` 或 `windir` 环境变量，构造绝对路径后（例如 `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`）再执行，并配有可在非 Windows 环境下稳定模拟测试的确定性路径解析单元测试，没有可信路径回退时将主动报错，阻断不可信的构建流程。
 - **依赖漏洞修复 (`Dependency Vulnerability Fixes`)**：更新了 `brace-expansion` (修复指数级时间膨胀导致的 DoS 漏洞) 和 `js-yaml` (修复二次时间复杂度导致的 CPU 耗尽漏洞) 等依赖项版本，解决了 GitHub Actions 的 Release Preflight 中 `npm audit` 拦截的两个高危安全预警。
 
 ## [0.9.2] - 2026-07-20
+
 ### Added
+
 - **深夜梦话与双人联动机制 (`Sleep Dream Dialogues`)**：在深夜时段（00:00 - 04:59）的闲聊系统中加入了专属“梦话”池。现在宠物在深夜睡眠时有概率说梦话，好感度达到 80 以上时会触发更亲昵的专属梦话；当沈九触发特定梦话且岳七在场时，会通过异步延迟 (`setTimeout`) 触发岳七的梦中回应，实现双向梦境联动。
 
 ### Changed
+
 - **app.js 渲染进程拆分 · Phase R4（收尾）：OfflineReturnSystem，app.js 收敛为组合根 (`Renderer Decomposition Phase R4`)**：新建 `src/systems/OfflineReturnSystem.js`（全局 class），承接离线回归结算统一入口 `handleOfflineReturn`（属性衰减 → 时辰计算 → 回归气泡 → 即时存档）、`saveCurrentState` 组合、macOS 睡眠/唤醒处理（`handleSystemSuspend`/`handleSystemResume`）、以及存档加载后的状态恢复（`applyLoadedState`：`lastVisibleTime` 恢复、`deserializePet`、超过 `CONFIG.DECAY_INTERVAL` 时结算离线衰减）。`lastVisibleTime` 状态整体迁入该类。为便于对“距离上次可见的真实时长 → 时辰数”这一核心数学做确定性单测，注入了可替换的 `now()` 时钟与 `isDocumentVisible()` 查询（默认分别为 `Date.now`/`document.visibilityState`）。app.js 现在只保留 `onSystemSuspend`/`onSystemResume`/`onSaveBeforeQuit` 三行委托订阅，gameLoop 内的巨大 `deltaMs` 时间跳变分支与自动保存均改为调用 `offlineReturnSystem.handleOfflineReturn()`/`offlineReturnSystem.saveCurrentState()`；存档加载流程简化为 `applyLoadedState(savedState)` + 条件性 `pets.forEach(keepPetReachable)`，`window.__DEBUG_*` 调试钩子按计划全部原地保留在 app.js。新增 `test/offlineReturnSystem.test.js`（17 条行为测试，覆盖时辰结算数学、用户在场/离场分支、i18n 回归文案回退链、挂起/恢复、存档加载三条路径）；`test/finalSaveBeforeQuit.test.js` 的 `renderer registers saveCurrentState` 用例更新为断言新的委托订阅写法与 `OfflineReturnSystem.saveCurrentState()` 的存在。`test/petVisibilityDiagnostics.test.js` 无需改动（`__DEBUG_VISIBILITY` 逻辑未搬迁）。至此渲染进程拆分 Phase R1–R4 全部完成，`src/app.js` 从 906 行收敛至 578 行的组合根：只做系统实例化 + IPC 订阅 + 精简后的 `gameLoop`；根据计划，gameLoop 内的天气/移动/养成/交互更新与渲染调用有意保留在 app.js 未进一步拆分（`InteractionPresenter` 抽取评估为收益递减，予以保留）。`<script>` 标签新增 `systems/OfflineReturnSystem.js`，插入在既有系统脚本之后、`app.js` 之前；app.js 引用版本号按约定升至 `?v=7`。IPC 通道名、store key、payload 结构、离线衰减与时辰计算数学、定时器间隔均未改变，`npm test`（601 用例全绿）与 `npm run qa:electron:smoke` 均通过。
 - **app.js 渲染进程拆分 · Phase R3：BreakReminderPresenter + AmbientDialogueSystem (`Renderer Decomposition Phase R3`)**：新建 `src/ui/BreakReminderPresenter.js`（全局 class），承接久坐提醒展示全套——瞬移双人到主显示器 walkArea 中心并面对面站定、暂停移动、按 300ms/800ms 错峰显示气泡、20 秒自动消失（`dismiss()`）、点击消失，暴露 `isActive()` 供 app.js 的点击处理与 gameLoop 判断。新建 `src/systems/AmbientDialogueSystem.js`，承接深夜梦话（`showNightDream`，含沈九→岳七的联动梦话延迟回应）与游戏循环内原本内联的状态警告/随机闲聊双计时器，收敛为单一 `update(deltaMs)` 入口。两个新类的 `DIALOGUES` 依赖均以 `getDialogues: () => DIALOGUES` 实时访问器形式注入（而非构造时快照），因为 `initDialogues()` 会在语言切换时整体重新赋值 `window.DIALOGUES`，快照会导致切换语言后台词停留在旧语言；`window.t` 同理以 `t: (key) => window.t(key)` 转发函数注入。新增 `StageGeometry.getWalkAreas()`（提取自原先重复出现的 `movementSystem ? movementSystem.getWalkAreas() : screenInfo.walkAreas` 三元表达式），供 `BreakReminderPresenter` 复用。app.js 消灭 `breakReminderActive`/`breakReminderDismissTimer`/`chatterTimer`/`statWarningTimer`/`showNightDream`/`dismissBreakReminder`/`handleBreakReminderTriggered` 七处闭包状态与函数，`window.__DEBUG_BREAK_REMINDER.trigger` 与 gameLoop 中的暂停判断均改为委托 `breakReminderPresenter`；皮肤切换与久坐提醒共用的“清除互动覆盖层”逻辑收敛为具名函数 `clearInteractionOverlay()`（原先在 `SkinSwitchController` 构造参数里内联的等价箭头函数改为引用该具名函数，行为不变）。新增 `test/breakReminderPresenter.test.js`（11 条行为测试，覆盖暂停/并发触发防抖/主显示器定位/回退坐标/错峰气泡/20秒自动消失/点击消失）与 `test/ambientDialogueSystem.test.js`（10 条行为测试，覆盖计时器播种/状态警告候选筛选/时段闲聊分支/深夜梦话回退与联动回应）；`test/breakReminder.integration.test.js` 的 `appSource` 按计划改为 app.js + `BreakReminderPresenter.js` 拼接读取，字符串断言同步更新为新的方法名（`handleTriggered`/`dismiss`/`breakReminderPresenter.isActive()`）。`<script>` 标签新增 `ui/BreakReminderPresenter.js`、`systems/AmbientDialogueSystem.js`，均插入在既有系统/UI 脚本之后、`app.js` 之前；app.js 引用版本号按约定升至 `?v=6`。IPC 通道名、payload 结构、久坐提醒展示节奏（300ms/800ms/20000ms）、闲聊/状态警告触发概率与时间窗口均未改变，`npm test`（584 用例全绿）通过。
 - **app.js 渲染进程拆分 · Phase R2：StageGeometry + SkinSwitchController (`Renderer Decomposition Phase R2`)**：新建 `src/systems/StageGeometry.js`（全局 class，deps 注入 `getMovementSystem()`/`getPets()`），承接 `screenInfo` 状态持有与全部几何查询——`applyScreenInfo`（原 `onScreenInfo` 回调体，含 `taskbarPlatforms`/`walkAreas`/`displays` 归一化与宠物越界修正）、`getWalkAreaForPoint`、`getVisualScaleForPoint`/`getVisualScaleForPet`、`getWeatherEffectScale`、`getMenuBoundsForPet`、`keepPetReachable`。app.js 现在只保留 `window.electronAPI.onScreenInfo((info) => stageGeometry.applyScreenInfo(info))` 一行订阅并委托，原先分散的 `screenWidth`/`screenHeight`/`screenInfo` 三个可变闭包变量全部消灭，统一读写 `stageGeometry.width`/`stageGeometry.height`/`stageGeometry.screenInfo`。新建 `src/systems/SkinSwitchController.js`，承接皮肤切换编排全套——并发切换防抖（`skinSwitchInProgress`）、未知皮肤 ID 回退 default、切换前清除互动覆盖层（`clearInteractionOverlay` 回调）、`skinManager.applySkin` 调用、`electronAPI.setCurrentSkin` 回写与 `saveCurrentState` 持久化回调；app.js 内的 `refreshAvailableSkins`/`applySkinById` 全部改为调用 `skinSwitchController.refreshAvailableSkins()`/`skinSwitchController.applySkinById()`。两个新文件均遵循 ADR-042 的“全局 class + 底部双导出守卫”模式，`<script>` 标签插入在 `ui/WeatherParticleLayer.js` 之后、`app.js` 之前；app.js 引用版本号按约定升至 `?v=5`。新增 `test/stageGeometry.test.js`（10 条几何计算行为测试）与 `test/skinSwitchController.test.js`（8 条皮肤切换行为测试）。`test/skinRendererIntegration.test.js`、`test/windowAwarenessRendererIntegration.test.js` 按计划更新为读取新文件源码（保留脚本加载顺序断言）。IPC 通道名、payload 结构与皮肤切换/多屏几何行为均未改变，`npm test`（564 用例全绿）通过。
@@ -611,6 +669,7 @@
 - **极简高密版 Agent 规范与专属维护技能更新 (`High-Density Guidelines Pruning`)**：遵循“注意力中转衰减 (`Lost in the Middle`)”与“上下文窗口大小不等于注意力预算 (`Context Window ≠ Attention Budget`)”核心原则，对 `AGENTS.md` 和 `.agents/skills/desktop-pet-maintenance/SKILL.md` 进行了分层收敛与高密压缩重构。剔除冗长的叙事说明与非本质流水账，用精简口令严格固化三大底层防线：在主进程选肤鉴权收紧时明确定位并保留 `app.openSkinSelectorForQA` 原生入口以防 E2E 冒烟测试死锁；在解析天气接口和地理编码数值时强制使用 `firstFiniteNumber` 防止空值被 `Number()` 误转为零；针对 `pet-asset://` 加密资源协议要求二级窗体同步复查 CSP `img-src`；同时将 `retention-days: 7` 与 `# noinspection` 等 CI 细节收敛至专属技能，使全局规范保持高轻量与高抗回归能力。
 
 ### Fixed
+
 - **番茄钟窗口 IPC Payload 解析与响应封装修复 (`Pomodoro IPC Payload Fix`)**：修复了重构后 `PomodoroWindow.js` 中对 `pomodoro-start` 参数解构错误（将 `minutes` 错误解构为 `{ workDuration, breakDuration }`）以及异步调用 `startPomodoroSession` 的缺失，同时统一了其 IPC 响应的数据封装结构 `deps.createIpcSuccess(deps.getPomodoroSnapshot())`。
 - **选肤窗口失焦回退丢失及遗留死代码通道修复 (`Skin Selector Blur & Dead IPC Fix`)**：修复了 `SkinSelectorWindow.js` 中丢失的 `on('blur')` 窗口事件导致点击窗外不再回退原皮肤的 bug；补充了窗口打开时的数据重置调用 `sendSkinSelectorData({ isInitialLoad: false })`；并清理了重构残留的与 `AppLifecycle.js` 完全脱节的无效 IPC 通道注册。
 - **废弃路由节点文件清理 (`Dead IpcRouter Cleanup`)**：清理了重构后被遗忘的 `src/main/IpcRouter.js` 空壳文件，并修复了 `AppLifecycle.js` 中漏注 `ipcMain.on('save-before-quit-complete')` 导致的退出强行卡顿 2.5 秒（`Timed out waiting for renderer final save`）的严重缺陷。
@@ -630,10 +689,13 @@
 - **临时脚本目录清理 (`Scratch Script Cleanup`)**：彻底清理了重构期间由于使用多次 Codemod 工具而残留在 `scratch/` 目录中的 56 个无用一次性代码替换脚本，仅保留了具有参考价值的 `old_main.js`。
 
 ## [0.9.1] - 2026-07-16
+
 ### Added
+
 - 增加可版本控制的项目维护技能，统一约束发版、自动更新、窗口显示、IPC、皮肤管线和回归验证流程。
 
 ### Changed
+
 - **GitHub Actions Artifact 保留周期优化 (`Actions Quota Optimization`)**：为 `.github/workflows/build-installer.yml` 中的 Windows 与 macOS `actions/upload-artifact` 构建产物上传步骤配置 `retention-days: 7`，将 Workflow Artifact 默认 90 天保留时长缩短至 7 天，避免大体积二进制构建包长期累积占用 GitHub Storage 存储空间与额度。
 - **Agent 指令与开发规范自演进 (`SkillOpt Iteration`)**：利用 SkillOpt 机制对历史交互日志进行高频任务和报错模式挖掘，对 `AGENTS.md` 和 `.geminirules` 进行了全面优化更新：新增“多步骤重构与连锁回归测试验证”的强强制约束闭环 (`Goal-Driven Protocol`)；补充了 macOS Dark Wake 休眠唤醒时间突增校验、macOS Fullscreen/Space 视窗隔离及主进程 IPC 安全鉴权等底层技术规范；固化了“切图前缀规范与三语 README 同步”的选肤资产闭环流程，防止跨会话规范遗忘与工程回归。
 - **双修饱腹奖励调整**：触发“一起修炼”（双修）后，岳清源会在原有数值奖励基础上额外恢复 15 点饱腹度；双方好感度、灵力及其余数值变化维持不变。
@@ -641,12 +703,15 @@
 - **强化城市地名解析别名自动转换与常住人口降序择优 (`Geocoding Accuracy`)**：在 `WeatherSyncService` 的 `resolveCityToCoordinates` 模块中新增高频国际大都市别名词典 (`WELL_KNOWN_CITY_ALIASES`)，自动将中文简称（如 `东京`、`大阪`、`首尔`、`伦敦`、`巴黎`、`纽约` 等）准切转换为标准检索词；同时将 Open-Meteo 地理编码查询参数由 `count=1` 放宽至 `count=10`，并在回传多个有效候选项时基于 `population`（常住人口数量）进行降序排序，确保单次输入简称时一击命中真实的国际中心大都会，解决中文简写误匹配到国内或海外重名乡村/次级行政区的痛点。
 
 ### Fixed
+
 - **GitHub Actions Workflow 上下文访问警告与检查消除 (`Workflow Context Validation`)**：修复 `.github/workflows/build-installer.yml` 与 `.github/workflows/release-preflight.yml` 中由 IDE 静态校验工具与 actionlint 报告的 `Context access might be invalid` 警告。在 `env:` 块上方添加 `# noinspection YAMLSchemaValidation, GitHubActionsContextInspection` 检查忽略注释，同时采用标准方括号索引语法 (`secrets['...']`) 访问自定义仓库密钥 `secrets['WIN_CSC_LINK']` 与 `secrets['WIN_CSC_KEY_PASSWORD']`，彻底消除 JetBrains 及 VS Code 等编辑器的静态校验提示波浪线并保持运行时环境及密钥提取逻辑不变。
 - **地理编码无效坐标被误解析为赤道零点**：修复 `resolveCityToCoordinates` 对 Open-Meteo 返回的 `null`、空白字符串或布尔型经纬度使用 `Number()` 后被错误转换为 `0` 的问题。现在这些候选会被拒绝并保持地理编码失败状态，避免请求或保存错误的 `(0, 0)` 天气位置；已补充回归测试。
 - **选肤冒烟测试因发件方鉴权被拦截致卡片数为零**：修复 E2E 冒烟测试 (`tools/playwright-electron-smoke.js`) 在新版主进程选肤窗口安全鉴权 (`isSkinSelectorRequest`) 下被返回 `FORBIDDEN` 错误的问题。通过在主进程中为自动化回归测试暴露 `app.openSkinSelectorForQA` 原生方法，确保测试用例调起正确的 `skinSelectorWindow` 单例并通过 sender ID 校验，使 E2E 冒烟脚本稳定通过。
 
 ## [0.9.0] - 2026-07-12
+
 ### Added
+
 - **专属极端炎热 (`heat`) 天气特效与多语言台词**：新增对 `heat` 天气类型的本地化感知与局部粒子渲染引擎接入 (`WeatherParticleLayer`)。构建了双层视觉渲染：上层为自底向上的清透白金/亮银色阳炎流光 (`.weather-particle--heat`) 配合 S 型自然扭摆升腾；底层为叠加在足底投影区的地表光晕 (`.weather-heat-glow`)；同时为中、英、日三语（`zh`, `en`, `ja`）补充了岳七与沈九的高温避暑及烦躁闲聊专属台词 (`weather_heat`)；记录在决策文档 `docs/decisions/ADR-038-weather-sync.md` 中。
 - **炎热与饥饿控制台一键调试指令**：在 `debug.js` (`window.__DEBUG_`) 体系中新增 `testWeatherHeat()`、`testHungry(15)` 和 `testHungryHeat()` 等一键测试助手，方便实时验证气泡对话、阳炎特效与 `.pet--hungry` 饥饿桔红发光框的双重交错兼容性。
 - 新增受保护皮肤资产加载链路：`scripts/protect-assets.js` 生成加密后的 `protected-assets/*.dat`，`protectedAssetLoader.js` 负责主进程解密、完整性校验与有上限的内存缓存，`protectedAssetProtocol.js` 通过 `pet-asset://skin/...` 向 renderer 提供皮肤图片；设计决策记录在 `docs/decisions/ADR-040-encrypted-skin-assets.md`。
@@ -654,6 +719,7 @@
 - 新增选择皮肤窗口全链条性能测评与长远优化策略记录：创建 `docs/decisions/ADR-041-skin-selector-performance-and-scaling.md`，对多卡片列表懒加载、预览链路双重 IPC/菜单重构以及隐藏窗口多语言防抖等架构瓶颈与切入点进行了分析与储备，并同步更新 `docs/plan/visual-skin-selector-plan.md` 和 `docs/structure.md`。
 
 ### Changed
+
 - **高温炎热地表光晕与阳炎流线平衡化 UI 优化**：遵循 Frontend UI Engineering 最佳实践重构 `heat` 炎热天气视觉参数，将折衷平衡感调至最佳：为了消除原本实心底座类似“封闭结界”的机械突兀感、又保证炎夏高温热气的清晰感知度，将 `.weather-heat-glow` 的呼吸峰值透明度下调并稳固在 `0.46`（基谷为 `0.22`），同时将水平宽度扩散至 108%，配合 12px 的超柔和羽化（Blur）与自然呼吸起伏；将 `.weather-particle--heat` 阳炎流线的基础透明度调整至 `0.26 ~ 0.44` 区间，呈现清晰可见且通透自然的物理蒸腾微光。
 - **高温天气判定阈值与优先级规则**：将极端炎热 (`weatherKind: 'heat'`) 的气温门槛正式调高并固化至 **`≥ 35℃` (`temperatureBand === 'hot'`)**，`25℃ ~ 34.9℃` 归为 `warm` 区间并保持常规多云或晴朗视觉；确立降雨/雪/雷暴优先于高温的高频天气排他规则：`雷阵雨 > 雨/雪 > 炎热 > 大风 > 晴/阴`。
 - **可视化皮肤选择窗 UI 与交互全面改造**：展示图优先选用各皮肤专属 `kiss.webp` (亲亲图)；皮肤名称与画师名 (`🎨 画师名`) 在卡片中独立分行精美展示，同时主进程保留原名称查询以确保托盘菜单「皮肤名·画师名」格式保持不变；新增实时预览 (`preview-skin`) 与底部仙侠风「取消/确定」控制流，点击卡片即时在桌宠换装预览，点击确定后正式提交保存，点击取消、ESC 或失焦自动关窗并无缝恢复原皮肤。
@@ -666,6 +732,7 @@
 - **皮肤制作与流程文档更新**：完善 `docs/skin-pipeline-guide.md` 皮肤规范文档，增加加密素材在本地开发调试（`npm run dev` 降级与缓存刷新）与发版打包（`npm run build` 自动加密与排除明文）操作须知。
 
 ### Fixed
+
 - **双人互动时独立暑气圆球留在原地的视觉穿帮**：修复了在极端高温天气下两只宠物进行互动（如亲亲、抱抱、修炼、喂食等叠加层状态 `interactionOverlayActive` 或 `isInteracting`）时，各自独立的底层暑气光圈与阳炎流线仍停留在原本站立位（在原地）的 Bug。修复方案：将主循环 `step()` 中 `weatherParticleLayer.sync()` 的定位时机下调至移动与互动位移计算完成之后；在 `WeatherParticleLayer.positionGroups()` 中动态检测近身互动与图片叠加层状态，双人互动时自动将两组暑气在中心合并并居中为一个开阔升腾气场并隐藏冗余重复圈，在互动结束后立刻平滑拆散跟随各自角色。
 - **选肤窗试穿时切换语言导致当前皮肤标记错误跳转与选项重置**：修复了在选肤窗口点击新皮肤进行试穿期间通过托盘切换多语言 (`locale-changed`) 时，卡片的“当前皮肤” (`isCurrent`) 标记错误跳至试穿中的新皮肤、且用户的试穿选择高亮状态被强制重置的 Bug。根因：主进程查询画廊数据 (`getSkinGalleryItems`) 时未区分预览态中的 `currentSkinId` 与原皮肤快照 `skinSelectorOriginalSkinId`；且多语言触发 `sendSkinSelectorData()` 默认下发了 `resetSelection: true`。修复方案：在 `getSkinGalleryItems()` 内部计算 `isCurrent` 时优先判断 `skinSelectorOriginalSkinId` 锁定真正的原当前皮肤；同时打通预加载与渲染层 `onData` 选项通道，使主进程响应语言切换时下发 `sendSkinSelectorData({ resetSelection: false })`，确保画廊多语言刷新不覆盖试穿高亮与原皮肤徽章。
 - **选肤窗第二次点击无响应**：修复了画廊选肤窗口以 `hide/show` 复用时，首次成功切肤遗留 `selectionInFlight` 状态、导致再次打开后所有卡片点击被忽略的问题。
@@ -676,22 +743,29 @@
 - **Windows PowerShell 推送脚本无法解析**：移除了 `push.ps1` 中会被无 BOM UTF-8 / 本地代码页组合错误解析的非 ASCII 提示文本，并新增 Windows PowerShell 语法回归测试，恢复项目规定的安全提交与推送脚本可用性。
 
 ## [0.8.7] - 2026-07-09
+
 ### Changed
+
 - **说明文档及皮肤列表全面同步**：更新了 `README.md`、`readme_zh.txt`、`readme_en.txt`、`readme_ja.txt` 和 `docs/structure.md`，把新内置皮肤“校园七九·幕汤汤”补充到中英日四语的功能介绍及皮肤说明章节中；同时对多屏混合 DPI、番茄钟取消置顶、久坐提醒等功能表述进行了全面校验和对齐。
 - **macOS 睡眠唤醒"你走了X个时辰"时间计算错误**：修复了 macOS Dark Wake（系统后台维护唤醒）导致回归对白仅反映最后一段碎片化睡眠时长（如一整晚却只说"走了1个时辰"）的 Bug。根因：macOS 睡眠期间系统会定期触发 Dark Wake，每次都经由 `powerMonitor.on('resume')` 执行离线结算并更新存档时间戳，切断了真实的离线时长。修复方案：新增 `lastVisibleTime` 持久化字段，仅在用户真正可见（`document.visibilityState === 'visible'`）时更新，回归对白改用 `Date.now() - lastVisibleTime` 计算真实不在时长。数值衰减不受影响（分段累加数学等价）。兼容旧存档。
 - **macOS 番茄钟取消置顶后全屏仍被强制置顶**：修复了番茄钟窗口取消置顶后，当其他窗口进入全屏时番茄钟再次被强制置顶且无法取消的 Bug。根因：`setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })` 在窗口创建时设置后取消置顶时从未重置，macOS 持续将窗口拉入全屏 Space。修复方案：在 `applyPomodoroWindowPinState` 中根据置顶状态动态切换 `setVisibleOnAllWorkspaces`，取消置顶时传 `false` 阻止窗口跟随用户进入全屏 Space，并仅在启用置顶时执行 `moveTop()`/`focus()`。已知限制：若在 macOS 全屏 Space 中打开番茄钟后再取消置顶，窗口仍会留在该全屏 Space 上方（macOS 不支持将已存在于全屏 Space 中的窗口移出）。Windows 不受影响。
 
 ## [0.8.6] - 2026-07-06
+
 ### Changed
+
 - **控制台调试交互优化**：修改 `testShareFood()` 与 `testsharefood()` 调试指令，调用时直接展示 `shareFood` 互动气泡与贴图，跳过基于宠物饥饿度阈值的判断（不再因饥饿度过高误触发 `throwup` 呕吐分支）；保留 `testShareFoodThrowup()` 专用于验证饥饿度上限过载。
 - **校园 AU 皮肤素材规范化与翻转更新**：更新了 `school_au` 皮肤的左右行走及喂食切图素材，完成原画方向水平翻转与内容边距裁切对齐，并统一转为标准 `256x256 WebP` 格式。
 
 ## [0.8.5] - 2026-07-06
+
 ### Added
+
 - **新增皮肤“校园七九·幕汤汤”**：集成一套基于校园 AU 题材的新皮肤，支持中英日多语言名称（英文名 School AU - (Artist) M_Shang，日文名 学園七九・(絵師) M_Shang），并配置了 1.08 的全局显示倍率与专属规格化切图资源。
 - **大风与雷暴天气氛围 MVP**：天气同步新增风速、风向和阵风字段清洗；渲染进程新增 `windy` / `thunderstorm` 天气状态、大风风痕粒子、雷暴局部闪电，以及中英日三语大风/打雷闲聊台词。
 
 ### Changed
+
 - **大风风痕粒子 CSS 设计重构**：将 `.weather-particle--wind` 粒子样式改版为经典末尾卷曲的风流造型，配合线性渐变遮罩与中心动效，呈现风流由不卷曲端延伸吹拂至末端卷曲处的生动视觉体验。
 - **天气 API 当前条件查询扩展**：Open-Meteo 请求从旧 `current_weather=true` 扩展为 `current=temperature_2m,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m`，同时保留旧响应形状兼容，确保天气失败时仍静默降级。
 - **天气大风触发阈值调优**：将 `windy` 普通风效阈值从约 `8.33 m/s` 降到 `5.5 m/s`，heavy 风效从约 `12.5 m/s` 降到 `8.0 m/s`，让桌宠天气更偏氛围优先而不是只在强风天气出现。
@@ -699,6 +773,7 @@
 - **ADR 历史决策状态校准**：更新 ADR-001、ADR-002、ADR-003、ADR-008、ADR-009、ADR-012 和 ADR-025，标注好感度衰减、状态窗口渲染和更新进度窗口实现中已被后续架构或安全加固取代的早期决策，同时补充仍有效但范围已扩展的历史决策说明。
 
 ### Fixed
+
 - **WSL 推送脚本凭据兼容**：`push.sh` 在 WSL 环境下若 Linux Git 无法读取 GitHub HTTPS 凭据，会自动回退到 Windows `git.exe push origin main`，复用 VS Code/Git Credential Manager 已登录的凭据通道完成推送。
 - **雨天误显示雪花修复**：天气同步请求和清洗 Open-Meteo `precipitation`、`rain`、`showers`、`snowfall` 当前条件字段；渲染进程在 WMO `weatherCode` 映射后用雨/雪量做保守相态纠偏，避免 API 边界天气把实际下雨误渲染成下雪。
 - **日落黑夜错误覆盖日常作息时段修复**：移除 `WeatherAwarenessSystem` 中当天气接口返回日落黑夜 (`isDay: false`) 时强制将白天或黄昏时段覆盖为深夜 (`night`) 的逻辑，解耦光照状态 (`isDay`) 与宠物修仙作息表 (`timePhase`)，修复用户在傍晚或夜晚未满 24 点打开桌宠时两只小人直接进入睡眠的问题。
@@ -708,14 +783,19 @@
 - **ADR 检查脚本路径修复**：将 `scripts/check_adrs.js` 从作者本机绝对路径改为基于仓库根目录解析 `docs/decisions`，并补充回归测试，确保脚本可在 Windows、WSL 和 macOS 工作区中直接运行。
 
 - **多显示器混合 DPI 走路速度归一化**：`MovementSystem` 现在会按宠物当前所在 `walkArea.scaleRatio` 调整每帧移动距离，使主屏、副屏或不同缩放比例屏幕上的物理观感步速保持一致；新增 mixed-DPI 回归测试防止速度再次只按固定 renderer 像素推进。
+
 ### Security
+
 - **构建与推送敏感产物防泄露加固（中危修复 CWE-538）**：修改 `package.json` 的打包过滤规则显式排除 `.codex/`、`.agents/`、`security-scans/`、`tools/`、`scripts/` 等内部和构建辅助目录，确保 `app.asar` 发行包不泄露内部工作区或扫描产物；将 `security-scans/` 与 `.codex/` 从 Git 版本控制中解除跟踪并添加至 `.gitignore`；增强 `push.ps1` 和 `push.sh` 提交脚本，自动拦截暂存区中的敏感缓存目录。
 
 ## [0.8.4] - 2026-06-29
+
 ### Added
+
 - **可视化选肤弹窗规划方案**：在 `docs/plan/visual-skin-selector-plan.md` 中完成了轻量级可视化选肤窗口的架构设计与 MVP 规划。确定采用按需即用的“极速选图弹窗 (Spotlight / Gallery 模式)”方向，支持网格封面图预览、即点即换与失焦自动隐藏；并且明确规定该窗体在 Electron 属性（透明、无边框、浮动顶层）和前端 UI（磨砂玻璃面板、双层边框纹理、青金渐变底线）上必须与现有修仙状态窗口 (`statusWindow`) 保持严格对齐。
 
 ### Changed
+
 - **README 文档更新**：在 `README.md`、`readme_zh.txt`、`readme_en.txt` 和 `readme_ja.txt` 中补充了关于开发者个人分发、无法负担 Apple $99 证书年费而需要用户手动绕过隐私设置的声明，同时郑重承诺程序绝无恶意代码且已完全开源。
 - **互动对话气泡距离缩近**：将互动叠加层（亲亲、拥抱、双修等）对话气泡与图片之间的间距从 48px 缩减至 16px，使气泡更贴近人物头部，视觉关联更紧密。
 - **状态映射逻辑去重**：在 `SpriteView.js` 中提取统一的 `_resolveStateKey` 方法，收敛并复用了 `_resolveSpriteKey` 与 `_resolveResource` 之间重复的角色状态（饥饿、睡眠、行走、互动）映射逻辑。
@@ -724,6 +804,7 @@
 - **安全威胁模型状态同步**：更新 `docs/archive/qijiu-desktop-pet-threat-model.md`，标注 TH-01、TH-02、TH-03 已完成修复；记录 TH-04 为已确认可接受风险，并为 TH-05 补充暂缓修复原因与后续节流、写入体积限制、IPC 接口收敛加固方案。
 
 ### Fixed
+
 - **Release Preflight 说明文件校验修复**：将发布预检与安装包构建 workflow 中的中文说明文件引用从已废弃的 `readme.txt` 对齐为现有的 `readme_zh.txt`，避免 `Release Preflight` 在检查 Release 说明文件时误报缺失。
 - **主窗口关闭按钮可访问性样式补全**：在 `index.css` 中为 `.status-close` 按钮补充了缺失的 `focus-visible` 焦点样式（绿色高亮外发光），提升了状态面板操作在键盘导航时的可访问性，并在新增的 `indexCss.test.js` 中补充了针对性的单元测试。
 - **互动覆盖层气泡定时器清理**：在 `PetRenderer.js` 中新增 `_overlayBubbleTimers` 追踪覆盖层对话气泡的淡出与移除定时器，并在 `hideOverlay` 时显式清理，防止互动提前结束时残留定时器继续操作已销毁的 DOM 元素。
@@ -731,21 +812,26 @@
 - **测试期望值对齐与覆盖层单元测试**：修正 `petRenderer.test.js` 中互动气泡间距期望值（从已过期的 48 修正为实际代码中的 16），并新增对 `hideOverlay` 清理气泡及定时器的自动化测试，确保测试套件 100% 通过。
 
 ### Security
+
 - **第三方天气外部 HTTP API 响应数据值域强过滤与清洗 (TH-02 / SBP-002)**：在 `weatherSyncService.js` 中对 `resolveCityToCoordinates` 与 `fetchWeather` 拿到的 Open-Meteo 响应数据新增强类型归一化与物理值域范围过滤（如经纬度规范边界、地球合理温度区间及 WMO 天气代码 `[0, 99]` 值域校验），彻底屏蔽 DNS 劫持或公网 Wi-Fi 污染下恶意超长控制字符与畸形 Payload 的内存与 DOM 注入风险。
 - **远程升级包应用层完整性哈希硬校验 (TH-01 / SBP-001)**：在 `updateManager.js` 中新增 `verifyDownloadedPackageIntegrity()` 机制。当远程升级包下载完成且触发安装前，显式计算本地二进制文件的 SHA512 摘要（支持 Base64 与 Hex 双格式比对），并拦截不匹配或损坏的升级包，彻底阻断无签名更新机制下的流量劫持与恶意覆盖安装风险。
 - **子进程执行环境变量最小 PATH 白名单锁死 (SBP-003)**：在 `meetingDetector.js` 与 `activeWindowProvider.js` 中新增 `getSafeChildProcessEnv()` 约束，在调用 `execFile` 执行底层探测命令时显式注入受控的 `PATH` 环境白名单，进一步巩固后台扫描服务的执行边界安全。
 - **后台扫描子进程绝对路径锁死 (TH-03)**：在 `meetingDetector.js` 与 `activeWindowProvider.js` 中将底层命令（`pgrep`、`tasklist`、`netstat`、`powershell.exe` 等）调用统一绑定至系统绝对路径，彻底封锁本地 PATH 劫持攻击路径，并落地项目安全威胁建模报告文档。
 
 ## [0.8.3] - 2026-06-25
+
 ### Added
+
 - **Playwright Electron QA 流程**：新增隔离的 `npm run qa:electron:smoke` 命令，用于可重复地运行 Electron 冒烟检查，避免占用真实桌宠用户配置目录。
 - **桌宠可见性诊断**：通过 preload API 和 renderer 调试状态暴露 QA 可读的可见性状态，使 Playwright 能区分正常显示、手动隐藏、会议自动隐藏和番茄钟隐藏。
 - **QA 文档**：在 `docs/structure.md` 中记录隔离的 Playwright Electron 验证流程。
 
 ### Security
+
 - **主进程安全加固**：修复了 `main.js` 中因动态属性访问和路径拼接可能导致的潜在对象注入与路径遍历风险。通过对 `skinId` 和 `locale` 增加白名单校验，并对皮肤目录扫描路径进行严格的净化与边界检查，提升了应用的安全性。
 
 ### Fixed
+
 - **皮肤扫描与排序逻辑修复**：修复了在安全加固过程中引入的 `scanAvailableSkins` 函数返回类型错误，导致皮肤设置无法持久化的问题。同时修正了排序比较逻辑，确保皮肤菜单顺序严格遵循预设定义。
 - **Playwright QA 配置隔离修复**：修复 Electron 冒烟检查只隔离 Chromium profile、未强制隔离 `electron-store` userData 的问题，避免 QA 实例覆盖真实 `config.json` 中的皮肤等用户配置。
 - **状态面板文本溢出修复**：修复了状态窗口在英文语言下，标签文本（如 Affection）过长导致与右侧数值进度条发生重叠的问题；通过覆盖并取消 `.stat-label` 的固定宽度，使其在 Grid 布局下能够自适应内容长度。
@@ -753,17 +839,21 @@
 - **行走动画精确对齐**：通过脚本精细计算 Bounding Box，对 `animal_ears/shenjiu` 的步行序列帧进行了严格的水平居中处理，彻底修复了因左右留白不一致导致的行走动画横向不自然抖动问题。
 
 ### Changed
+
 - **右键菜单可读性优化**：提升透明桌面窗口上右键菜单的对比度，并通过淡灰斜纹和状态条让禁用菜单项在保持可读的同时更明确地呈现为暂不可用。
 - **皮肤处理流程文档更新**：在 `docs/skin-pipeline-guide.md` 中补充了“行走动画帧必须严格水平居中”的规范要求，防止人物位移时产生抖动。
 
 ## [0.8.2] - 2026-06-24
+
 ### Added
+
 - **动作队列机制**：新增极简动作队列以处理极限时间差导致的指令丢失问题。当用户右键打开菜单时，若桌宠刚巧触发其他社交互动（`isBusy` 被占用），用户的指令（如喂食）不再被直接拒绝，而是会转变为优雅挂起，待互动动画结束后即刻无缝衔接执行。
 - **补充测试覆盖率**：为 `NurtureSystem`、`SpriteView`、`WindowAwarenessSystem`、`ContextMenu`、`DialogBubble`、`PetRenderer` 和 `updateManager` 增加聚焦单元测试，使 `node --test --experimental-test-coverage` 的总体行覆盖率提升到 92% 以上。
 
 - 新增 `docs/plan/ui-optimization-proposal-plan.md`，记录桌宠 UI 优化提案，覆盖面板分层、右键菜单扫读、角色化状态窗口、工具窗口降噪、本地化可靠性、动效层级和设计 Token 收敛建议。
 
 ### Fixed
+
 - **动画对齐修复**：重新裁切并转换 `animal_ears` 皮肤下沈九的步行序列帧，修复因为边距不一导致的动画抖动问题。
 - **图片加载失败的回退机制修复**：修复了当宠物图片（或头像）加载失败时，浏览器渲染截断的 `alt` 文本（如显示残缺的“沈”字）并导致默认渐变背景失效的问题；现在会在 `onerror` 时主动销毁损坏的图片节点并使用角色的默认 Emoji（🪭/🍵）进行渲染，完美兼容现有的 CSS 兜底机制。
 - **用户指令与自发互动冲突导致的失效问题**：彻底修复了在极限时间差操作下（菜单处于打开状态但桌宠由于距离足够突然触发互动），此时点击“喂食/打坐”等动作，会因为底层 `isBusy` 检查拦截而导致动作静默失败、用户反馈完全丢失的 Bug。
@@ -773,6 +863,7 @@
 - **P0 文案与乱码审计**：修复 `pomodoro.html`、`city-setting.html`、`index.html` 中 HTML fallback 文案与 i18n 字典不一致的问题；为 `status.html` 的 `<title>` 和 footer 添加 `data-i18n` 属性使其支持多语言热切换；在 i18n.js 三语字典中新增 `statusFooter` key；新增 `i18nKeyCompleteness.test.js` 确保 zh/en/ja 三种语言的全部 UI key 完整覆盖且无乱码。
 
 ### Changed
+
 - **项目文档同步**：全面更新并对齐了 `docs/structure.md`，补充记录了近期新增的 CSS 样式文件（effects.css 等）、UI 组件（`WeatherParticleLayer.js`）、工具脚本（`run_trim.py`）以及皮肤素材目录（`animal_ears`），确保架构文档与代码仓库现状保持 100% 一致。
 - **台词文本微调**：将岳七喂食时的一处对话文本从“清秋，尝尝这个灵果。”优化为更自然简练的“清秋，尝尝这个。”，并同步更新了英语和日语的对应翻译。
 - **皮肤素材处理工具优化与 `animal_ears` 修复**：修改 `tools/trim_sprites.py`，移除了破坏性的 `remove_white_bg` 逻辑（防止掏空人物身上的白色像素）；新增 `tools/run_trim.py` 分组批量处理脚本，按动画分组精准切除多余透明边距并归一化画布；彻底修复 `animal_ears` 皮肤因为白边过大导致的显示偏小问题，使其在 `SkinManager.js` 的 `1.08` 倍缩放配置下，达到与 `birds` 完美对齐的视觉尺寸。
@@ -781,7 +872,9 @@
 - **§7 动效整理与无障碍适配**：根据评估与用户反馈，确定跳过该项的无障碍减弱动效适配（对未开启减弱动效的普通用户无影响，且本软件尚未公开发布）。
 
 ## [0.8.1] - 2026-06-22
+
 ### Added
+
 - 雨雪天气粒子层：新增 `WeatherParticleLayer`，根据 renderer 的天气状态创建有上限的全局雨滴/雪粒子，并在天气切换、隐藏桌宠或禁用天气时清理节点。
 - 天气特效 DevTools 调试入口：新增 `testWeatherClear()`、`testWeatherCloudy()`、`testWeatherRain()`、`testWeatherSnow()`、`testWeatherNight()`、`clearWeatherEffect()` 和 `testWeatherEffects()`，方便开发者在 Console 中模拟晴、阴、雨、雪和夜间氛围。
 - 提升天气视觉可见度并 bump renderer 资源版本号，避免 Electron 复用旧的 `effects.css` / `app.js` / `debug.js` 缓存导致 Console 调试时看不到新效果。
@@ -791,18 +884,21 @@
 - 雨雪效果在鼠标靠近桌宠、拖拽或右键菜单打开时自动淡出，避免影响右键点击和菜单操作。
 
 ### Fixed
+
 - **天气地名解析数据截断修复**：在 `weatherSyncService.js` 中显式设置 `res.setEncoding('utf8')`，彻底避免主进程通过 Open-Meteo Geocoding 接口获取含有双字节汉字（如城市名）时，因 chunk 切分导致的乱码或解析失败风险。
 - **天气请求失败后缩短重试等待**：网络请求失败时，天气缓存的有效期由整个刷新周期（最长 60 分钟）缩短为固定的 10 分钟（`FALLBACK_TTL_MS`），使短暂断网或超时后最多等 10 分钟即可自动恢复真实天气数据，而不必等满完整轮询周期。
 - **天气缓存过期回归验证补强**：新增 fake clock 自动测试，覆盖成功天气缓存过期后的重新请求，以及失败 fallback 缓存超过 `FALLBACK_TTL_MS` 后的重试恢复，避免缓存过期场景依赖手动等待验证。
 - **`temperatureBand` 字段修复**：`WeatherAwarenessSystem.getCurrentState()` 此前将原始摄氏度数值（如 `21.6`）直接透传给 renderer，违反了 payload 数据合约中"温度只进入粗粒度区间"的约定。现已修正为统一转换为标签字符串（`cold` / `cool` / `mild` / `warm` / `hot`），不再暴露精确温度值。
 
 ### Changed
+
 - **走路弹跳动画幅度收敛**：将行走状态下图片的横向与纵向缩放范围统一收敛到 `0.98` - `1.02`，减少压缩拉伸幅度，让步行动画更轻柔稳定。
 - **三语说明与 README 文档更新**：在 `README.md`、`readme.txt`、`readme_en.txt` 和 `readme_ja.txt` 中全面补充了“天气感知与时空同步”系统的说明段落，清晰解释了基于本地时间的时段切换氛围、可选的实时天气感知功能，以及托盘菜单中新增的开关与城市配置入口。
 
-
 ## [0.8.0] - 2026-06-19
+
 ### Added
+
 - **本地时段感知与作息系统 (Offline MVP)**：新增 `WeatherAwarenessSystem.js`，实现五分段本地时段计算 (`morning`, `day`, `dusk`, `evening`, `night`)。
   - **无副作用休眠表现**：当处于深夜 (`night` 00:00 - 04:59) 且状态为 `idle` 时，`SpriteView` 自动映射到睡觉贴图，不触发任何真实养成数值消耗与惩罚。
   - **夜间惰性移动与互动**：在深夜时段，移动系统有 70% 概率不走路并加倍发呆时长；互动系统有 50% 概率拒绝主动双人互动，但仍保留玩家手动拖拽和指令干预能力。
@@ -826,10 +922,12 @@
   - **架构决策记录**：新增 [ADR-039](docs/decisions/ADR-039-city-setting-ui-window.md) 记录城市设置 UI 窗口的安全隔离与架构设计。
 
 ### Changed
+
 - **托盘菜单架构重组与分类优化**：移除了之前过于零碎的分割线，将托盘菜单的所有功能按“独立功能/窗口”、“桌宠交互与控制”、“环境感知与自动化”、“系统与应用设置”以及“退出与版本”五大逻辑区块进行了重新聚合与排版，提升了设置项的视觉动线和查找效率。
 - **天气候选功能边界**：更新 [feature-ideas-plan.md](docs/plan/feature-ideas-plan.md)，将天气 / 时空同步标记为已拆分；在 [time-weather-sync-plan.md](docs/archive/time-weather-sync-plan.md) 补充 Open-Meteo 中国大陆可达性不保证、天气 provider 可替换、性能预算、失败降级和不新增逐皮肤天气素材的约束。
 
 ### Fixed
+
 - **城市设置窗口英文布局与唤起修复**：修复英文界面 `Confirm` 按钮文字溢出边框的问题；同时在城市设置窗口被任务栏重新激活时短暂提升层级并抬到前台，随后恢复普通窗口层级，避免空输入后切走再点任务栏图标时窗口留在后方。
 - **补齐白天与深夜时段台词及触发优先级**：修复了原逻辑中完全遗漏 `day` (白天 11:00-17:00) 时段专属台词分支，以及 `night` (深夜) 缺乏专属台词导致 100% 退回普通闲聊的 Bug，并在中英日三语 `i18n.js` 中补齐了相关文案；同时调整了时段问候的触发优先级，使其即使在宠物因离线衰减陷入饥饿/低心境状态时，依然有概率触发（如早安问候），修复了早晨打开桌宠时因状态低迷而完全屏蔽时段问候的问题。
 - 修复天气同步在 Zscaler/企业证书环境下 geocoding 请求失败的问题：主进程优先使用 Electron `net` 请求 Open-Meteo，并保留 Node `https` 作为测试/非 Electron fallback。
@@ -845,11 +943,14 @@
 - **城市设置状态泄漏修复**：修复了在“修改城市” UI 中输入新城市名后，如果此前天气同步处于关闭状态会被意外强行开启的 Bug。此问题源于 IPC 中为了触发地名验证而临时设置了 `enabled: true` 却错误地将其持久化。现已在保存前严格重置回用户的真实状态偏好。
 
 ## [0.7.0] - 2026-06-18
+
 ### Added
+
 - **轻量番茄钟 MVP**：新增托盘入口、独立 `pomodoro.html` 番茄钟窗口、`PomodoroSystem` 倒计时状态机和安全 preload IPC。用户可输入专注分钟数，窗口默认置顶且可取消置顶；专注期间桌面宠物临时隐藏并在窗口内显示两只静止修炼宠物，完成后显示温和鼓励台词。
 - **番茄钟测试覆盖**：新增倒计时状态机、番茄钟窗口结构、托盘入口、IPC 合约和 preload API 测试，覆盖上次时长 fallback、置顶切换通道、窗口 sandbox/CSP 和宠物隐藏恢复边界。
 
 ### Changed
+
 - **番茄钟修炼画面切换**：保留初始页两张单人打坐图；倒计时开始后改用当前皮肤的 `cultivate.webp` 单张组合图并移除角色名；静修圆满后改用 `kiss.webp`。
 - **番茄钟提示文案精简**：移除番茄钟窗口中“上次时长会自动记住 / Previous duration is remembered / 前回の時間を自動で記憶します”的辅助提示，保留上次时长自动填入行为但不再显示说明文字。
 - **番茄钟计划与架构文档同步**：更新 [cangqiong-pomodoro-plan.md](docs/archive/cangqiong-pomodoro-plan.md)、[structure.md](docs/structure.md) 和 [ADR-037](docs/decisions/ADR-037-lightweight-pomodoro-companion.md)，记录 MVP 范围、UI 设计规格、隐私边界、窗口生命周期和不检查前台窗口/URL/进程的约束。
@@ -862,13 +963,16 @@
 - **番茄钟 README 说明同步**：更新 `README.md`、`readme.txt`、`readme_en.txt` 和 `readme_ja.txt`，按真实托盘菜单补充“苍穹静修 / 闭关中 N 分钟 / 静修圆满”等三态入口说明，并将日语功能描述改为更自然的 `ポモドーロタイマー`。
 
 ### Fixed
+
 - **番茄钟置顶切换层级修复**：修复番茄钟窗口取消置顶后会立刻躲到其他窗口下面、导致无法再次点回置顶的问题；现在切换置顶状态时会保持窗口可见并重新抬到前台，按钮状态会即时反馈，新打开的番茄钟窗口也会恢复默认置顶。
 - **番茄钟托盘菜单互斥逻辑完善**：修复了番茄钟运行期间，托盘菜单中的“暂停步行 / 恢复步行”选项未被正确禁用的问题，避免用户在此期间手动操作导致的底层暂停状态（isPaused）冲突。
 - **番茄钟窗口置顶功能修复**：修复了点击“置顶”按钮后鼠标一直转圈且未能真正置顶的问题。通过对齐 `pomodoroWindow.js` 与 `preload.js`、`main.js` 中的 IPC 接口调用，确保了 `togglePin` 状态的正确传递和窗口 AlwaysOnTop 属性的实时生效。
 - **番茄钟无边框窗口悬停提示修复**：修复了由于 Electron 无边框透明窗口导致 HTML 原生 `title` 悬停提示无法显示的问题。新增了基于 CSS 磨砂玻璃质感和 JS 动态定位的自定义 Tooltip 悬停提示组件，确保置顶（`pomodoroPin` / `pomodoroUnpin`）、关闭及增减按钮的提示信息在悬停时能正确渲染展示。
 
 ## [0.6.4] - 2026-06-16
+
 ### Added
+
 - **第三套皮肤“猫兔七九·紫萤”**：
   - 新增了 `src/assets/animal_ears/` 资源目录，通过 FFmpeg padding 缩放策略维持原始图片比例，避免人脸变宽。
   - 源文件存档于 `docs/source-assets/animal_ears/`。
@@ -877,6 +981,7 @@
 - **托盘版本号显示**：在托盘菜单底部新增带图标的禁用版本号行，方便 macOS 用户手动更新前快速确认当前安装版本；日语文案使用 `現行版`，更贴合修仙题材的古风气质。
 
 ### Changed
+
 - **README 与三语说明同步实际托盘菜单**：更新 `README.md`、`readme.txt`、`readme_en.txt` 和 `readme_ja.txt`，按 `main.js` 实际托盘菜单顺序和 `src/data/i18n.js` 中日英文案统一状态面板、切换屏幕、久坐提醒、界面感知、语言、开机启动、检查更新、开发者工具、退出和版本号等菜单项说明。
 - **跨平台换行配置**：新增 `.gitattributes` 固定文本文件使用 LF，并在 [git-workflow.md](docs/git-workflow.md) 记录 Windows、WSL 和 macOS 新机器建议执行的 Git 配置，减少换行符导致的全仓库 modified 噪音。
 - **文档维护与 ADR 格式校验**：将 [ADR-036](docs/decisions/ADR-036-cp-interaction-anti-overlap.md) 统一为项目要求的 ADR 标题格式，收紧 `scripts/fix_adrs.py`，避免标题规范化时吞掉空行，并同步保持当前计划文档与已归档、已验证工作一致。
@@ -884,8 +989,8 @@
 - **macOS 低心境透明度调整**：在 macOS 上由于 Electron 透明窗口与系统混合渲染的差异，低心境下的半透明角色可能显得过于透明难辨。现已在 `preload.js` 中暴露 `platform` 并由 `app.js` 为 `document.body` 附加平台类，单独针对 macOS 调整了 `moodFade` 动画的 `opacity` 范围（从 `0.8 - 0.5` 优化至 `0.85 - 0.6`），防止其过高透明度，实现更和谐的视觉还原。
 - **macOS 未签名发布流程加固**：调整 Build Installers workflow 的 macOS 发布顺序，先本地构建未签名 DMG/ZIP 并校验 `七九爱宠.app` 外层中文应用名、`DeskPet` 包内可执行文件名和 `CFBundleExecutable`，校验通过后才上传 Release 资产，避免坏包在检查前进入 GitHub Release。
 
-
 ### Fixed
+
 - 修复宠物位于任务栏附近时右键菜单会被任务栏遮挡的问题；菜单现在会限制在当前可行走区域内，并在底部边缘宠物的右上方以更紧凑的间距展开。
 - 规范化 `animal_ears` 源图和运行时精灵图边框，使 Cat & Bunny Qijiu 不再比 default 和 birds 皮肤明显偏小。
 - 转义 Electron 托盘菜单标签中的字面量 `&`，使英文皮肤名如 `Cat & Bunny` 能正确显示 `&` 字符。
@@ -894,27 +999,34 @@
 - **任务栏打招呼防交叠**：修复任务栏/Dock 边缘平台上打招呼或 CP 互动时，边界夹取把两只桌宠重新压回重叠的问题。现在夹取后会保持至少一个宠物宽度的水平间距。详见 [ADR-036](docs/decisions/ADR-036-cp-interaction-anti-overlap.md)。
 
 ## [0.6.3] - 2026-06-09
+
 ### Added
+
 - **Outlook/Teams 日程提醒规划**：新增 [outlook-teams-calendar-reminder-plan.md](docs/plan/outlook-teams-calendar-reminder-plan.md)，记录基于 Microsoft Graph 读取 Outlook 日程、识别 Teams 会议链接并由桌宠触发低打扰提醒的 MVP 方向；明确主进程认证与 Graph 调用边界、最小权限策略、轮询优先于 webhook 的取舍、任务拆分、风险和 Not Doing 范围。
 - **会议自动隐藏 MVP**：新增 `meetingDetector.js` 和 `tools/measure-meeting-udp.js`，主进程会低频检测已知会议应用进程及 UDP 端点数量；当前 Windows Teams 实测阈值为单进程 UDP `>= 5` 且连续 2 次命中时自动隐藏桌宠，低于阈值持续 15 秒后恢复。手动隐藏状态与会议自动隐藏状态分离，用户手动隐藏的桌宠不会在会议结束后被自动显示。新增 [ADR-035](docs/decisions/ADR-035-meeting-auto-hide.md) 记录隐私边界和检测取舍。
 
 ### Changed
+
 - **好感度自然衰减机制**：增加了好感度随时间自然消耗的逻辑，设定为每 2 小时下降 1 点（每天下降 12 点）。该衰减同样适用离线结算，增加桌面宠物的真实陪伴感，长线离线后好感可能会清零，但正常的互动（如摸头）可以轻松恢复。
 - **Spec-driven plan alignment**: Updated the active `docs/plan/` implementation plans with `Objective`, `Commands`, `Project Structure`, `Code Style`, `Boundaries`, `Success Criteria`, and `Testing Strategy` sections so future implementation work can follow the spec-driven workflow consistently.
 - **宗门任务经济系统计划补强**：更新 [zongmen-task-todo-plan.md](docs/plan/zongmen-task-todo-plan.md)，明确 MVP 暂不实现商店 UI，但先定义灵石产出边界、未来消费方向、价格尺度、经济健康指标和 `rewardVersion` 等存档字段，避免只开放奖励获取导致后续通货膨胀。
 - **Electron 安全加固**：主宠物窗口、状态窗口和更新进度窗口均显式启用 renderer `sandbox`；更新进度窗口从 `data:` HTML、内联脚本和 `executeJavaScript` 改为本地 HTML/CSS/JS 加最小 preload IPC 通道，保持可见下载进度的同时收紧 CSP。
 
 ### Fixed
+
 - **会议检测 tasklist 权限降级**：修复 Windows 环境中 `tasklist /fo csv /nh` 返回 `Access denied` 时，会议自动隐藏检测每 5 秒刷 `Meeting detector scan failed` 的问题。现在会回退到 `powershell.exe Get-Process` 仅查询已知会议应用进程，再继续用 `netstat` 统计 UDP 端点。
 - **界面感知窗口边缘续走**：修复活动窗口长时间不变化时 renderer 侧窗口平台 TTL 过期，导致宠物坐到窗口上边缘后很少继续沿边缘走的问题。主进程现在会对未变化的活动窗口 payload 做低频续期，移动系统也会在宠物已经站在活动窗口上边缘时按驻留概率继续沿当前边缘选点。
 - **分享食物低饱腹保护**：修复岳七饱腹低于 5 时仍可能触发“分享食物”并继续投喂沈九的问题。现在分食会先检查岳七是否足够支付 5 点饱腹成本；不足时跳过该互动，双方数值和状态保持不变。
 - **CP 互动身体交叠修复**：修复了桌宠在触发互动（如打招呼）时如果恰好处于同一坐标（例如被拖拽到一起，或冷却结束时刚好重合）会导致身体图像严重交叠的 Bug。现在互动触发瞬间会动态计算两者水平距离，过近时会智能拉开并重新确保相对朝向，同时限制在屏幕边界内。新增 `ADR-036` 并添加了相关单元测试。
 
 ## [0.6.2] - 2026-06-08
+
 ### Added
+
 - **UI 性能与视觉还原升级**：新增及更新了 [ADR-034](docs/decisions/ADR-034-ui-performance-and-visual-upgrades.md) 记录。恢复了 `filter: drop-shadow()` 以实现严格贴合小人边缘的精致发光效果；为彻底解决其带来的 CPU 占用飙升问题，去除了发光层的缩放及透明度动画，采用 0 占用的完全静态渲染。同时修复了饥饿/打坐状态下角色变透明的 Bug，确保“身体变半透明”的视觉反馈严格保留给“心境低落”这一设定。另外增加了右键菜单和面板按钮的物理按下触感（Active State），升级了状态面板的玻璃边缘折射质感，并修复了状态条数值跳变导致的微弱抖动（改用等宽字体与回弹动画曲线）。
 
 ### Changed
+
 - **休息玩法区分调整**：将右键“休息”从单纯恢复 30 点灵力，调整为恢复 10 点灵力和 15 点心境，并继续消耗 10 点饱腹度，让休息更偏向安抚低心境，和打坐修炼的纯灵力恢复形成区别。
 - **AI 智能体研发规范升级**：在 `.geminirules` 和 `AGENTS.md` 的核心原则中强制增加 "Use Skills First"，要求 Agent 在执行代码或文档任务前必须主动加载相应的技能指南。
 - **文档规范性修复**：修复了 `ADR-034` 的格式，补充了缺失的 `Alternatives Considered`（替代方案考虑）章节，以严格遵守 `documentation-and-adrs` 技能标准。
@@ -927,30 +1039,38 @@
 - **前端工程化决策记录**：新增 [ADR-033](docs/decisions/ADR-033-frontend-ui-engineering-and-color-swap.md)，记录了基于组件的 CSS 拆分、Design Tokens 的引入以及角色主题色的互换策略。
 
 ### Removed
+
 - **本地打包更新测试配置**：从项目根目录移除了 `electron-builder.update-test-new.yml` 和 `electron-builder.update-test-old.yml`（已移动归档）。
 
 ### Fixed
+
 - **彻底修复长时间休眠后小人神秘消失的 Bug**：修复了在 macOS 或强力休眠环境下，因底层高精度计时器时钟回拨或跳跃导致 `deltaMs` 为负数或 0，进而在计算移动向量时引发 `0/0` 导致坐标变成 `NaN` 的严重 Bug。通过在 `app.js` 的 `gameLoop` 中强力拦截 `<=0` 和 `NaN` 的时间跳跃，并在 `MovementSystem.js` 距离计算中增加 `dist === 0` 的零距离除数保护，彻底杜绝了因底层时钟异常引起的坐标崩溃与渲染消失问题。
 
 ## [0.6.1] - 2026-06-04
+
 ### Added
+
 - **IPC 返回契约决策记录**：新增 [ADR-032](docs/decisions/ADR-032-ipc-result-shape.md)，记录新增和迁移后的 IPC handler 优先使用 `{ success, data }` / `{ success, error }` 结果对象，以及既有广覆盖接口渐进迁移的兼容策略。
 - **键盘活动感知计划**：新增 [keyboard-activity-awareness-plan.md](docs/plan/keyboard-activity-awareness-plan.md)，规划仅基于键盘活动节奏影响宠物行为的实现路径，明确不引入用户皮肤导入功能，并记录主进程活动观察、preload 安全订阅、renderer 行为系统、移动/互动降噪、隐私边界与 MVP 切分。
 
 ### Fixed
+
 - **Codex 临时目录误提交修复**：从 Git 索引移除误提交为 gitlink 的 `.codex/tmp-baebae-pet`，恢复 `git submodule status` 正常执行，并在 `.gitignore` 中新增 `.codex/tmp-*/` 防止临时工作目录再次入库。
 - **IPC 边界加固**：在渲染进程输入触达主进程行为前，校验鼠标穿透、macOS 显示器迁移、状态窗口尺寸和皮肤切换等 IPC 参数。
 - **编码检查说明**：确认 README、package、preload 和 changelog 文本均以 UTF-8 正常存储；PowerShell 可能因控制台编码显示乱码，后续不要仅凭终端显示结果重写项目文本。
 - **macOS 睡眠模式数值不衰减**：修复了 Mac 进入睡眠模式后桌宠属性（饥饿/灵力/心境）不衰减的 Bug。根因：macOS 的 `performance.now()` 在睡眠期间冻结，导致游戏循环的 `deltaMs > 60000` 检测永远不触发。修复方案：利用 Electron `powerMonitor` 的 `suspend`/`resume` 事件，在主进程记录 `Date.now()` 墙钟时间戳，唤醒后通过 IPC 通知渲染进程用真实时间差结算离线衰减。与原有的 Windows 帧间隔检测路径共存，互不干扰。更新 [ADR-019](docs/decisions/ADR-019-handling-time-jumps-after-system-sleep.md) 补充双轨策略说明。
 
 ### Changed
+
 - **IPC 返回契约统一起步**：新增统一 IPC 成功/失败结果 helper，并将 `set-current-skin` 迁移为 `ipcMain.handle` / `ipcRenderer.invoke`，成功返回 `{ success: true, data: { skinId } }`，校验和内部错误返回结构化 `error`；`saveData`、`loadData` 等广覆盖接口保持既有兼容形状。
 - **Preload 订阅清理函数**：所有暴露的 `window.electronAPI.on*` 订阅现在都通过共享 preload helper 返回 cleanup 函数。
 - **安全决策记录补充**：在 [ADR-014](docs/decisions/ADR-014-electron-security-hardening.md) 中补充 IPC 边界输入校验和 preload 订阅生命周期约束。
 - **Release 移除源码归档**：在 Build Installers workflow 的 Windows 和 macOS 两个 job 中各新增一步，使用 `gh release delete-asset` 自动删除 GitHub 为每个 Release 自动附加的 `Source code (zip)` 和 `Source code (tar.gz)` 归档，使发布产物仅包含安装包和说明文件。
 
 ## [0.6.0] - 2026-06-02
+
 ### Added
+
 - **久坐提醒 MVP**：新增 `breakReminderService.js` 和 `presentationGuard.js`，实现基于 `powerMonitor.getSystemIdleTime()` 的低频采样久坐提醒。默认每 60 分钟提醒一次，空闲 5 分钟自动重置。macOS 不做全屏检测，Windows 全屏/演示模式下延后 60 秒重试。
   - 托盘菜单新增开关和间隔选择（30/45/60/90/120 分钟），配置通过 `electron-store` 持久化。
   - 提醒触发时两个小人瞬移到主显示器中心面对面，显示随机对话气泡（中/英/日各 5 句×2 角色），20 秒后自动消失或点击小人提前关闭。
@@ -959,6 +1079,7 @@
   - 新增 41 项自动化测试覆盖计时、空闲重置、演示延后、配置归一化和跨层集成。
 
 ### Changed
+
 - **久坐提醒文档补充**：在 `readme.txt`、`readme_en.txt` 和 `readme_ja.txt` 中补充久坐提醒功能和托盘控制说明，包括提醒间隔选项、隐藏时不补弹以及空闲重置行为。
 - **久坐提醒三语文案统一**：对齐三种语言中的久坐提醒标签和对话文案，使其与当前 i18n 用词保持一致。
 - **初始发呆时间配置化**：启动时岳七和沈九的初始发呆计时器现在统一使用 `CONFIG.IDLE_DURATION_MIN/MAX`，不再分别使用两套硬编码随机范围。
@@ -966,6 +1087,7 @@
 - **托盘菜单与文档优化**：将 macOS 专属的“切换屏幕”选项调整至托盘菜单上半部分（“重置位置”下方）；为 `README.md` 补齐了“久坐提醒”与“界面感知”功能的详细说明，并统一了 `readme.txt` 中托盘菜单项的排版格式。
 
 ### Fixed
+
 - **macOS 多显示器热拔插与跨屏迁移修正**：修复了在桌宠运行期间插入外接显示器时，因 macOS/Electron 偶尔漏报或延迟触发 `display-added` 事件，导致主程序未能及时识别新屏幕的问题。通过在“活动窗口感知”循环中加入降级轮询检测（Fallback Polling），确保热插拔后托盘菜单能正确恢复“切换屏幕”选项，并使桌宠在走到新屏幕边界时能够正确触发跨屏迁移，不再走入未渲染的虚无区域。
 - **macOS 多显示器迁移修正**：让边缘自动迁移把 `WALK_TARGET_MARGIN` 计入触发范围，避免宠物正常行走时永远到不了 5px 边缘阈值；补充相邻显示器选择回归测试，并移除多屏适配路径的调试日志。
 - **恢复 macOS 多显示器支持**：修复了因代码合并丢失的 macOS 多显示器单屏迁移功能。恢复了通过拖拽至屏幕边缘跨屏，以及通过托盘菜单“切换屏幕”选项在不同显示器间迁移桌宠的能力，并解决了因原实现中坐标偏移导致的闪回问题。
@@ -974,12 +1096,16 @@
 - **安全性修复**：修复 `main.js` 中的潜在路径遍历漏洞（增强 `scanAvailableSkins` 的路径校验）与 XSS 跨站脚本风险（将更新进度窗口的动态数据流从 HTML 字符串插值重构为完全静态 HTML 加安全的 `executeJavaScript` 调用）。
 
 ## [0.5.1] - 2026-05-29
+
 ### Changed
+
 - **三语用户说明更新**：在 `readme.txt`、`readme_en.txt` 和 `readme_ja.txt` 中补充界面感知/Realm Awareness/境界に乗る的托盘菜单入口与行为说明，明确桌宠会感知活动窗口、任务栏或 Dock 的边缘。
 - **CP 互动心境收益对等调整**：将所有 CP 互动中七哥（岳七）的心境收益统一调整为与小九（沈九）相同：分享食物 `+3`，一起修炼 `+5`，亲亲 `+10`，拥抱 `+8`，打招呼 `+1` 不变。
 
 ## [0.5.0] - 2026-05-29
+
 ### Added
+
 - **窗口感知 MVP**：新增主进程活动窗口 provider、面向渲染进程的安全 IPC 订阅、渲染进程 `WindowAwarenessSystem`，以及移动目标接入，使 idle 状态下的桌宠可以走到 Windows 当前活动窗口顶部边缘。
 - **任务栏/Dock 平台走动**：从显示器 `bounds/workArea` 推导底部横向任务栏平台，并通过 `screen-info` 传给渲染进程，使桌宠在没有窗口平台优先目标时可以低频走到任务栏上边缘停留；解除 `win32` 限制，**正式支持 macOS 底部 Dock 平台感知**；DevTools 新增 `debugTaskbarPlatforms()` 和 `testTaskbarAwareness()` 调试入口。
 - **表面感知托盘开关**：Windows 和 macOS 的托盘菜单均提供该开关（在 macOS 上，因活动窗口感知仍处于兜底不可用状态，该开关实际用于控制是否在 Dock 上行走）；Linux 等其他平台显示不可用兜底文案；DevTools 新增 `debugWindowAwareness()` 调试入口。
@@ -987,6 +1113,7 @@
 - **修仙状态面板彩蛋**：在状态面板右下角新增了一行不显眼的白色加粗半透明英文水印“Make QiJiu Great Again!”，提升了趣味性。
 
 ### Changed
+
 - **移动目标选择**：`MovementSystem` 现在可通过 `setSurfacePlatforms()` 接收活动窗口平台和任务栏平台；窗口平台优先，任务栏/Dock 平台低频出现。
 - **任务栏与活动窗口边缘驻留**：小宠物如果走到了任务栏/Dock 或活动窗口上边缘停下，在重新选择移动目标时会有 70% 的概率继续沿着当前边缘左右溜达，而不是立刻跳回到普通桌面。
 - **表面感知降级回退**：窗口感知数据过期、不可用、最小化、最大化、全屏或被关闭时，仍无缝回退到现有显示器 walk area 行为。
@@ -995,7 +1122,9 @@
 - **表面感知文案修仙化**：将中日英三语的“窗口感知”托盘文案统一修改为更具修仙代入感的“界面/境界感知”（中文：界面感知，英文：Realm Awareness，日文：境界に乗る），避免在修仙游戏世界观中出现“UI”或“Window”等出戏的现代词汇。
 - **状态面板自适应排版**：将修仙状态面板底层的属性排版从固定宽度的 Flexbox 重构为 CSS Grid，并将状态标签列设为 `max-content`。这彻底解决了在中文和日文环境下（因标签字数较少）状态条左侧留白过多、显得短小的问题，使得任何语言下彩色状态条都能无缝撑满剩余空间并完美对齐。
 - **窗口感知验收与文档规范**：在 `docs/plan/window-awareness-plan.md` 中核对了所有自动化测试与手动验证项；并将 `ADR-030-window-awareness.md` 翻译为中文，统一项目文档语言规范。
+
 ### Fixed
+
 - **窗口感知内存压力**：将 Windows 活动窗口采样频率从 `3000ms` 降低到 `10000ms`，并将 renderer 侧窗口平台 TTL 延长到 `22000ms`，减少反复启动 PowerShell/User32 provider 的成本，同时让平台缓存稳定覆盖两个采样周期。
 - **窗口顶部平台循环**：当桌宠无法完整站在活动窗口顶部可见区域内时，跳过该窗口顶部平台；并将靠近屏幕顶部的过期窗口平台目标重新定向回普通可行走区域。
 - **窗口感知探测**：Windows 活动窗口采样现在会跳过本应用自己的前台窗口，并沿 z-order 继续查找后方窗口，使 DevTools 中执行探测时也能找到底下的外部窗口。
@@ -1005,25 +1134,29 @@
 - **状态面板底部裁剪修复**：将状态窗口向主进程发送动态高度调整的测量基准从内部的 `contentEl.scrollHeight` 修正为整块面板的 `panel.scrollHeight`，修复了面板新增底部元素后导致计算高度不足，从而在 `overflow: hidden` 限制下把圆角和底部文字“一刀切”的问题。
 - **测试稳定性修复**：在 `movementSystem.test.js` 中通过 mock `Math.random` 修复了偶发的窗口感知行走目标越界测试失败问题，保证 CI 自动化测试的绝对确定性。
 
-
 ## [0.4.3] - 2026-05-27
+
 ### Added
+
 - **macOS 托盘切换屏幕菜单**：多显示器环境下新增“切换屏幕”托盘子菜单，可手动将桌宠移动到指定屏幕，并标记当前所在屏幕。
 - **显示器窗口适配辅助模块**：新增 `displayFit.js`，用于合并 Electron 显示器变化事件、判断窗口 bounds 是否已匹配目标值，并在重新设置窗口大小前桥接 min/max 尺寸约束。
 
 ### Changed
+
 - **macOS 手动更新机制优化**：在无证书环境下，点击“检查更新”时，现在会先通过 GitHub API 获取最新版本，并在弹窗中清晰对比当前版本号与最新版本号。如果没有新版本，会提示“已是最新版本”。此外，在检查更新期间，托盘菜单会显示为“正在检查更新...”。
 - **CP 互动心境收益调整**：调整自动互动的双方心境收益分布；一起修炼为岳七 `+8`、沈九 `+5`，亲吻为岳七 `+2`、沈九 `+10`，拥抱为岳七 `+2`、沈九 `+8`。
 - **多显示器 ADR 更新**：补充 `ADR-022` 中托盘切换屏幕和显示器热插拔刷新等设计边界。
 - **项目结构文档更新**：补充 `displayFit.js`、显示器事件合并机制、测试覆盖和 `ADR-028` 索引。
 
 ### Security
+
 - **依赖安全审计与修复**：运行全量 `npm audit` 和生产依赖 `npm audit --omit=dev`，修复 dev 依赖链中的 `tmp <0.2.6` high 漏洞；复核后全量与生产依赖审计均为 `0 vulnerabilities`。见 [ADR-029](docs/decisions/ADR-029-security-audit-and-local-hardening.md)。
 - **DOM 注入面硬化**：将 `PetRenderer` 的动态宠物节点渲染从 `innerHTML` 改为 `document.createElement` / `textContent`，并新增测试防止回退到动态 HTML 拼接。
 - **脚本命令注入面硬化**：将 `scripts/convert_images.js` 中的 `ffmpeg` 调用从 shell 字符串改为 `spawnSync` 参数数组，避免带特殊字符的文件路径影响命令解析。
 - **本地密钥忽略规则补齐**：在 `.gitignore` 中补充 `.env.local`、`.env.*.local` 和 `*.key`，降低本地配置或私钥误提交风险。
 
 ### Fixed
+
 - **Electron 开发启动环境修复**：修复依赖同步后 `node_modules/electron/dist/electron.exe` 缺失导致 `npm run dev` 报 `Electron failed to install correctly` 的问题，重新安装 Electron 42.2.0 二进制并验证 `electron --version` 返回 `v42.2.0`。
 - **macOS 数位板连接后窗口和桌宠图片多次 resize**：修复连接数位画图板后，Electron 连续触发 `display-added` / `display-removed` / `display-metrics-changed` 导致主透明窗口和宠物视觉比例短时间多次变化的问题。现在显示器变化事件会先合并等待 `250ms`，只应用最后一次窗口适配；设置新 bounds 前会临时放宽 min/max 约束，完成后再锁回目标尺寸，避免 macOS/Electron 在旧约束和新 bounds 之间来回校正。见 [ADR-028](docs/decisions/ADR-028-coalesce-display-metrics-window-fit.md)。
 - **macOS 显示器热插拔菜单刷新**：显示器新增、移除或参数变化时同步刷新托盘菜单，避免“切换屏幕”列表继续使用过期的显示器信息。
@@ -1031,11 +1164,14 @@
 - **Windows 修仙状态窗口宽度自动增大**：修复状态窗口在 Windows 上打开后宽度持续增大的问题。根因是一个渲染→调整→渲染的反馈循环：`getBoundingClientRect()` 读到的宽度随父容器变化，每次 `setContentSize()` 后窗口变宽，`width: 100%` 的 panel 跟着变宽，导致下次测到的值更大，如此循环。修复方案：将 `.status-panel` 改为 `width: max-content`（panel 由内容驱动而非父容器），并改用 `panel.scrollWidth`（内容固有宽度，不随窗口变化）测量宽度，彻底打断反馈循环；同时保留 `min-width: 320px` / `max-width: 480px` 兜底，适应不同系统字体和 DPI 缩放。见 [ADR-027](docs/decisions/ADR-027-status-window-width-growth-fix.md)。
 
 ## [0.4.2] - 2026-05-26
+
 ### Added
+
 - **macOS 多显示器单屏迁移模式**：macOS 下桌宠主窗口改为覆盖当前显示器，并支持走到屏幕边缘或拖拽到相邻屏幕时迁移窗口，让桌宠在多屏环境中切换显示器时更稳定。
 - **多显示器相邻屏幕识别测试**：为相邻显示器查找逻辑补充右侧、左侧、负坐标、小间隙、无重叠和非法输入等回归测试。
 
 ### Changed
+
 - **项目结构文档更新**：重写 `docs/structure.md`，补齐当前目录树、主进程/渲染进程职责、皮肤、多语言、更新、多屏、测试覆盖和 ADR 索引说明。
 - **多显示器 ADR 更新**：补充 `ADR-022` 中 macOS 单屏窗口迁移模式、相邻屏幕识别、拖拽跨屏迁移等设计边界。
 - **性能优化**：移除 `PetRenderer` 中冗余的 `pet--flipped` DOM 类操作，减少无意义的重绘。
@@ -1044,22 +1180,27 @@
 - **文档中文化与内容更新**：将发布代码签名说明、代码审查报告、多显示器调试交接文档以及项目结构等相关文档翻译并更新为中文。
 
 ### Fixed
+
 - **macOS unsigned installer workflow**: Stop running unconditional `codesign --verify` on unsigned macOS build outputs, so x64 and arm64 unsigned packages no longer fail metadata validation after packaging.
 - **macOS 手动更新启动兼容性**：打包时保留外层 `七九爱宠.app` 名称，但将包内 `CFBundleExecutable` 改为 ASCII 的 `DeskPet`，避免覆盖安装后 Finder / LaunchServices 找不到中文可执行文件而表现为 Dock 图标跳动后无法加载；同时更新手动更新提示，要求用户先退出旧版本再替换应用。
 - **macOS 系统版本说明校正**：显式声明安装包最低支持 macOS 12.0，与 Electron 42 生成的 `LSMinimumSystemVersion` 保持一致，避免 macOS 11 用户误以为当前包可运行。
 - **macOS 发布流程保护**：在 Release Preflight 和 Build Installers 两个 GitHub Actions workflow 中增加 macOS 可执行文件元数据校验，防止 `CFBundleExecutable` 回退到中文文件名后仍被发布。
 
 ## [0.4.1] - 2026-05-25
+
 ### Added
+
 - 新增 DevTools Console 调试入口 `testGreet()`，可手动触发问候互动。
 - **第二套皮肤“鸟塑七九・凉拌仓鼠”**：
   - 新增了 `src/assets/birds/` 资源目录，图片均已转换为 256px WebP 格式。
   - 在 `src/data/i18n.js` 中增加了中/英/日多语言皮肤名称支持。
 
 ### Changed
+
 - **皮肤菜单排序逻辑优化**：`main.js` 中的皮肤扫描逻辑会强制确保 `default` 皮肤始终排在托盘菜单的第一位。
 
 ### Fixed
+
 - **固定角色朝向资源，移除图片镜像翻转**
   - 移除 `.pet--flipped` 对角色图片的 `scaleX(-1)` 镜像效果，避免任何状态下出现左右翻转。
   - 互动问候时改用对应方向行走素材的第二帧作为静态朝向图，确保两人面对面且不依赖图片翻转。
@@ -1069,7 +1210,9 @@
   - 在 `src/data/i18n.js` 中补充了中、英、日三种语言对应的 macOS 手动更新引导文案及按钮文本（`updateMacManualTitle` / `updateMacManualMsg` / `updateMacManualBtn`）。
 
 ## [0.4.0] - 2026-05-24
+
 ### Added
+
 - **macOS 原生支持**：
   - 在 macOS 运行时自动隐藏 Dock 图标 (`app.dock.hide()`)。
   - 支持 macOS 菜单栏托盘图标的原生单色模板图像 (`setTemplateImage(true)`)。
@@ -1083,6 +1226,7 @@
 - 新增 `electron-builder.update-test-old.yml` 和 `electron-builder.update-test-new.yml`，用于在不发布 GitHub Release 的情况下进行本地更新程序验证。
 
 ### Changed
+
 - 重构 `createTray`，使其在 macOS 下使用模板图像自动反色，同时在 Windows 下保留编程式位图绘制。
 - 在“检查更新”后立即显示专属进度窗口；在确认下载后，将其复用为基于百分比的下载进度窗口。
 - 通过注入 `updateProgressUi` 适配器，将 `updateManager.js` 与主进程进度窗口解耦，同时保留现有的结果对话框和托盘状态。
@@ -1090,62 +1234,79 @@
 - 新增 `docs/plan/window-awareness-plan.md`，记录窗口感知（window-awareness）特性的实现计划。
 
 ## [0.3.1] - 2026-05-22
+
 ### Changed
+
 - 将默认桌宠运行时图片资源从 PNG 切换为 256px WebP，并保留全套预加载策略以降低状态切换闪烁风险。
 - 调整发布打包配置，排除 docs、test、.github 和 dist，避免全分辨率备份素材进入安装包。
 - 扩展 Release Preflight 触发路径，让 src 资源和渲染代码变化也会自动触发发布预检。
 
 ### Fixed
+
 - 保留 SpriteView 图片加载失败时的 emoji fallback，避免回退内容变成文字占位。
 - 为默认 WebP 资源尺寸增加纯 Node 测试，避免 GitHub Actions 依赖 Python/Pillow 环境。
 
 ## [0.3.0] - 2026-05-21
+
 ### Added
+
 - **多语言支持 (i18n) 架构**：新增 `src/data/i18n.js` 作为统一的多语言字典，支持中文 (zh)、英文 (en) 和日文 (ja)。
 - **语言运行时热切换**：主进程增加向所有窗口广播 `locale-changed` 机制，右键菜单和系统托盘均能实时切换主窗口和状态面板语言。
 - **状态面板缓存重绘**：状态窗口监听 `locale-changed` 并使用 `lastRenderData` 立即更新现有属性面板上的多语言数值。
 - **多语言发布说明**：新增 `readme_en.txt` 和 `readme_ja.txt`，对齐 `i18n.js` 的英日界面词与 emoji，并让发布工作流校验、上传三种语言的说明文件。
 
 ### Changed
+
 - **气泡重叠与换行策略**：单人对话框气泡保持 `nowrap` 风格，双人互动气泡限制 `max-width: 130px`、启用 `pre-wrap` 向上增长，防止英文等长句重叠。
 - **状态栏对齐美化**：状态面板属性标签宽由 `72px` 增加至 `85px`，增加 `white-space: nowrap`，防止英文属性名（如 `Affection`）换行，使 UI 更加美观对齐。
 - **全局多语言适配**：清理并重构 `debug.js`、`updateManager.js` 中的硬编码中文，改用统一的翻译字典接口。
 
 ### Fixed
+
 - **托盘语言覆盖**：皮肤名称和托盘悬浮提示改为跟随当前语言切换。
 - **i18n 兜底安全性**：修复 `I18N` 全局缺失时兜底路径仍可能抛出 `ReferenceError` 的问题。
 - **更新弹窗测试覆盖**：补充真实翻译函数注入后的版本插值和错误详情前缀回归测试。
 
 ## [0.2.6] - 2026-05-20
+
 ### Added
+
 - **代码规范规则集**：根据 Karpathy 编程指南定制了适用于本项目的 `.geminirules` 开发规范规则文件。
 - **发布前文档校验**：在 Release Preflight 工作流中新增对 `readme.txt` 存在性的自动校验步骤，防止漏发说明文档。
 
 ### Changed
+
 - **Release 文档自动发布**：在 Build Windows Installer 工作流中增加了通过 GitHub CLI 自动向 GitHub Release 上传 `readme.txt` 的步骤，并同步将其打包进 Actions 构建 Artifacts。
 - **皮肤素材需求文档更新**：更新了 `docs/skin_assets_requirements.csv` 和 `.xlsx`，补充了沈九吃太撑互动的 `throwup.png` 资源需求及双人定位说明。
 
 ### Fixed
+
 - **依赖安全漏洞修补**：通过 `npm audit fix` 升级了项目依赖库，修复了 Electron 等 13 个已知的安全漏洞。
 - **IPC 数据存储键校验**：在主进程数据持久化接口中增加了白名单校验，限制可读写的存储键值，增强了进程间通信的数据安全性。
 
 ## [0.2.5] - 2026-05-19
+
 ### Added
+
 - `shareFood` 互动新增吃太撑分支：当沈九饱腹 `+10` 后超过 100 时，互动图改为 `throwup.png`。
 - 调试入口新增 `testsharefood()` 小写别名和 `testShareFoodThrowup()`，方便在 Console 里直接验证吃太撑分支。
 - 新增 `docs/plan/cangqiong-pomodoro-plan.md`，记录“苍穹山派”番茄钟实施计划，包含非工作软件定义、前台窗口识别、触发阈值和测试场景。
 - 新增 `docs/plan/zongmen-task-todo-plan.md`，记录“宗门任务”待办事项实施计划，包含灵石/好感度奖励区分、任务系统数据模型、状态窗口 UI 和持久化方案。
 
 ### Changed
+
 - 吃太撑分支的互动对白固定为岳七“小九你怎么了？”、沈九“呕~~”。
 - 重写 `readme.txt` 为更面向普通用户的说明，保留养成数值、互动阈值和原有 emoji，并改为带 BOM 的 UTF-8 编码以减少中文 Windows 打开乱码。
 
 ## [0.2.4] - 2026-05-18
+
 ### Added
+
 - **多显示器调试交接文档**：新增 `docs/plan/multi-display-debug-handoff.md`，记录跨屏移动相关改动、当前遗留问题、用户显示器布局线索和后续排查建议，便于后续 agent 接手。
 - **多显示器边界决策记录更新**：重写 `docs/decisions/ADR-022-multi-display-support-boundary.md`，记录混合 DPI 坐标转换、`walkAreas.scaleRatio`、视觉缩放和调试入口的最终方案。
 
 ### Changed
+
 - **系统托盘菜单分组**：用分割线区分桌宠功能和软件功能，并将“开发者工具”限制为开发态显示，安装包版本不再展示该入口。
 - **互动覆盖层缩放常量命名**：将互动覆盖图宽度、顶部偏移和气泡间距提取为命名常量，并补充 `scaleRatio` 缩放注释，减少后续维护误判。
 - **多显示器窗口覆盖逻辑调整**：主桌宠窗口允许大于单屏并在创建及显示器变化时重新设置虚拟桌面 bounds，解决开发态拖曳到主屏边缘被无形墙挡住的问题。
@@ -1157,6 +1318,7 @@
 - **架构图语法修复**：修正了 `structure.md` 中 Mermaid 图表的语法错误，确保多级子图在渲染引擎中正常显示。
 
 ### Fixed
+
 - **副屏互动覆盖层缩放**：修复亲亲、拥抱、一起修炼、分食物等双人互动覆盖图、对话框大小和字体在副屏上仍按主屏比例显示的问题。
 - **跨屏拖曳和回程移动**：修复主窗口未正确覆盖副屏导致桌宠坐标跑出主屏后不可见、以及桌宠从副屏走回主屏时被接缝边界夹住的问题。
 - **副屏右/下边缘越界**：修复混合 DPI 多显示器布局下，桌宠在副屏右边缘或下边缘继续走入不可见区域的问题。
@@ -1164,9 +1326,10 @@
 - **灵力效果中心偏移**：修复喂食、修炼等光晕和粒子效果缩放后不再对准小人视觉中心的问题。
 - **多显示器移动回归测试**：新增覆盖随机目标落点、可见区域夹取、显示器间空洞桥接、旧目标越界夹取、副屏返回主屏接缝移动、`scaleRatio` 保留和灵力效果视觉缩放的测试。
 
-
 ## [0.2.3] - 2026-05-14
+
 ### Added
+
 - **皮肤系统框架 (Skin System)**：新增 `SkinManager` 模块，为桌宠提供多套皮肤支持。
 - **动态资源加载**：重构 `SpriteView` 和 `PetRenderer`，支持运行时通过 `applySkin` 异步预加载并无缝切换角色贴图，消除切换时的闪烁。
 - **系统托盘集成**：托盘菜单新增「🎨 切换皮肤」子菜单，并支持通过 IPC 动态扫描 `src/assets/` 目录下的可用皮肤文件夹。
@@ -1174,23 +1337,28 @@
 - 新增针对 `SkinManager`、主进程集成、渲染进程接线与 `TimeSystem` 皮肤存档的大量单元测试。
 
 ### Changed
+
 - 调整养成数值平衡：自动互动冷却从 20 秒提高到 1 分钟，灵力/心境自然消耗提高到每 5 分钟 -2；单人打坐改为每秒恢复 1 点灵力，“一起修炼”按单人完整打坐收益的 1.5 倍四舍五入计算，分享食物恢复值回到上一版。
 - **资源目录结构重构**：将所有原散落在 `src/assets/` 下的角色图片归档至 `src/assets/default/` 目录，奠定基于文件夹约定的皮肤管理规范。
 - 更新系统结构文档与素材需求 CSV，明确 `src/assets/{skinId}/` 的皮肤文件夹约定、渲染注入流程和图标不随皮肤切换的边界。
 - 整理计划文档状态，将已完成的安装包与自动更新计划归档至 `docs/archive/`，并更新根目录结构文档中 `docs/plan` 与 `docs/archive` 的职责说明。
 
 ### Fixed
+
 - 修复更新失败弹窗只显示笼统失败文案的问题；现在会识别嵌套网络错误、404 和下载中断，并在 GitHub 更新源不可达时给出更准确的原因摘要。
 - 修复开发态托盘菜单中重复显示两个“检查更新”入口的问题；安装态共用同一菜单模板，也会只保留一个更新入口。
 
 > 发布时已知问题：**副屏不可见区域仍待排查**：桌宠已可拖曳到副屏并从副屏走回主屏，但仍可能走入副屏上视觉不可见的位置。后续需结合运行时坐标、`walkAreas`、`display.scaleFactor` 和实际皮肤可见尺寸继续定位。
 
 ## [0.2.2] - 2026-05-13
+
 ### Added
+
 - 新增对话气泡替换与多宠物气泡清理的回归测试。
 - 新增交互灵气汇聚动效，在进食、打坐、抚摸、休息和双人互动时显示轻量光晕反馈。
 
 ### Fixed
+
 - 修复旧对话气泡的定时器误删同一宠物新气泡的问题。
 - 修复通过 IPC 修改开机启动设置后，托盘开机启动文案没有同步刷新的问题。
 - 修复从待机切换到行走时残留 `.pet--flipped` 类，导致 SpriteView 方向行走帧被二次翻转的问题。
@@ -1198,6 +1366,7 @@
 - 修复角色从静止切换到行走时首轮帧图加载和方向延迟导致的短暂闪烁。
 
 ### Changed
+
 - 调整托盘更新与开机启动菜单文案，让状态表达更清晰。
 - 更新应用图标资源，替换 `icon.png` 与 `icon.ico`。
 - **角色默认朝向与互动转身逻辑**：
@@ -1206,14 +1375,17 @@
   - 引入了基于 `.pet--flipped` 的 CSS `scaleX(-1)` 翻转机制，精细化处理朝向。此翻转仅应用于发呆、互动等静态表现，不会干扰行走状态已有的原生四帧动画，彻底解决了朝向生硬的问题。
 
 ## [0.2.1] - 2026-05-12
+
 ### Fixed
+
 - **数位笔/触控体验修复**：
   - 修复了数位笔长按无法稳定唤出右键菜单的问题。通过在 CSS 中为 `.pet` 和 `.context-menu` 添加 `touch-action: none`，禁用了浏览器对触控手势（如平移、滚动）的默认拦截，使笔尖长按右键能稳定触发。
   - 修复了使用数位笔点击菜单选项时偶尔无效（吃事件）的 bug。将 `ContextMenu.js` 的选项监听器由 `click` 变更为 `pointerdown` 并使用 `e.currentTarget` 获取正确元素，消除了笔尖微小抖动导致的事件取消问题，提升了响应可靠性。
 
-
 ## [0.2.0] - 2026-05-12
+
 ### Added
+
 - **全新角色皮肤上线**：全面更换了岳七与沈九的角色美术资产，包含单人待机、行走、以及各类特殊互动状态下的高精细度皮肤。
 - **多显示器全覆盖支持**：主窗口现在自动计算并覆盖所有显示器的虚拟桌面区域 (`getVirtualDisplayBounds`)，确保桌宠可以在多屏之间无障碍穿梭。
 - **独立状态面板窗口**：重构了状态面板实现方式。现在状态面板拥有独立的、非透明的 Electron 窗口 (`src/status.html`)，支持跨显示器拖拽，彻底解决了原先 DOM 遮罩层无法超出主窗口边界的问题。
@@ -1222,16 +1394,20 @@
 - **多显示器边界计算工具**：新增 `displayBounds.js` 及其测试，用于辅助计算多屏布局下的可用工作区。
 
 ### Fixed
+
 - **互动图像尺寸优化**：将双人互动覆盖层图像尺寸从 220px 缩减至 176px（原尺寸的 80%），使其与单人图像比例更和谐，并同步调整了垂直显示位置。
 - **状态条视觉对齐修复**：修复了状态面板中进度条视觉上始终显示为满格的 Bug。
 - **默认状态初始化**：在 CSS 中将状态条初始宽度设为 0，消除了数据加载前的视觉瑕疵。
 
 ### Changed
+
 - **架构解耦**：`src/ui/StatusBar.js` 演变为通信代理，负责将渲染进程的宠物数据快照同步至独立的状态面板窗口。
 - **窗口管理优化**：主窗口现在会监听显示器插拔及分辨率变化事件 (`display-metrics-changed`) 并自动调整大小。
 
 ## [0.1.8] - 2026-05-11
+
 ### Added
+
 - **托盘手动检查更新**：新增 `updateManager.js` 与托盘菜单入口，打包版本可通过 GitHub Releases 检查并下载更新。
 - **发布决策记录**：新增 `docs/decisions/ADR-020-windows-release-and-code-signing.md`，记录 Windows Release、手动 tag 发布修正与代码签名策略。
 - **Windows 可选代码签名发布流程**：GitHub Actions 可在存在签名密钥时生成签名安装包；没有 `WIN_CSC_*` secrets 时会继续生成未签名安装包，适合小范围分发。
@@ -1239,24 +1415,31 @@
 - **更新管理器测试**：新增 `node:test` 覆盖更新检查、下载确认、安装确认、进度条和常见失败提示。
 
 ### Changed
+
 - **Windows 可执行文件签名**：默认关闭 `build.win.signAndEditExecutable`，避免小范围发布被付费证书阻塞；CI 在检测到签名 secrets 时可临时启用签名。
 - **NSIS 安装环境初始化**：安装脚本在自定义安装阶段设置输出目录并请求管理员权限，降低中文路径或受限环境下插件目录初始化失败的概率。
 - **证书文件保护**：`.gitignore` 新增证书和私钥文件类型，降低误提交签名材料的风险。
 
 ## [0.1.7] - 2026-05-11
+
 ### Changed
+
 - **GitHub Actions 兼容性维护**：将安装包 workflow 使用的官方 actions 升级到 Node.js 24 runtime 兼容版本，避免 GitHub Actions 的 Node.js 20 deprecation warning。
 - **Release workflow 修正**：修复手动执行安装包 workflow 时只创建 tag、构建发布 job 被跳过的问题；手动运行现在会在同一次 workflow 中创建/复用 tag 并继续构建发布。
 - **文档路径清理**：将归档 walkthrough 和结构文档中的本机绝对路径替换为仓库相对路径，减少环境绑定。
 
 ## [0.1.6] - 2026-05-10
+
 ### Added
+
 - **后续功能扩展规划**：新增 `docs/plan/feature-ideas-plan.md`，从生产力工具、环境感知与沉浸感、以及皮肤图鉴收集三个维度规划了桌宠未来的长线功能。
 
 ### Changed
+
 - **系统架构图档更新**：更新 `docs/structure.md`，在架构图及渲染链条中补充了已重构上线的 `SpriteView` 组件，移除了已废弃的 `PetAnimations.js` 相关描述，并更新了后续拓展方向。
 
 ### Fixed
+
 - **睡眠模式时间跳跃处理**：修复了电脑休眠唤醒后 `deltaMs` 巨大导致数值不更新、对话不触发以及物理系统潜在崩溃的 Bug。
   - 引入了睡眠唤醒自动检测与即时离线结算机制。
   - 保留未满一个衰减周期的离线时间余量，避免 60 秒到 5 分钟之间的挂起时间被吞掉。
@@ -1265,33 +1448,44 @@
 - **架构决策记录**：新增 ADR-019 详细记录了睡眠模式的时间处理策略。
 
 ## [0.1.5] - 2026-05-09
+
 ### Added
+
 - **`.geminiignore`**：新增 Antigravity AI 工作区索引忽略规则文件，排除 `node_modules/`（8650+ 文件）、`dist/`、`build/` 及各类二进制资产（`.png`、`.exe`、`.asar` 等），修复工作区激活时 AI 助手因索引超时而无法响应的问题。
 
 ## [0.1.4] - 2026-05-08
+
 ### Added
+
 - **安装包验证脚本**：新增 `scripts/verify-installer.js`，可通过 `npm run verify:installer` 在构建后自动检查安装包完整性与关键文件存在性。
 - **NSIS 自定义安装脚本**：新增 `build/installer.nsh`，用于在安装过程中注入自定义 NSIS 指令（如额外快捷方式、注册表写入等）。
 - **AI 工作区上下文文件**：新增 `GEMINI.md`，为 Antigravity AI 助手提供项目结构与开发规范的上下文，确保工作区被正确识别与响应。
 - **macOS 支持规划文档**：将 `plan/macos-support-plan.md` 迁移至 `docs/plan/macos-support-plan.md`，与现有规划文档目录结构对齐。
 
 ### Changed
+
 - **`package.json`**：新增 `verify:installer` npm 脚本；NSIS 配置中新增 `include: "build/installer.nsh"` 钩子，打包时自动引入自定义安装脚本。
 - **`.gitignore`**：将 `build/` 整体忽略规则细化为 `build/*` + `!build/installer.nsh`，使 `installer.nsh` 能被 Git 追踪，同时继续忽略构建产物。
 
 ## [0.1.3] - 2026-05-07
+
 ### Added
+
 - **macOS 支持规划**：新增 `plan/macos-support-plan.md`，详细分析了将项目从 Windows 迁移至 macOS 所需的代码改动、打包配置及开发者分发成本。
 
 ### Removed
+
 - **废弃动画代码清理**：彻底删除了已过时的 `src/pet/PetAnimations.js` 文件，代码库已完全由 `SpriteView` 系统接管。
 - **冗余脚本加载**：从 `src/index.html` 中移除了 `PetAnimations.js` 的加载标签，优化了首屏加载性能。
 
 ### Changed
+
 - **动画重构计划结项**：同步更新 `docs/plan/spriteview-animation-plan.md`，将 Phase 1 至 Phase 5 所有任务标记为已完成，正式结束 SpriteView 系统的重构工作。
 
 ## [0.1.2] - 2026-05-07
+
 ### Added
+
 - **窗口始终置顶可靠性增强**：新增 `keepOnTopWatcher` 机制，在 `main.js` 中以 3 秒为周期定期调用 `setAlwaysOnTop` + `moveTop`，防止在全屏游戏、视频播放或系统弹窗切换后宠物窗口被压到底层。
   - 新增全局计时器 `keepOnTopTimer`，在应用关闭时正确销毁，避免内存泄漏。
   - 在 `did-finish-load`、`show`、`restore`、`blur` 等关键窗口事件上额外触发置顶刷新，确保各场景下均有效。
@@ -1300,13 +1494,16 @@
   - ADR-018: 窗口始终置顶可靠性增强策略
 
 ### Changed
+
 - **产品名称全面汉化**：`package.json` 中 `productName`、NSIS 快捷方式名 `shortcutName` 和卸载显示名 `uninstallDisplayName` 均从 `DeskPet` 更改为 `七九爱宠`，生成的安装包文件名与桌面快捷方式现在将显示中文名称。
 - **窗口设置为不可聚焦**：`createWindow` 中新增 `focusable: false`，防止宠物窗口意外抢占键盘焦点，影响用户在其他应用中的操作。
 - **更新应用图标**：替换 `src/assets/icon.ico` 和 `src/assets/icon.png` 为新版图标资产（`.ico` 文件由 41KB 增至 66KB，包含更多尺寸；`.png` 文件由 2.4MB 压缩至 515KB）。
 - **打包后脚本**：`package.json` 新增 `afterPack` 钩子，指向 `scripts/afterPack.js`，打包完成后自动通过 PowerShell 脚本 `set-win-icon.ps1` 将图标资源写入 `.exe` 文件资源段，确保安装包图标与任务栏/文件管理器中显示一致。
 
 ## [0.1.1] - 2026-05-06
+
 ### Added
+
 - **Windows 安装包与开机自启动**：补全 NSIS 安装器配置，生成可安装的 `setup.exe`，并新增托盘菜单中的“🚀 开机自动启动”开关。
 - 新增 GitHub Actions workflow，可手动或通过版本 tag 构建 Windows 安装包并上传构建产物。
 - **SpriteView 动画系统重构**：新增 `SpriteView.js` 统一管理角色的身体视图，正式支持基于多张图片的多帧序列动画。
@@ -1317,6 +1514,7 @@
   - ADR-017: 引入 SpriteView 重构多帧动画系统
 
 ### Fixed
+
 - 修复安装包版本仍停留在 `0.1.0` 的问题，重新生成 `DeskPet Setup 0.1.1.exe`。
 - 恢复托盘菜单标题和 Emoji 文案，避免安装后显示为简化文案或乱码。
 - 修复状态面板无法关闭和无法拖拽的严重 Bug：此前通过右键菜单打开状态面板时，菜单关闭操作错误地恢复了全屏鼠标穿透，导致面板内所有点击操作（如关闭按钮）均穿透到桌面失效。重构了 `ContextMenu.js` 和 `StatusBar.js` 的穿透状态守卫逻辑。
@@ -1324,6 +1522,7 @@
 - 修复 Windows 11 下托盘菜单中 Emoji（`▶️`）显示为黑色文本三角的问题：替换为全彩专用的 `🚶` (步行者) Emoji。
 
 ### Changed
+
 - 托盘菜单细节优化：
   - 首行名称更改为“岳清源x沈清秋 桌面爱宠”。
   - 移除“暂停走动”选项的 `checkbox` 原生类型，改为通过文字（`🚶 恢复走动` / `⏸️ 暂停走动`）动态切换。这解决了 Windows 原生托盘菜单由于复选框预留占位导致的文字无法左对齐的问题。
@@ -1335,7 +1534,9 @@
   - 为 CSV 文件添加了 UTF-8 BOM 编码，解决了在 Windows Excel 中打开出现乱码的问题。
 
 ## [0.1.0] - 2026-05-01
+
 ### Added
+
 - 完整集成了岳七和沈九的状态/互动专属图片资源，正式取代原先的 Emoji 占位符：
   - 新增 `left_eat.png` / `right_eat.png` 并绑定至右键“喂食”动作。
   - 新增 `left_pat.png` / `right_pat.png` 并绑定至右键“关怀/撒娇”动作。
@@ -1346,6 +1547,7 @@
   - ADR-016: 前端视觉重构与水墨仙侠美学 (Frontend Visual Redesign)
 
 ### Changed
+
 - **前端视觉重构 (Frontend UI Redesign)**：基于 `frontend-design` 技能原则，对界面进行了“水墨仙侠”风格的全面升级 (ADR-016)：
   - **排版 (Typography)**：引入书法体（马善政/站酷快乐体/楷体）作为标题显示，搭配优雅宋体作为正文，并且完全使用本地字体加载（遵守 CSP 安全策略）。
   - **色彩与材质 (Color & Theme)**：确立了灵玉、仙金、丹砂、墨韵四种核心色调。状态面板与右键菜单升级为“翡翠玉牌”质感的毛玻璃效果 (Glassmorphism)。
@@ -1355,63 +1557,82 @@
 - **数值调整**：降低角色行走速度 `MOVE_SPEED` 从 2.0 至 1.2，使走动表现更悠闲。
 
 ## [0.0.13] - 2026-05-01
+
 ### Added
+
 - 新增/重构规划文档：
   - `docs/plan/installer-plan.md`: 安装包与自动启动功能规划
   - `docs/plan/spriteview-animation-plan.md`: SpriteView 精灵视图系统功能规划（由原 ADR-010 演进重构而来）
 
 ## [0.0.12] - 2026-05-01
+
 ### Added
+
 - 新增架构决策记录：
   - ADR-014: Electron 安全加固 (Security Hardening)
   - ADR-015: 代码质量与性能优化 (Code Quality Optimizations)
 
 ### Changed
+
 - **安全性优化 (Security Hardening)**：基于最新的 Electron 33 安全指南，在 `main.js` 中拦截了所有权限请求，禁用了页面导航与新窗口生成，并在 `index.html` 中加入了严格的内容安全策略 (CSP) (ADR-014)。
 - **代码正确性修复 (Correctness)**：修复了 `MovementSystem.js` 中移动速度与显示器帧率绑定的致命 Bug，现在移动距离会根据 `deltaMs` 进行动态归一化，确保在 60Hz 和 144Hz 屏幕上速度一致 (ADR-015)。
 - **渲染层极致优化 (Performance)**：清理了 `PetAnimations.js` 中的高频 DOM 访问，引入基于内存变量 (`_renderedImageSrc`) 的 Dirty Check 机制，消除了主循环每帧中极其昂贵的 `querySelector` 调用 (ADR-015)。
 
 ## [0.0.11] - 2026-05-01
+
 ### Added
+
 - 新增架构决策记录：
   - ADR-012: 渲染层性能优化与防抖 (Layout Thrashing & DOM 优化)
   - ADR-013: 移除自动挂载 DevTools 以优化基础内存占用
 
 ### Changed
+
 - 内存优化：移除了 `main.js` 中随应用启动自动打开 DevTools 的逻辑，释放了 Chromium 维护调试上下文所占用的近 100MB 内存。保留托盘菜单中的按需开启入口 (ADR-013)。
 - 移除了 `app.js` 中的部分遗留调试日志输出。
 
 ## [0.0.10] - 2026-05-01
+
 ### Changed
+
 - 性能优化 (Performance Optimization)：
   - **消除布局重排**：在 `PetRenderer.js` 中使用 `transform: translate3d` 代替 `left`/`top` 控制宠物移动，利用 GPU 硬件加速，大幅减少高频触发的布局重排 (Layout Thrashing) 所带来的 CPU 及内存开销。
   - **减少 DOM 突变**：在 `PetRenderer.js` 中增加状态缓存 (`_renderedState`, `_renderedDirection` 等)，仅在状态实际改变时操作 DOM 类的增删，降低频繁的垃圾回收 (GC) 压力。
   - **按需更新 UI**：重构 `StatusBar.js`，将原本每次更新都会全量覆写 `innerHTML` 的逻辑改为：初始化时构建静态 DOM 树，后续按需精确修改数值 (`textContent`) 和进度条宽度 (`style.width`)，避免 DOM 重建分配开销。
 
 ## [0.0.9] - 2026-05-01
+
 ### Added
+
 - 增加托盘菜单“隐藏/显示桌宠”功能：用户现在可以随时隐藏屏幕上的桌宠。隐藏期间游戏逻辑会自动暂停，停止数值消耗和资源占用。
 - 新增架构决策记录：
   - ADR-011: 增加隐藏/显示桌宠及游戏逻辑暂停机制
 
 ## [0.0.8] - 2026-04-30
+
 ### Fixed
+
 - 修复饥饿/灵力低/心境低时角色对话气泡不出现的 bug：原逻辑依赖单一 `chatterTimer`（每 20-60 秒随机挑一只宠物），若恰好选到状态正常的那只，低状态宠物永远无法触发警告对话。将状态警告单独拆出，新增 `statWarningTimer`（每 10-18 秒扫描**双方**宠物），确保任一宠物处于低状态时必然触发对应的 `hungry` / `lowQi` / `lowMood` 对话
 - 普通 `chatterTimer` 闲聊现在增加前置条件：仅在宠物**所有属性正常时**才触发 `idle` 闲聊，避免与状态警告冲突
 
 ## [0.0.7] - 2026-04-30
+
 ### Added
+
 - 引入新的美术资产：`left.png`, `right.png`, 和互动专用的 `kiss.png`
 - 增加 `debug.js` 调试脚本，可在 DevTools 中直接调用 `testKiss()` 预览互动效果
 - 新增架构决策记录：
   - ADR-009: 采用全局覆盖层实现特殊互动（Kiss）
 
 ### Changed
+
 - 特殊互动（Kiss）实现重构：触发时不再显示文字 Emoji，而是隐藏单体角色图片，并在两只宠物中间生成一张跨越双人的 `kiss.png` 图片覆盖层 (ADR-009)
 - UI 减法：去除了角色底部显示的文字名字（“岳七”、“沈九”），使视觉表现更专注于图片资产
 
 ## [0.0.6] - 2026-04-29
+
 ### Added
+
 - 完整版 `README.md`，包含核心数值解析、游玩小贴士及快速开始指南
 - 架构结构说明文档 `docs/structure.md`，包含 Mermaid 图和核心机制梳理
 - 自动 Push 工作流脚本 `push.ps1`，拦截未更新 CHANGELOG 的提交
@@ -1423,6 +1644,7 @@
 - 在 `src/data/config.js` 增加详细中文注释，方便二次开发
 
 ### Changed
+
 - 初始好感度从 50 调整为 0
 - 拥抱门槛从 70 降至 50，亲亲门槛从 50 提升至 70
 - “打招呼” (greet) 互动现在也会增加 1 点好感度
@@ -1430,43 +1652,57 @@
 - 右键“关怀/撒娇”对应的角色气泡台词更新为符合人设的文案
 
 ## [0.0.5] - 2026-04-28
+
 ### Fixed
+
 - 修复拖曳过程中意外触发互动的问题：拖曳角色叠在一起时互动会被消耗掉，松手后进入冷却导致无法再次触发。增加 `isDragging` 守卫条件，拖曳期间不检测碰撞
 
 ### Changed
+
 - 互动触发距离从 130px → 180px：自然相遇更容易触发
 - 互动冷却时间从 60s → 20s：互动频率更合理
 - 角色走动速度从 1.5 → 2.0 px/帧：探索更积极，相遇概率更高
 
 ## [0.0.4] - 2026-04-28
+
 ### Fixed
+
 - 修复 CP 互动触发后全局冻结的严重 bug：`data/dialogues.js` 未在 `index.html` 中引入，导致互动代码访问 `DIALOGUES.effects` 时抛出 `ReferenceError`，异常未被捕获导致 `requestAnimationFrame` 链断裂，游戏循环永久停止 (ADR-005)
 - 修复右键菜单"摸头"无反馈的问题：`headPat()` 正确修改了数值但无任何视觉输出（气泡/特效），用户无法感知操作生效。为所有右键菜单动作（喂食、修炼、摸头、休息）添加了对话气泡 + 浮动 emoji 特效
 
 ### Added
+
 - 游戏循环 `try/catch` 防护：即使某一帧出错也不会中断整个循环
 - `Pet._spawnEffect` 回调：允许 UI 组件（如右键菜单）触发浮动特效 emoji
 
 ## [0.0.3] - 2026-04-28
+
 ### Fixed
+
 - 修复右键菜单无法点击的问题：鼠标从角色移到菜单时 `mouseleave` 触发了鼠标穿透，导致菜单虽然可见但无法接收点击事件。在 `PetRenderer` 的 `mouseleave` 中增加了菜单/面板开启状态守卫，并在 `ContextMenu` 和 `StatusBar` 上挂载了 `mouseenter` 事件保持非穿透状态 (ADR-002)
 - 修复状态面板同样的穿透问题
 
 ### Changed
+
 - `ContextMenu.hide()` 和 `StatusBar.hide()` 现在会主动恢复鼠标穿透状态
 
 ## [0.0.2] - 2026-04-28
+
 ### Added
+
 - 角色拖曳功能：左键按住角色可以拖动到屏幕任意位置 (ADR-004)
 - `Pet.isDragging` 属性，用于拖曳期间阻止移动系统覆盖位置
 - `MovementSystem.update()` 增加 `isDragging` 守卫条件
 
 ### Fixed
+
 - 修复 `PetAnimations is not defined` 错误：`index.html` 中缺少 `PetAnimations.js` 的 `<script>` 标签
 - 修复 `Cannot access 'movementSystem' before initialization` 错误：`app.js` 中系统初始化顺序在 IPC 监听器注册之后，导致 `onScreenInfo` 回调提前触发时访问了未初始化的变量。将系统初始化移至 IPC 注册之前
 
 ## [0.0.1] - 2026-04-28
+
 ### Added
+
 - 项目初始化：Electron 33+ 透明无边框全屏窗口 (ADR-001)
 - 鼠标穿透机制：`setIgnoreMouseEvents` 动态切换 (ADR-002)
 - 系统托盘图标 + 右键菜单（显示状态、暂停走动、重置位置、开发者工具、退出）
