@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-21
+
 ### Added
 
 - **内部 JS 模块边界改进计划 (`Internal JS Module Boundaries Plan`)**：新增 [docs/archive/internal-module-boundaries-plan.md](docs/archive/internal-module-boundaries-plan.md)，规划按四个独立阶段渐进收敛 IPC 失败信封与查询/命令契约（[ADR-032](docs/decisions/ADR-032-ipc-result-shape.md)）、`WindowManager` 安全窗口推送与主进程服务 DI 边界、渲染层可变全局与实体 Monkey-Patching 清理，以及渲染层 `(deps = {})` 构造与 `electronAPI` 注入约定（[ADR-042](docs/decisions/ADR-042-main-and-renderer-module-decomposition.md)）。
@@ -39,6 +41,7 @@
 - **统计条测试结尾空行清理 (`Stat Bar Test Trailing Blank Lines Cleanup`)**：移除 `test/statBarCss.test.js` 文件末尾多余空行。
 - **2026-12 全库审核复核分阶段修复计划完成并归档 (`Archive Completed 2026-12 Code Review Remediation Plan`)**：完成 Windows 实机与打包验证（W1–W9），勾选全部复选框并将计划归档至 [docs/archive/code-review-remediation-2026-12-plan.md](docs/archive/code-review-remediation-2026-12-plan.md)，同步更新 `scripts/sync-to-cp.js` 的 `MAIN_ONLY_WORKING_DOC_FILES`、`test/syncToCp.test.js` 与 [ADR-049](docs/decisions/ADR-049-main-to-cp-auto-sync.md)。
 - **子窗主按钮阴影/文字与焦点环令牌化及滑块 E2E 真实命中校验 (`Tokenize CTA Shadows/Focus Rings & Real Range Hit-Test E2E`)**：在 `src/index.css` 抽离 `--btn-primary-text`、`--btn-primary-shadow`、`--btn-primary-shadow-hover` 与基于 `--color-jade` 相对颜色的 `--focus-ring-color`，收敛 `settings.css`、`skin-selector.css`、`pomodoro.css` 与 `status.css` 中残留的硬编码翡翠绿阴影和 `:focus-visible` 焦点环（[ADR-048](docs/decisions/ADR-048-modern-web-standards-adoption.md)）；并将 `test/e2e/settingsWindow.spec.js` 的滑块填充对齐用例改为通过 Chromium 真实点击 `<input type="range">` 轨道命中值来验证，消除与 JS 偏移公式的代数自证。
+- **依赖版本例行升级 (`Dependabot Dependency Updates for 0.12.2`)**：升级 `electron`（`^45.6.1 -> ^45.7.0`，#26）与 `glob`（`^15.0.0 -> ^15.0.3`，#27）；`playwright` 去重与 `@playwright/test` 升级（`^1.65.2 -> ^1.66.0`）见上方条目。
 
 ### Fixed
 
