@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Windows 托盘菜单支持左键与右键弹出 (`Windows Tray Menu Left-Click Support`)**：在 `src/main/TrayManager.js` 的 `createTray()` 中保留原生 `setContextMenu()` 挂载，仅在 `process.platform === 'win32'` 时监听 `click` 事件，捕获当前 `currentTray` 实例并在 `tray === currentTray && !currentTray.isDestroyed?.()` 时调用无参 `currentTray.popUpContextMenu()`，使 Windows 任务栏托盘图标左键单击与右键单击均弹出同一菜单（不影响 macOS 原生行为及 E2E 中的 `getTray().popUpContextMenu()` 调用）；补充 `test/trayManager.test.js` 行为断言并同步更新 `docs/structure.md`。
+
 ## [0.12.2] - 2026-12-21
 
 ### Added

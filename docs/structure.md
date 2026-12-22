@@ -424,7 +424,7 @@ src/assets/{skinId}/
 
 每次试穿由主进程生成独立 `requestId`，通过 `switch-skin` 选项下发并由 `report-skin-loaded` 结果回传；仅当前预览请求的结果可解锁确认。换肤或取消会清理旧等待，确认在提交前再次检查请求与发件窗口，避免同一皮肤的旧回报或已取消会话覆盖新选择。预览期间拒绝迟到的 `set-current-skin` 回写。
 
-选肤器采用普通窗口层级（不置顶、允许最小化），不监听 `blur` 自动关闭，也不依赖托盘活动计时器。切换工作窗口、打开 Windows 托盘隐藏图标区或桌宠菜单时保留窗口及试穿状态；再次通过托盘打开会恢复已最小化的同一窗口并保留高亮。`TrayManager` 使用系统原生 `setContextMenu()` 挂载菜单。确定提交，取消或主动关闭回滚；原生窗口 `close` 事件与程序关闭共享防重入状态，确保系统关闭窗口也撤销未确认预览。
+选肤器采用普通窗口层级（不置顶、允许最小化），不监听 `blur` 自动关闭，也不依赖托盘活动计时器。切换工作窗口、打开 Windows 托盘隐藏图标区或桌宠菜单时保留窗口及试穿状态；再次通过托盘打开会恢复已最小化的同一窗口并保留高亮。`TrayManager` 使用系统原生 `setContextMenu()` 挂载菜单（Windows 上另行监听 `click` 调用 `popUpContextMenu()`，使左键与右键均可打开同一菜单）。确定提交，取消或主动关闭回滚；原生窗口 `close` 事件与程序关闭共享防重入状态，确保系统关闭窗口也撤销未确认预览。
 
 `get-available-overlay-keys` 未传皮肤编号或传空字符串时，默认查询主进程已确认皮肤的互动素材，避免临时试穿状态影响默认查询。
 
@@ -574,7 +574,7 @@ npm run test:e2e:ci
 - `test/finalSaveService.behavior.test.js`：最终保存 ACK 的 sender/requestId 校验、超时清理、重复关闭抑制和已销毁窗口降级。
 - `test/weatherSyncController.behavior.test.js`：持久化设置读取、重启天气缓存回放、无缓存冷启动自动重试、在途城市查询与开关仲裁、乱序城市请求丢弃、异步设置竞争、天气消息下发和禁用分支。
 - `test/meetingDetectorController.behavior.test.js`：会议开始/结束回调转发、检测器替换和不支持平台门控。
-- `test/trayManager.test.js`：托盘菜单结构、各菜单项交互、语言切换与番茄钟托盘标签状态流转（依赖 `getPomodoroSnapshot()` 驱动 running/completed/idle 三种标签）。
+- `test/trayManager.test.js`：托盘菜单结构、各菜单项交互、Windows 左键点击弹出与实例/销毁守卫、语言切换与番茄钟托盘标签状态流转（依赖 `getPomodoroSnapshot()` 驱动 running/completed/idle 三种标签）。
 - `test/petWindow.test.js`：宠物窗口 IPC 注册、`set-ignore-mouse-events` 发件方鉴权与鼠标穿透开关归一化。
 - `test/skinService.test.js`：皮肤扫描/缓存、当前皮肤状态、选肤器请求鉴权与番茄钟素材解析。
 - `test/localeService.test.js`：`LocaleService` 的五窗口读取鉴权、语言切换鉴权/持久化/多窗口广播与 OS 语言回退（纯 DI 注入，无需 Electron/Store mock）。

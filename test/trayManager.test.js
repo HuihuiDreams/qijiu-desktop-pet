@@ -9,9 +9,20 @@ const electronMock = {
   },
   get screen() { return mockScreen; },
   Tray: class {
-    constructor() { mockTrayInstance = this; this.destroyed = false; }
+    constructor() {
+      mockTrayInstance = this;
+      this.destroyed = false;
+      this.listeners = new Map();
+      this.popupCount = 0;
+    }
     setToolTip(t) { this.tooltip = t; }
     setContextMenu(m) { this.contextMenu = m; }
+    on(event, handler) { this.listeners.set(event, handler); }
+    isDestroyed() { return this.destroyed; }
+    popUpContextMenu(...args) {
+      this.popupCount += 1;
+      this.lastPopupArgs = args;
+    }
     destroy() { this.destroyed = true; }
   }
 };
@@ -110,6 +121,42 @@ test('TrayManager - Streamlined Menu Coverage', async (t) => {
     const menu = mockLastMenu;
     const switchScreenItem = menu.find(i => i.label && i.label.includes('traySwitchScreen'));
     assert.ok(switchScreenItem);
+    assert.equal(mockTrayInstance.listeners.has('click'), false);
+  });
+
+  await t.test('win32 left-click pops up the context menu and guards destroyed or replaced trays', () => {
+    const deps = createMockDeps();
+    TrayManager.init(deps);
+    withPlatform('win32', () => { TrayManager.createTray(); });
+
+    const firstTray = mockTrayInstance;
+    const firstClickHandler = firstTray.listeners.get('click');
+    assert.equal(typeof firstClickHandler, 'function');
+
+    firstClickHandler();
+    assert.equal(firstTray.popupCount, 1);
+    assert.deepEqual(firstTray.lastPopupArgs, []);
+
+    firstTray.destroyed = true;
+    firstClickHandler();
+    assert.equal(firstTray.popupCount, 1);
+
+    withPlatform('win32', () => { TrayManager.createTray(); });
+    const secondTray = mockTrayInstance;
+    const secondClickHandler = secondTray.listeners.get('click');
+    assert.equal(typeof secondClickHandler, 'function');
+
+    firstTray.destroyed = false;
+    firstClickHandler();
+    assert.equal(firstTray.popupCount, 1);
+    assert.equal(secondTray.popupCount, 0);
+
+    secondClickHandler();
+    assert.equal(secondTray.popupCount, 1);
+
+    TrayManager.destroyTray();
+    assert.doesNotThrow(() => secondClickHandler());
+    assert.equal(secondTray.popupCount, 1);
   });
 
   await t.test('streamlined tray omits migrated preference items and opens unified settings', async () => {
