@@ -202,7 +202,15 @@ function createTray() {
   }
 
   const { Tray } = require('electron');
-  tray = new Tray(icon);
+  const currentTray = new Tray(icon);
+  tray = currentTray;
+  if (process.platform === 'win32') {
+    currentTray.on('click', () => {
+      if (tray === currentTray && !currentTray.isDestroyed?.()) {
+        currentTray.popUpContextMenu();
+      }
+    });
+  }
   refreshTrayMenu();
 }
 
