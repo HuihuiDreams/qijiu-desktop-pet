@@ -33,7 +33,7 @@ After launch, both characters will appear on your desktop.
 
 - Drag a character: hold the left mouse button and drag them to your preferred position.
 - Open a character menu: right-click a character to use actions such as "🍎 Feed", "💤 Rest", "🧘🏻‍♂️ Cultivate", "🤚 QiGe Spoils", "🤚 XiaoJiu Clings", or "📊 Status" (opens the status panel).
-- Open the tray menu: on Windows, right-click the green "79" icon in the lower-right taskbar tray; on macOS, click the "79" icon on the right side of the top menu bar (shown in black and white to match the menu bar) for more settings.
+- Open the tray menu: on Windows, left-click or right-click the green "79" icon in the lower-right taskbar tray; on macOS, click the "79" icon on the right side of the top menu bar (shown in black and white to match the menu bar) for more settings.
 
 The tray menu lets you:
 - "📊 Show Status Panel" / "📊 Hide Status Panel": open or close the status panel.
