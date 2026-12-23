@@ -83,7 +83,7 @@ test('index.css bundles Charm & Cormorant Garamond OFL fonts and refines en/zh t
   for (const file of ['Charm-Subset.woff2', 'CormorantGaramond-Subset.woff2']) {
     assert.ok(fs.statSync(path.join(fontDir, file)).size > 0, `${file} should be bundled`);
   }
-  for (const license of ['Charm-OFL.txt', 'CormorantGaramond-OFL.txt']) {
+  for (const license of ['Charm-OFL.txt', 'CormorantGaramond-OFL.txt', 'MaShanZheng-OFL.txt', 'ShipporiMincho-OFL.txt']) {
     const content = fs.readFileSync(path.join(fontDir, license), 'utf8');
     assert.match(content, /SIL Open Font License, Version 1\.1/);
   }

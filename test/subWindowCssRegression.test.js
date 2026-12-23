@@ -272,9 +272,13 @@ test('settings tabs and section headings match the display font across locales w
   const tabRule = extractRule(settingsCss, '.settings-tab');
   const activeTabRule = extractRule(settingsCss, '.settings-tab[aria-selected="true"]');
   const sectionTitleRule = extractRule(settingsCss, '.settings-section-title');
-  const enSpacingRule = extractRule(
+  const enTabSpacingRule = extractRule(
     settingsCss,
-    'html[lang="en"] .settings-tab,\nhtml[data-locale="en"] .settings-tab,\nhtml[lang="en"] .settings-section-title,\nhtml[data-locale="en"] .settings-section-title',
+    'html[lang="en"] .settings-tab,\nhtml[data-locale="en"] .settings-tab',
+  );
+  const enSectionTitleSpacingRule = extractRule(
+    settingsCss,
+    'html[lang="en"] .settings-section-title,\nhtml[data-locale="en"] .settings-section-title',
   );
 
   assert.match(tabRule, /font-family:\s*var\(--font-display\);/);
@@ -283,12 +287,12 @@ test('settings tabs and section headings match the display font across locales w
   assert.match(tabRule, /letter-spacing:\s*1px;/);
   assert.match(tabRule, /line-height:\s*1\.2;/);
   assert.doesNotMatch(activeTabRule, /font-weight:/);
+  assert.match(enTabSpacingRule, /letter-spacing:\s*0\.3px;/);
 
   assert.match(sectionTitleRule, /font-family:\s*var\(--font-display\);/);
   assert.match(sectionTitleRule, /font-size:\s*16px;/);
   assert.match(sectionTitleRule, /font-weight:\s*400;/);
   assert.match(sectionTitleRule, /letter-spacing:\s*1px;/);
   assert.match(sectionTitleRule, /line-height:\s*1\.25;/);
-
-  assert.match(enSpacingRule, /letter-spacing:\s*0\.3px;/);
+  assert.match(enSectionTitleSpacingRule, /letter-spacing:\s*0\.3px;/);
 });

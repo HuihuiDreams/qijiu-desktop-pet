@@ -71,13 +71,6 @@ html[data-locale="en"] .settings-titlebar {
   letter-spacing: 0.5px;
 }
 
-html[lang="en"] .settings-tab,
-html[data-locale="en"] .settings-tab,
-html[lang="en"] .settings-section-title,
-html[data-locale="en"] .settings-section-title {
-  letter-spacing: 0.3px;
-}
-
 .settings-close-button {
   display: inline-flex;
   align-items: center;
@@ -144,6 +137,11 @@ html[data-locale="en"] .settings-section-title {
   text-align: center;
   cursor: pointer;
   transition: background 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+
+html[lang="en"] .settings-tab,
+html[data-locale="en"] .settings-tab {
+  letter-spacing: 0.3px;
 }
 
 .settings-tab:hover:not([aria-selected="true"]) {
@@ -270,6 +268,11 @@ html[data-locale="en"] .settings-section-title {
   font-weight: 400;
   letter-spacing: 1px;
   line-height: 1.25;
+}
+
+html[lang="en"] .settings-section-title,
+html[data-locale="en"] .settings-section-title {
+  letter-spacing: 0.3px;
 }
 
 .settings-hint {
