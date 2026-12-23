@@ -267,36 +267,28 @@ test('sub-window live-region status elements collapse out-of-flow on :empty and 
   assert.match(previewRule, /radial-gradient\(circle\s+at\s+50%\s+46%/);
 });
 
-test('English and Chinese settings tabs and section headings match the display font without faux bold', () => {
+test('settings tabs and section headings match the display font across locales without faux bold', () => {
   const settingsCss = readSource('src/settings.css');
-  const sharedTabRule = extractRule(
+  const tabRule = extractRule(settingsCss, '.settings-tab');
+  const activeTabRule = extractRule(settingsCss, '.settings-tab[aria-selected="true"]');
+  const sectionTitleRule = extractRule(settingsCss, '.settings-section-title');
+  const enSpacingRule = extractRule(
     settingsCss,
-    'html[lang="en"] .settings-tab,\nhtml[data-locale="en"] .settings-tab,\nhtml[lang="en"] .settings-tab[aria-selected="true"],\nhtml[data-locale="en"] .settings-tab[aria-selected="true"],\nhtml[lang="zh"] .settings-tab,\nhtml[data-locale="zh"] .settings-tab,\nhtml[lang="zh"] .settings-tab[aria-selected="true"],\nhtml[data-locale="zh"] .settings-tab[aria-selected="true"]',
-  );
-  const zhTabRule = extractRule(
-    settingsCss,
-    'html[lang="zh"] .settings-tab,\nhtml[data-locale="zh"] .settings-tab,\nhtml[lang="zh"] .settings-tab[aria-selected="true"],\nhtml[data-locale="zh"] .settings-tab[aria-selected="true"]',
-  );
-  const sharedSectionTitleRule = extractRule(
-    settingsCss,
-    'html[lang="en"] .settings-section-title,\nhtml[data-locale="en"] .settings-section-title,\nhtml[lang="zh"] .settings-section-title,\nhtml[data-locale="zh"] .settings-section-title',
-  );
-  const zhSectionTitleRule = extractRule(
-    settingsCss,
-    'html[lang="zh"] .settings-section-title,\nhtml[data-locale="zh"] .settings-section-title',
+    'html[lang="en"] .settings-tab,\nhtml[data-locale="en"] .settings-tab,\nhtml[lang="en"] .settings-section-title,\nhtml[data-locale="en"] .settings-section-title',
   );
 
-  assert.match(sharedTabRule, /font-family:\s*var\(--font-display\);/);
-  assert.match(sharedTabRule, /font-size:\s*15px;/);
-  assert.match(sharedTabRule, /font-weight:\s*400;/);
-  assert.match(sharedTabRule, /letter-spacing:\s*0\.3px;/);
-  assert.match(sharedTabRule, /line-height:\s*1\.2;/);
-  assert.match(zhTabRule, /letter-spacing:\s*1px;/);
+  assert.match(tabRule, /font-family:\s*var\(--font-display\);/);
+  assert.match(tabRule, /font-size:\s*15px;/);
+  assert.match(tabRule, /font-weight:\s*400;/);
+  assert.match(tabRule, /letter-spacing:\s*1px;/);
+  assert.match(tabRule, /line-height:\s*1\.2;/);
+  assert.doesNotMatch(activeTabRule, /font-weight:/);
 
-  assert.match(sharedSectionTitleRule, /font-family:\s*var\(--font-display\);/);
-  assert.match(sharedSectionTitleRule, /font-size:\s*16px;/);
-  assert.match(sharedSectionTitleRule, /font-weight:\s*400;/);
-  assert.match(sharedSectionTitleRule, /letter-spacing:\s*0\.3px;/);
-  assert.match(sharedSectionTitleRule, /line-height:\s*1\.25;/);
-  assert.match(zhSectionTitleRule, /letter-spacing:\s*1px;/);
+  assert.match(sectionTitleRule, /font-family:\s*var\(--font-display\);/);
+  assert.match(sectionTitleRule, /font-size:\s*16px;/);
+  assert.match(sectionTitleRule, /font-weight:\s*400;/);
+  assert.match(sectionTitleRule, /letter-spacing:\s*1px;/);
+  assert.match(sectionTitleRule, /line-height:\s*1\.25;/);
+
+  assert.match(enSpacingRule, /letter-spacing:\s*0\.3px;/);
 });
