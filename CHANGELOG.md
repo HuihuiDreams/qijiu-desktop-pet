@@ -8,6 +8,7 @@
 ### Changed
 
 - **Windows 托盘菜单支持左键与右键弹出 (`Windows Tray Menu Left-Click Support`)**：在 `src/main/TrayManager.js` 的 `createTray()` 中保留原生 `setContextMenu()` 挂载，仅在 `process.platform === 'win32'` 时监听 `click` 事件，捕获当前 `currentTray` 实例并在 `tray === currentTray && !currentTray.isDestroyed?.()` 时调用无参 `currentTray.popUpContextMenu()`，使 Windows 任务栏托盘图标左键单击与右键单击均弹出同一菜单（不影响 macOS 原生行为及 E2E 中的 `getTray().popUpContextMenu()` 调用）；补充 `test/trayManager.test.js` 行为断言并同步更新 `docs/structure.md`。
+- **英文设置窗口导航标签与小标题统一使用展示字体 (`English Settings Tabs & Section Titles Use Charm Display Font`)**：在 `src/settings.css` 中为英文版顶部标签（`.settings-tab` 及其 `[aria-selected="true"]` 选中态）与卡片小标题（`.settings-section-title`）统一应用与窗口大标题 `Settings` 一致的 `var(--font-display)`（`Charm`），字重均为 `400`（避免只有常规字重的 `Charm` 触发合成粗体糊边），标签字号 `15px` / 字距 `0.3px` / 行高 `1.2`、小标题字号 `16px` / 字距 `0.3px` / 行高 `1.25`，与 `18px` 大标题及 `Cormorant Garamond` `20px` 百分比数值保持协调；保持 `zh`/`ja` 与卡片内次级微标签原有字体层级不变；补充 `test/subWindowCssRegression.test.js` 回归断言，并通过真实 Electron 三语 `settingsWindow.spec.js` 无溢出验证。
 
 ## [0.12.2] - 2026-12-21
 
