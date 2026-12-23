@@ -267,26 +267,36 @@ test('sub-window live-region status elements collapse out-of-flow on :empty and 
   assert.match(previewRule, /radial-gradient\(circle\s+at\s+50%\s+46%/);
 });
 
-test('English settings tabs and section headings match the display font without faux bold', () => {
+test('English and Chinese settings tabs and section headings match the display font without faux bold', () => {
   const settingsCss = readSource('src/settings.css');
-  const enTabRule = extractRule(
+  const sharedTabRule = extractRule(
     settingsCss,
-    'html[lang="en"] .settings-tab,\nhtml[data-locale="en"] .settings-tab,\nhtml[lang="en"] .settings-tab[aria-selected="true"],\nhtml[data-locale="en"] .settings-tab[aria-selected="true"]',
+    'html[lang="en"] .settings-tab,\nhtml[data-locale="en"] .settings-tab,\nhtml[lang="en"] .settings-tab[aria-selected="true"],\nhtml[data-locale="en"] .settings-tab[aria-selected="true"],\nhtml[lang="zh"] .settings-tab,\nhtml[data-locale="zh"] .settings-tab,\nhtml[lang="zh"] .settings-tab[aria-selected="true"],\nhtml[data-locale="zh"] .settings-tab[aria-selected="true"]',
   );
-  const enSectionTitleRule = extractRule(
+  const zhTabRule = extractRule(
     settingsCss,
-    'html[lang="en"] .settings-section-title,\nhtml[data-locale="en"] .settings-section-title',
+    'html[lang="zh"] .settings-tab,\nhtml[data-locale="zh"] .settings-tab,\nhtml[lang="zh"] .settings-tab[aria-selected="true"],\nhtml[data-locale="zh"] .settings-tab[aria-selected="true"]',
+  );
+  const sharedSectionTitleRule = extractRule(
+    settingsCss,
+    'html[lang="en"] .settings-section-title,\nhtml[data-locale="en"] .settings-section-title,\nhtml[lang="zh"] .settings-section-title,\nhtml[data-locale="zh"] .settings-section-title',
+  );
+  const zhSectionTitleRule = extractRule(
+    settingsCss,
+    'html[lang="zh"] .settings-section-title,\nhtml[data-locale="zh"] .settings-section-title',
   );
 
-  assert.match(enTabRule, /font-family:\s*var\(--font-display\);/);
-  assert.match(enTabRule, /font-size:\s*15px;/);
-  assert.match(enTabRule, /font-weight:\s*400;/);
-  assert.match(enTabRule, /letter-spacing:\s*0\.3px;/);
-  assert.match(enTabRule, /line-height:\s*1\.2;/);
+  assert.match(sharedTabRule, /font-family:\s*var\(--font-display\);/);
+  assert.match(sharedTabRule, /font-size:\s*15px;/);
+  assert.match(sharedTabRule, /font-weight:\s*400;/);
+  assert.match(sharedTabRule, /letter-spacing:\s*0\.3px;/);
+  assert.match(sharedTabRule, /line-height:\s*1\.2;/);
+  assert.match(zhTabRule, /letter-spacing:\s*1px;/);
 
-  assert.match(enSectionTitleRule, /font-family:\s*var\(--font-display\);/);
-  assert.match(enSectionTitleRule, /font-size:\s*16px;/);
-  assert.match(enSectionTitleRule, /font-weight:\s*400;/);
-  assert.match(enSectionTitleRule, /letter-spacing:\s*0\.3px;/);
-  assert.match(enSectionTitleRule, /line-height:\s*1\.25;/);
+  assert.match(sharedSectionTitleRule, /font-family:\s*var\(--font-display\);/);
+  assert.match(sharedSectionTitleRule, /font-size:\s*16px;/);
+  assert.match(sharedSectionTitleRule, /font-weight:\s*400;/);
+  assert.match(sharedSectionTitleRule, /letter-spacing:\s*0\.3px;/);
+  assert.match(sharedSectionTitleRule, /line-height:\s*1\.25;/);
+  assert.match(zhSectionTitleRule, /letter-spacing:\s*1px;/);
 });
