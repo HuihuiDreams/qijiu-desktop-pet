@@ -52,6 +52,7 @@ const MAIN_ONLY_WORKING_DOC_FILES = new Set([
   // 已于 2026-12-16 归档；保留上方旧路径以便重放归档前的历史提交。
   'docs/archive/code-review-remediation-2026-12-plan.md',
   'docs/archive/internal-module-boundaries-plan.md',
+  'docs/plan/code-review-remediation-2026-12-24-plan.md',
 ]);
 
 // Conflicts in maintained Markdown docs and the root agent guidance files (which describe each

@@ -446,6 +446,18 @@ test('Sync Main to Good Omens workflow and script suite', async (t) => {
     });
     assert.equal(boundariesPlanOnly.applicable, false);
     assert.equal(boundariesPlanOnly.category, 'sync-infrastructure');
+
+    assert.equal(
+      MAIN_ONLY_WORKING_DOC_FILES.has('docs/plan/code-review-remediation-2026-12-24-plan.md'),
+      true
+    );
+    const review20261224PlanOnly = classifyCommitHeuristic({
+      subject: 'docs: update 2026-12-24 remediation plan',
+      body: '',
+      files: ['docs/plan/code-review-remediation-2026-12-24-plan.md', 'CHANGELOG.md'],
+    });
+    assert.equal(review20261224PlanOnly.applicable, false);
+    assert.equal(review20261224PlanOnly.category, 'sync-infrastructure');
   });
 
   await t.test('createSanitizedChildEnv strips sensitive tokens from child process environments', () => {

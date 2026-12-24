@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **2026-12-24 全仓库代码审核分阶段修复计划 (`2026-12-24 Code Review Remediation Plan`)**：新增 [docs/plan/code-review-remediation-2026-12-24-plan.md](docs/plan/code-review-remediation-2026-12-24-plan.md)（Phase 0–3 复核精简版与跨平台实机验证清单），并将其登记入 `scripts/sync-to-cp.js` 的 `MAIN_ONLY_WORKING_DOC_FILES`（补充 `test/syncToCp.test.js` 断言），避免后续按原子提交勾选修复进度时在 `cp/crowley-aziraphale` 产生挑拣冲突（[ADR-049](docs/decisions/ADR-049-main-to-cp-auto-sync.md)）。
+
 ### Changed
 
 - **Windows 托盘菜单支持左键与右键弹出 (`Windows Tray Menu Left-Click Support`)**：在 `src/main/TrayManager.js` 的 `createTray()` 中保留原生 `setContextMenu()` 挂载，仅在 `process.platform === 'win32'` 时监听 `click` 事件，捕获当前 `currentTray` 实例并在 `tray === currentTray && !currentTray.isDestroyed?.()` 时调用无参 `currentTray.popUpContextMenu()`，使 Windows 任务栏托盘图标左键单击与右键单击均弹出同一菜单（不影响 macOS 原生行为及 E2E 中的 `getTray().popUpContextMenu()` 调用）；补充 `test/trayManager.test.js` 行为断言并同步更新 `docs/structure.md`。
