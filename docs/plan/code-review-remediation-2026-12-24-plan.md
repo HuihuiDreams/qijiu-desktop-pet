@@ -1,7 +1,7 @@
 # 2026-12-24 全仓库代码审核分阶段修复计划（复核精简版）
 
-> **状态**：Draft（Phase 0 已登记，经对抗式复核剔除误报与低收益膨胀项，收敛为 Phase 0–3 共 11 个原子任务）  
-> **基线**：`main` @ `e9ec40e`（v0.12.2，Electron `^45.8.2`，Node `v22.22.3`；基线 `npm test` 1518 pass / 0 fail / 3 skipped）  
+> **状态**：Draft（Phase 0 已登记，经对抗式复核剔除误报与低收益膨胀项，收敛为 Phase 0–3 共 11 个原子任务）
+> **基线**：`main` @ `e9ec40e`（v0.12.2，Electron `^45.8.2`，Node `v22.22.3`；基线 `npm test` 1518 pass / 0 fail / 3 skipped）
 > **范围**：仅纳入经 ADR、现有单测、Windows 实机性能基线及 `origin/cp/crowley-aziraphale` 分叉比对验证后确凿成立的高价值缺陷与加固项；已识别的反向修复陷阱与误报统一列于文末防回归备忘，执行期严禁触碰。
 
 ---
