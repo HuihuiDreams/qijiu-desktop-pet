@@ -36,7 +36,7 @@
   - **实现要点**：在 `PetWindow.createWindow()` 监听 `windowManager.mainWindow.webContents.on('render-process-gone', ...)`，立即恢复 `setPetWindowMousePassthrough(true, { forward: true })` 并调用 `DisplayService.stopDragPoll()`，防止渲染进程崩溃后全屏 `screen-saver` 透明窗永久吞掉桌面鼠标输入；补充行为单测。
   - **验证命令**：`node --test test/petWindow.test.js test/mainMousePassthrough.test.js test/displayService.behavior.test.js`
 
-- [ ] **Task 1.3：`ContextMenu` 互动期直通「查看状态」及跨宠 100ms 穿透恢复防竞态与 `mousemove` 续期节流**
+- [x] **Task 1.3：`ContextMenu` 互动期直通「查看状态」及跨宠 100ms 穿透恢复防竞态与 `mousemove` 续期节流**
   - **涉及文件**：[src/ui/ContextMenu.js](../../src/ui/ContextMenu.js)、[src/pet/PetRenderer.js](../../src/pet/PetRenderer.js)、`test/contextMenuBehavior.test.js`、`test/petRenderer.test.js`
   - **实现要点**：
     - `ContextMenu.handleAction()` 仅在 `pet.state === 'interacting' && NURTURE_ACTIONS.has(action)` 时将动作排入 `pet.queuedAction`，使忙碌期仍保持启用的 `status` 立即打开/切换状态面板（仅改第 334–341 行通用区，避开第 218–320 行 CP 分叉区）。

@@ -9,6 +9,7 @@ const INTERACTION_BUBBLE_HEAD_X = {
   yueqi: 0.9,
 };
 const DRAG_THRESHOLD_PX = 4;
+const DRAG_LEASE_RENEW_INTERVAL_MS = 200;
 
 /**
  * PetRenderer — 为每个宠物创建和更新 DOM 元素。
@@ -25,6 +26,12 @@ class PetRenderer {
     this.skinPrefix = 'pet-asset://skin/default/';
     /** @type {number[]} 活跃的覆盖层气泡定时器 ID */
     this._overlayBubbleTimers = [];
+    /** @type {Set<object>} 正在拖拽或按下待定拖拽的宠物 */
+    this._dragPets = new Set();
+  }
+
+  _hasActiveDrag() {
+    return this._dragPets.size > 0;
   }
 
   _getElectronAPI() {
@@ -176,9 +183,12 @@ class PetRenderer {
       return Boolean(menu) && !menu.classList?.contains('hidden');
     };
 
+    const isAnyPetHovered = () => Boolean(document.querySelector?.('.pet:hover'));
+
     el.addEventListener('mouseleave', () => {
+      syncDragTracking();
       // 拖拽中，或有菜单打开时，不要恢复点击穿透
-      if (!pet.isDragging && !pendingDrag && !isContextMenuOpen()) {
+      if (!pet.isDragging && !pendingDrag && !this._hasActiveDrag() && !isContextMenuOpen() && !isAnyPetHovered()) {
         setWeatherInteractionMuted(false);
         this._getElectronAPI()?.setIgnoreMouseEvents?.(true, { forward: true });
       }
@@ -186,11 +196,17 @@ class PetRenderer {
 
     // === 拖拽支持 ===
     let pendingDrag = false;
+    // 在实例级集合中登记活跃/待定拖拽的宠物，供跨宠恢复穿透前检查
+    const syncDragTracking = () => {
+      if (pet.isDragging || pendingDrag) this._dragPets.add(pet);
+      else this._dragPets.delete(pet);
+    };
     let dragStartX = 0;
     let dragStartY = 0;
     let dragOffsetX = 0;
     let dragOffsetY = 0;
     let dragWatchdogTimer = null;
+    let lastDragLeaseAt = 0;
     let suppressNextClick = false;
     let suppressClickTimer = null;
     let suppressClickSeq = 0;
@@ -221,10 +237,12 @@ class PetRenderer {
     // 若这里直接恢复穿透，下一次点击会落到宠物下方的应用，
     // 所以指针仍在宠物上或菜单已打开时保持可交互，交给 mouseleave 恢复穿透。
     const restoreMousePassthroughIfIdle = () => {
-      if (pet.isDragging || pendingDrag) return;
+      syncDragTracking();
+      // 含其他宠物的拖拽：松开宠物 A 后 100ms 内操作宠物 B 时不能恢复穿透
+      if (this._hasActiveDrag()) return;
       // 菜单打开时由 ContextMenu 的租约续期负责，这里不去取消它
       if (isContextMenuOpen()) return;
-      if (el.matches?.(':hover')) {
+      if (el.matches?.(':hover') || isAnyPetHovered()) {
         // 拖拽期间下发的 1000ms 租约仍在主进程计时，到期会把窗口改回穿透；
         // 发送不带 leaseMs 的调用来取消它，保持可交互直到 mouseleave。
         this._getElectronAPI()?.setIgnoreMouseEvents?.(false);
@@ -242,6 +260,13 @@ class PetRenderer {
       pet.x = Math.min(Math.max(pet.x, minVisible - pet.size), window.innerWidth - minVisible);
       pet.y = Math.min(Math.max(pet.y, 0), window.innerHeight - minVisible);
     };
+    // 拖拽租约为 1000ms，mousemove 仅需 ~200ms 节流续期；开始拖拽时立即发送
+    const renewDragLease = (force) => {
+      const now = Date.now();
+      if (!force && now - lastDragLeaseAt < DRAG_LEASE_RENEW_INTERVAL_MS) return;
+      lastDragLeaseAt = now;
+      this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 1000 });
+    };
     const clearDragWatchdog = () => {
       if (dragWatchdogTimer) {
         clearTimeout(dragWatchdogTimer);
@@ -252,6 +277,7 @@ class PetRenderer {
       if (!pet.isDragging) {
         if (pendingDrag) {
           pendingDrag = false;
+          syncDragTracking();
           if (restoreImmediately) {
             restoreMousePassthroughIfIdle();
           } else {
@@ -263,6 +289,7 @@ class PetRenderer {
 
       clearDragWatchdog();
       pet.isDragging = false;
+      syncDragTracking();
       scheduleSuppressNextClickReset();
       pet.idleTimer = 2000 + Math.random() * 3000;
       keepPetReachable();
@@ -298,7 +325,8 @@ class PetRenderer {
       setWeatherInteractionMuted(true);
       pet.setState('idle');
       pet.idleTimer = 3000; // 拖拽放下后暂停行走一段时间
-      this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 1000 });
+      syncDragTracking();
+      renewDragLease(true);
       this._getElectronAPI()?.notifyDragStarted?.();
       refreshDragWatchdog();
     };
@@ -309,6 +337,7 @@ class PetRenderer {
       if (this.canStartDrag && !this.canStartDrag(pet)) return;
       e.preventDefault();
       pendingDrag = true;
+      syncDragTracking();
       dragStartX = e.clientX;
       dragStartY = e.clientY;
     });
@@ -330,7 +359,7 @@ class PetRenderer {
       if (!pet.isDragging) return;
       pet.x = e.clientX - dragOffsetX;
       pet.y = e.clientY - dragOffsetY;
-      this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 1000 });
+      renewDragLease(false);
       refreshDragWatchdog();
     });
 

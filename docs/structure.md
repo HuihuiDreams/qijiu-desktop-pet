@@ -228,7 +228,7 @@ qijiu-desktop-pet/
 │  │  └─ i18n.js                        # zh / en / ja 多语言字典
 │  ├─ pet/
 │  │  ├─ Pet.js                         # 宠物实体状态：位置、方向、数值、动作状态；applyScale 接收当前显示器 scaleRatio，按视觉尺寸差锚定脚底并同步移动目标
-│  │  ├─ PetRenderer.js                 # 宠物 DOM 渲染、交互事件绑定、拖拽入口（4px 起拖阈值与 `activateDrag()` 二次 `canStartDrag` 守卫、激活后抑制紧随的 `click`，轻点不打断当前动作，见 ADR-004）；仅接受 `(deps = {})` 构造注入 `stage`/`keepPetReachable`/`getVisualScaleForPet`/`canStartDrag`/`electronAPI`；体型预览/回滚时复用现有互动叠加图和气泡更新几何位置，保留动画与气泡到期时间
+│  │  ├─ PetRenderer.js                 # 宠物 DOM 渲染、交互事件绑定、拖拽入口（4px 起拖阈值与 `activateDrag()` 二次 `canStartDrag` 守卫、激活后抑制紧随的 `click`，轻点不打断当前动作，见 ADR-004；实例级 `_dragPets` 集合保证跨宠恢复穿透前无其他拖拽/`.pet:hover`，拖拽期 `leaseMs` 续期节流约 200ms）；仅接受 `(deps = {})` 构造注入 `stage`/`keepPetReachable`/`getVisualScaleForPet`/`canStartDrag`/`electronAPI`；体型预览/回滚时复用现有互动叠加图和气泡更新几何位置，保留动画与气泡到期时间
 │  │  └─ SpriteView.js                  # 基于状态的图片帧播放、预加载和切换稳定性处理
 │  ├─ systems/
 │  │  ├─ AmbientDialogueSystem.js       # 闲聊/状态警告/深夜梦话节奏调度：update(deltaMs) 每帧推进两个计时器（app.js 拆分 Phase R3）
@@ -246,7 +246,7 @@ qijiu-desktop-pet/
 │  │  └─ WindowAwarenessSystem.js       # 缓存活动窗口平台，供移动系统 O(1) 读取
 │  ├─ ui/
 │  │  ├─ BreakReminderPresenter.js      # 久坐提醒展示编排：取消进行中的自发互动、瞬移面对面并同步 targetX/targetY、暂停移动、按时序显示气泡、20秒自动消失，暴露 isActive()（app.js 拆分 Phase R3）
-│  │  ├─ ContextMenu.js                 # 渲染进程右键菜单：支持 `(deps = {})` 注入 `getNurtureSystem`/`showBubble`/`spawnEffect`/`onStatusClick`/`getMenuBoundsForPet`/`getVisualScaleForPoint`/`t`/`electronAPI`
+│  │  ├─ ContextMenu.js                 # 渲染进程右键菜单：支持 `(deps = {})` 注入 `getNurtureSystem`/`showBubble`/`spawnEffect`/`onStatusClick`/`getMenuBoundsForPet`/`getVisualScaleForPoint`/`t`/`electronAPI`；互动期仅排队养成动作、「查看状态」直通，悬停租约续期节流约 2s
 │  │  ├─ DialogBubble.js                # 对话气泡（支持 `(deps = {})` 注入 `getDialogues` 访问器，未注入时回退全局 `DIALOGUES`）
 │  │  ├─ StatusBar.js                   # 主窗口内嵌状态条（支持 `(deps = {})` 注入 `electronAPI`，保留 `window.electronAPI` 默认回退）
 │  │  ├─ WeatherParticleLayer.js        # 局部天气粒子数量限制与节点管理：输入不变时复用节点，配置变化时清除并重建，隐藏或禁用时清理；容器尺寸与 --weather-effect-scale 同步融合显示器 DPI 与宠物体型缩放倍率（50%~150%）

@@ -3,6 +3,8 @@
  * 支持通过 deps 注入 t()、electronAPI、养成系统与 UI 展示回调。
  */
 const NURTURE_ACTIONS = new Set(['feed', 'meditate', 'pet', 'rest']);
+const MENU_LEASE_MS = 10000;
+const MENU_LEASE_RENEW_INTERVAL_MS = 2000;
 
 class ContextMenu {
   constructor(deps = {}) {
@@ -18,20 +20,25 @@ class ContextMenu {
     this.onStatusClick = typeof deps.onStatusClick === 'function' ? deps.onStatusClick : null; // 状态按钮点击回调
     this.t = typeof deps.t === 'function' ? deps.t : null;
     this.electronAPI = deps.electronAPI ?? null;
+    this._lastLeaseAt = 0;
 
     this.setupEvents();
 
     // 当鼠标悬停在菜单上时，保持禁用点击穿透
     this.menuEl.addEventListener('mouseenter', () => {
-      if (this.isOpen()) {
-        this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
-      }
+      if (this.isOpen()) this._renewLease(true);
     });
+    // mousemove 触发频繁，租约有 10 秒，节流续期即可
     this.menuEl.addEventListener('mousemove', () => {
-      if (this.isOpen()) {
-        this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
-      }
+      if (this.isOpen()) this._renewLease(false);
     });
+  }
+
+  _renewLease(force) {
+    const now = Date.now();
+    if (!force && now - this._lastLeaseAt < MENU_LEASE_RENEW_INTERVAL_MS) return;
+    this._lastLeaseAt = now;
+    this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: MENU_LEASE_MS });
   }
 
   _getElectronAPI() {
@@ -313,7 +320,7 @@ class ContextMenu {
     this.menuEl.style.top = `${posY}px`;
 
     // 确保窗口进入交互模式（保持租期）
-    this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 10000 });
+    this._renewLease(true);
   }
 
   hide() {
@@ -343,8 +350,9 @@ class ContextMenu {
     const pet = targetPet || this.currentPet;
     if (!pet) return;
 
-    // 如果目标宠物正在进行自发互动，则将动作暂存进队列，避免被直接丢弃
-    if (pet.state === 'interacting') {
+    // 如果目标宠物正在进行自发互动，则将养成动作暂存进队列，避免被直接丢弃；
+    // 「查看状态」在忙碌期仍保持启用，需立即响应
+    if (pet.state === 'interacting' && NURTURE_ACTIONS.has(action)) {
       pet.queuedAction = action;
       return;
     }
