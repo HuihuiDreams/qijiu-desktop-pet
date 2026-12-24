@@ -318,6 +318,14 @@ function createWindow() {
     MeetingDetectorController.startMeetingDetector();
   });
 
+  // 渲染进程崩溃后不会再发 set-ignore-mouse-events：立即恢复点击穿透并停止拖拽轮询，
+  // 避免全屏透明窗永久吞掉桌面鼠标输入。
+  windowManager.mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    console.error('Renderer process gone:', details?.reason);
+    setPetWindowMousePassthrough(true, { forward: true });
+    DisplayService.stopDragPoll();
+  });
+
   // 安全加固：禁止新窗口和导航 (ADR-014)
   windowManager.mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   windowManager.mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());

@@ -20,6 +20,7 @@
 ### Fixed
 
 - **macOS 混合 DPI 多屏行走区域与 Dock 平台越界泄漏修复 (`macOS Mixed-DPI Walk Area & Dock Platform Leak Fix`)**：`src/main/DisplayService.js` 的 `sendScreenInfo()` 在 macOS 上仅向 `getWalkAreasRelativeToBounds` 与 `getTaskbarPlatformsRelativeToBounds` 传入当前宠物所在屏幕（`currentPetDisplay`，缺省取窗口所在屏幕），移除缩放后的包围盒事后过滤，消除 2× Retina 主屏 + 1× 外接屏切换时其他屏幕的幽灵行走区与 Dock 平台泄漏；`displays` / `adjacentDisplays` 载荷仍覆盖全部屏幕，Windows 行为不变；补充 `test/displayService.behavior.test.js` 混合 DPI 双向迁移与 win32 回归行为单测，并同步 `test/mainWindowAwareness.test.js` 与 `docs/structure.md`（[ADR-022](docs/decisions/ADR-022-multi-display-support-boundary.md)）。
+- **主渲染进程崩溃时立即恢复桌面点击穿透并停止拖拽轮询 (`Pet Window render-process-gone Click-Through Recovery`)**：`src/main/windows/PetWindow.js` 的 `createWindow()` 监听 `webContents` 的 `render-process-gone` 事件，立即调用 `setPetWindowMousePassthrough(true, { forward: true })`（同时取消待触发的 `leaseMs` 租约计时器）并调用 `DisplayService.stopDragPoll()`，防止渲染进程崩溃后全屏 `screen-saver` 透明窗永久吞掉桌面鼠标输入；补充 `test/petWindow.test.js` 行为断言（详见 [修复计划 Task 1.2](docs/plan/code-review-remediation-2026-12-24-plan.md)）。
 
 ## [0.12.2] - 2026-12-21
 

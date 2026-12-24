@@ -31,7 +31,7 @@
   - **验证命令**：`node --test test/displayService.behavior.test.js test/displayBounds.test.js`
   - [ ] **【macOS 实机待验证 — M1】**：见文末验证清单 M1。
 
-- [ ] **Task 1.2：主渲染进程崩溃（`render-process-gone`）时立即恢复桌面点击穿透并停止 macOS 拖拽轮询**
+- [x] **Task 1.2：主渲染进程崩溃（`render-process-gone`）时立即恢复桌面点击穿透并停止 macOS 拖拽轮询**
   - **涉及文件**：[src/main/windows/PetWindow.js](../../src/main/windows/PetWindow.js)、`test/petWindow.test.js`、`test/displayService.behavior.test.js`
   - **实现要点**：在 `PetWindow.createWindow()` 监听 `windowManager.mainWindow.webContents.on('render-process-gone', ...)`，立即恢复 `setPetWindowMousePassthrough(true, { forward: true })` 并调用 `DisplayService.stopDragPoll()`，防止渲染进程崩溃后全屏 `screen-saver` 透明窗永久吞掉桌面鼠标输入；补充行为单测。
   - **验证命令**：`node --test test/petWindow.test.js test/mainMousePassthrough.test.js test/displayService.behavior.test.js`
