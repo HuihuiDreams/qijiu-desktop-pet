@@ -230,3 +230,70 @@ test('DisplayService getActiveWindowScaleFactor reads the display under the main
     env.cleanup();
   }
 });
+
+function createMixedDpiDisplays() {
+  const retina = { id: 1, bounds: { x: 0, y: 0, width: 1440, height: 900 }, workArea: { x: 0, y: 25, width: 1440, height: 800 }, scaleFactor: 2 };
+  const external = { id: 2, bounds: { x: 1440, y: 0, width: 1920, height: 1080 }, workArea: { x: 1440, y: 0, width: 1920, height: 1000 }, scaleFactor: 1 };
+  return { retina, external };
+}
+
+function lastScreenInfo(env) {
+  return env.sentMessages.filter((m) => m.channel === 'screen-info').at(-1).payload;
+}
+
+test('DisplayService sendScreenInfo on darwin only computes walk areas and dock platforms for the current pet display', () => {
+  const { retina, external } = createMixedDpiDisplays();
+  const env = loadDisplayService({
+    platform: 'darwin',
+    displays: [retina, external],
+    primaryDisplay: retina,
+    mainBounds: retina.bounds,
+  });
+
+  try {
+    env.DisplayService.setCurrentPetDisplay(retina);
+    env.DisplayService.sendScreenInfo();
+    let info = lastScreenInfo(env);
+    assert.equal(info.walkAreas.length, 1);
+    assert.deepEqual(info.walkAreas[0], { x: 0, y: 25, width: 1440, height: 800, scaleRatio: 1, isPrimary: true });
+    assert.equal(info.taskbarPlatforms.length, 1);
+    assert.equal(info.displays.length, 2, 'displays payload still lists every screen');
+    assert.equal(info.adjacentDisplays.right, true);
+
+    env.DisplayService.migrateWindowToDisplay(external);
+    info = lastScreenInfo(env);
+    assert.equal(info.walkAreas.length, 1);
+    assert.deepEqual(info.walkAreas[0], { x: 0, y: 0, width: 1920, height: 1000, scaleRatio: 1 });
+    assert.equal(info.taskbarPlatforms.length, 1);
+    const platform = info.taskbarPlatforms[0];
+    assert.ok(platform.x >= 0 && platform.x + platform.width <= 1920, 'dock platform stays inside the external display');
+    assert.equal(info.adjacentDisplays.left, true);
+
+    env.DisplayService.migrateWindowToDisplay(retina);
+    info = lastScreenInfo(env);
+    assert.equal(info.walkAreas.length, 1);
+    assert.equal(info.taskbarPlatforms.length, 1);
+    assert.equal(info.walkAreas[0].scaleRatio, 1);
+  } finally {
+    env.cleanup();
+  }
+});
+
+test('DisplayService sendScreenInfo on win32 keeps walk areas and taskbar platforms for every display', () => {
+  const { retina, external } = createMixedDpiDisplays();
+  const env = loadDisplayService({
+    platform: 'win32',
+    displays: [retina, external],
+    primaryDisplay: retina,
+    mainBounds: { x: 0, y: 0, width: 3360, height: 1080 },
+  });
+
+  try {
+    env.DisplayService.sendScreenInfo();
+    const info = lastScreenInfo(env);
+    assert.equal(info.walkAreas.length, 2);
+    assert.equal(info.taskbarPlatforms.length, 2);
+  } finally {
+    env.cleanup();
+  }
+});

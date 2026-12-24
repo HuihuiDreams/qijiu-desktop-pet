@@ -17,6 +17,10 @@
 - **日文设置窗口补全佑字宿子集字形并收敛三语统一展示字体规则 (`Japanese Settings Tabs & Section Titles Use Yuji Syuku`)**：从官方 Google Fonts `Yuji Syuku`（OFL，`Version 3.002`）使用 `pyftsubset` 保留 `src/assets/fonts/YujiSyuku-Subset.woff2` 原有 359 个字形并补入缺失的 `外`、`観`、`作`、`守`、`シ`、`ム`、`大`、`々` 8 字（共 367 字，`227,964` → `232,272` 字节，维持离线 `font-src 'self'` 零远程请求）；随着 `zh`/`en`/`ja` 三语全部统一，将 `src/settings.css` 的展示字体规则直接收敛至 `.settings-tab`（移除选中态 `font-weight: 700` 以防合成伪粗体）与 `.settings-section-title`（`font-weight: 400`、`letter-spacing: 1px`），仅保留英文 `letter-spacing: 0.3px` 覆写；同步更新 `test/subWindowCssRegression.test.js` 并通过真实 Electron 三语 `settingsWindow.spec.js` 无溢出验证。
 - **修复字体子集元数据、补齐 OFL 许可证并归位设置样式覆写规则 (`Restore Yuji Syuku Font Metadata, Add Missing OFL Licenses & Relocate Settings Overrides`)**：从基线 `1616628` 恢复 `src/assets/fonts/YujiSyuku-Subset.woff2` 在 `pyftsubset` 重切时丢失的 `name` 表 ID `8`/`9`/`11`/`13`/`14` 元数据（`232,272` → `232,808` 字节，367 字形与字宽保持不变）；从 `cp/crowley-aziraphale` 补齐主分支历史遗留缺失的 `src/assets/fonts/MaShanZheng-OFL.txt` 与 `src/assets/fonts/ShipporiMincho-OFL.txt`（对齐 `docs/structure.md` 说明）；将 `src/settings.css` 中英文 `.settings-tab` 与 `.settings-section-title` 的 `letter-spacing: 0.3px` 覆写移至各自基础规则旁并同步更新 `test/subWindowCssRegression.test.js`、`test/indexCss.test.js`；另补充记录 `MaShanZheng-Subset.woff2` 升至 `Version 2.003` 时附带新增的 `GSUB` `fwid` 特性（`glyf` 表 `1108` → `1181`）与空格字宽变化（`202` → `212`）。
 
+### Fixed
+
+- **macOS 混合 DPI 多屏行走区域与 Dock 平台越界泄漏修复 (`macOS Mixed-DPI Walk Area & Dock Platform Leak Fix`)**：`src/main/DisplayService.js` 的 `sendScreenInfo()` 在 macOS 上仅向 `getWalkAreasRelativeToBounds` 与 `getTaskbarPlatformsRelativeToBounds` 传入当前宠物所在屏幕（`currentPetDisplay`，缺省取窗口所在屏幕），移除缩放后的包围盒事后过滤，消除 2× Retina 主屏 + 1× 外接屏切换时其他屏幕的幽灵行走区与 Dock 平台泄漏；`displays` / `adjacentDisplays` 载荷仍覆盖全部屏幕，Windows 行为不变；补充 `test/displayService.behavior.test.js` 混合 DPI 双向迁移与 win32 回归行为单测，并同步 `test/mainWindowAwareness.test.js` 与 `docs/structure.md`（[ADR-022](docs/decisions/ADR-022-multi-display-support-boundary.md)）。
+
 ## [0.12.2] - 2026-12-21
 
 ### Added

@@ -25,7 +25,7 @@
 
 ## Phase 1：跨平台高优边界与输入穿透可靠性（4 个通用原子 Task，可自动同步 CP）
 
-- [ ] **Task 1.1：修复 macOS 混合 DPI 多屏行走区域与 Dock 平台越界泄漏**
+- [x] **Task 1.1：修复 macOS 混合 DPI 多屏行走区域与 Dock 平台越界泄漏**
   - **涉及文件**：[src/main/DisplayService.js](../../src/main/DisplayService.js)、`test/displayService.behavior.test.js`
   - **实现要点**：`process.platform === 'darwin'` 时仅向 `getWalkAreasRelativeToBounds` 与 `getTaskbarPlatformsRelativeToBounds` 传入当前屏幕 `[currentPetDisplay || windowDisplay].filter(Boolean)`，移除缩放后的包围盒事后过滤；补充 2× Retina 主屏 + 1× 外接副屏双向迁移行为单测。
   - **验证命令**：`node --test test/displayService.behavior.test.js test/displayBounds.test.js`
