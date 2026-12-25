@@ -2,14 +2,14 @@
 
 ## Executive Summary
 
-This security review audited the runtime application code of **DeskPet (`qijiu-desktop-pet`)** across its **Electron `^45.6.1` / Node.js CommonJS** main process, **context-isolated preload scripts**, and **Vanilla Browser JavaScript / HTML / CSS** renderer processes against frontend/JavaScript (`javascript-general-web-frontend-security.md`) and Electron security best practices, aligned with the repository's existing threat model ([threat model](archive/qijiu-desktop-pet-threat-model.md)) and architectural constraints (`AGENTS.md`).
+This security review audited the runtime application code of **DeskPet (`qijiu-desktop-pet`)** across its **Electron `^45.8.2` / Node.js CommonJS** main process, **context-isolated preload scripts**, and **Vanilla Browser JavaScript / HTML / CSS** renderer processes against frontend/JavaScript (`javascript-general-web-frontend-security.md`) and Electron security best practices, aligned with the repository's existing threat model ([threat model](archive/qijiu-desktop-pet-threat-model.md)) and architectural constraints (`AGENTS.md`).
 
 ### Existing Security Baseline (Verified Controls)
 
 The codebase demonstrates a strong security posture and defense-in-depth across its primary trust boundaries:
 
 - **Process Sandboxing & Isolation**: All 6 `BrowserWindow` instances (`src/main/windows/PetWindow.js:265-267`, `src/main/windows/PomodoroWindow.js:118-120`, `src/main/windows/SettingsWindow.js:115-117`, `src/main/windows/SkinSelectorWindow.js:75-77`, `src/main/windows/StatusWindow.js:131-133`, `src/main/windows/UpdateProgressWindow.js:62-64`) enforce `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`. The unified settings window (`SettingsWindow.js`, [ADR-050](decisions/ADR-050-unified-settings-window.md)) replaces the former city-setting and pet-scale windows, which no longer exist.
-- **Navigation & Window Creation Lockdown**: Every window blocks popup creation via `setWindowOpenHandler(() => ({ action: 'deny' }))` and blocks navigation via `will-navigate` `event.preventDefault()`. The default session denies all permission requests (`src/main/AppLifecycle.js:79-81`).
+- **Navigation & Window Creation Lockdown**: Every window blocks popup creation via `setWindowOpenHandler(() => ({ action: 'deny' }))` and blocks navigation via `will-navigate` `event.preventDefault()`. The default session denies both permission requests and synchronous permission checks (`src/main/AppLifecycle.js:79-82`).
 - **DOM XSS & Code Execution Sinks**: Renderer scripts (`src/**/*.js`) exclusively construct DOM nodes using `document.createElement`, `textContent`, and `replaceChildren`. Zero occurrences of `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, or `new Function` exist in runtime code.
 - **IPC Authorization & Input Normalization**: Main-process IPC handlers validate sender identity via `src/main/services/IpcSenderAuthorization.js` (`isSenderWindow`, `isSenderMainWindow`, `isSenderAnyWindow`) and normalize untrusted arguments through `ipcContracts.js`.
 - **Custom Protocol Hardening (`pet-asset://`)**: `protectedAssetProtocol.js:70-73,88-116` (along with the sync helper at `:47-50`) and `protectedAssetLoader.js:9,190-205` enforce a strict asset ID allowlist regex (`^skin\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.webp$`), `path.relative` traversal checks, AES-256-GCM authentication tag verification, and SHA-256 plaintext integrity checks.
@@ -20,7 +20,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 | :--- | :--- | :--- | :--- | :--- |
 | **SBP-001** | **Medium (Resolved)** | Electron Process Isolation | `src/main/AppLifecycle.js:49-52` | `disable-site-isolation-trials` command-line switch removed to restore Chromium Site Isolation |
 | **SBP-002** | **Low** | IPC Boundary / Input Validation (`TH-05`) | `src/main/services/StorageIpc.js:33-61`, `src/main/windows/StatusWindow.js:31-44` | `save-data` writes narrowed to `petState` (`ALLOWED_SAVE_STORE_KEYS`), while `petState` nested schema/byte ceiling and status window payload normalization remain partial |
-| **SBP-003** | **Low** | Content Security Policy & Trusted Types (`JS-CSP-001`, `JS-TT-001`) | `src/index.html:9` (and 5 sub-window HTML files) | `style-src 'unsafe-inline'` in `src/index.html` and absence of `require-trusted-types-for 'script'` across HTML entrypoints |
+| **SBP-003** | **Low (Partially Mitigated)** | Content Security Policy & Trusted Types (`JS-CSP-001`, `JS-TT-001`) | `src/index.html:9` (and 5 sub-window HTML files) | All 6 HTML entrypoints now enforce `style-src 'self'`; `require-trusted-types-for 'script'` remains open |
 | **SBP-004** | **Low (Resolved)** | Network Response Resource Bounds | `weatherSyncService.js:75-140`, `weatherSyncService.js:142-178` | Unbounded response body accumulation in `requestJsonWithElectronNet` and `requestJsonWithHttps` |
 | **SBP-005** | **Informational** | OS Subprocess Binary Path Consistency (`TH-03`) | `activeWindowProvider.js:582-586` | `pmset` invoked by bare binary name rather than resolved system path `/usr/bin/pmset` |
 | **SBP-006** | **Informational** | Documented Project Overrides / Design Trade-offs | `protectedAssetLoader.js:6-8`, `main.js:5-12` | Embedded asset obfuscation key (`deskpet-protected-skin-assets-v1`) and QA `DESKTOP_PET_USER_DATA_DIR` override |
@@ -120,7 +120,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 
 ---
 
-### SBP-003 — `style-src 'unsafe-inline'` in Main Window CSP and Absence of Trusted Types Enforcement
+### SBP-003 — `style-src 'unsafe-inline'` in Main Window CSP and Absence of Trusted Types Enforcement [Partially Mitigated]
 
 - **Rule ID**: `JS-CSP-001` (Content Security Policy) / `JS-TT-001` (Trusted Types for DOM XSS Prevention)
 - **Severity**: Low (Defense-in-Depth)
@@ -130,28 +130,17 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 - **Evidence**:
 
   ```html
-  <!-- src/index.html:9 -->
+  <!-- src/index.html:9 (before the fix) -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: pet-asset:; font-src 'self';">
   ```
 
 - **Impact**:
-  1. `src/index.html` permits `style-src 'self' 'unsafe-inline'` (whereas all 5 sub-window HTML files enforce `style-src 'self'`). While CSS exfiltration is mitigated by `default-src 'none'` (which also restricts `connect-src`) and `img-src 'self' data: pet-asset:`, `'unsafe-inline'` allows arbitrary inline style injection if untrusted strings ever reach style attributes.
+  1. Previously, `src/index.html` permitted `style-src 'self' 'unsafe-inline'` (whereas all 5 sub-window HTML files enforced `style-src 'self'`).
   2. None of the 6 HTML entrypoints include `require-trusted-types-for 'script';`. Because the renderer codebase already has zero unsafe DOM HTML sinks (`innerHTML`, `outerHTML`, `document.write`), enabling Trusted Types in CSP is a zero-regression defense-in-depth guard that prevents accidental introduction of DOM XSS sinks in future code changes.
 - **Fix**:
-  Add `require-trusted-types-for 'script';` to the `<meta http-equiv="Content-Security-Policy">` tag in all 6 HTML files (`src/index.html`, `src/pomodoro.html`, `src/settings.html`, `src/skin-selector.html`, `src/status.html`, `src/update-progress.html`):
-
-  ```html
-  <meta http-equiv="Content-Security-Policy" content="
-    default-src 'none';
-    script-src 'self';
-    style-src 'self' 'unsafe-inline';
-    img-src 'self' data: pet-asset:;
-    font-src 'self';
-    require-trusted-types-for 'script';
-  ">
-  ```
-
-- **False-Positive / Override Notes**: `style-src 'unsafe-inline'` in `src/index.html` is currently required by the 60fps animation/particle systems (`src/pet/PetRenderer.js`, `src/ui/WeatherParticleLayer.js`, `src/ui/ScreensaverParticleLayer.js`, `src/ui/ContextMenu.js`) which mutate `element.style.*` and CSS custom properties dynamically. Keep `'unsafe-inline'` for `style-src` in `src/index.html` unless inline style attribute mutations are migrated to CSSOM / typed style sheets, and verify Playwright smoke tests pass if adding `require-trusted-types-for 'script'`.
+  1. Tighten `src/index.html:9` from `style-src 'self' 'unsafe-inline'` to `style-src 'self'` (CSSOM `element.style.*` mutations work without `'unsafe-inline'`).
+  2. Optionally add `require-trusted-types-for 'script';` to the `<meta http-equiv="Content-Security-Policy">` tag in all 6 HTML files (`src/index.html`, `src/pomodoro.html`, `src/settings.html`, `src/skin-selector.html`, `src/status.html`, `src/update-progress.html`).
+- **Status / Resolution**: Partially mitigated. `src/index.html:9` now enforces `style-src 'self'`, bringing all 6 HTML entrypoints under `style-src 'self'` (guarded by `test/cspHardening.test.js`). Dynamic CSSOM `element.style.*` updates in animation/particle layers continue to operate without `'unsafe-inline'`. Adding `require-trusted-types-for 'script';` remains open as an optional future defense-in-depth enhancement.
 
 ---
 

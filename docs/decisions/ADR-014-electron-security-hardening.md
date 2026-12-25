@@ -84,3 +84,4 @@ Accepted
 1. **`AppLifecycle.initPlatformSecurity()`**：在既有的 `setPermissionRequestHandler` 之后补充 `session.defaultSession?.setPermissionCheckHandler?.(() => false)`，同时拒绝同步权限检查。
 2. **`ipcContracts.js`**：`normalizeMousePassthroughRequest()` 拒绝布尔 `leaseMs`；`normalizePomodoroMinutes()` 拒绝布尔 `value`/`fallback` 且先 `Math.floor` 再校验 `> 0`，防止 `0.5` 等小数回退被截断为 `0`。
 3. **`test/ipcPermissionMatrix.test.js`**：补登已实现发件人校验的 `set-ignore-mouse-events`、`screensaver-ready` 与 `screensaver-finished` 通道。
+4. **`src/index.html` CSP 收紧**：将主窗口 `style-src 'self' 'unsafe-inline'` 收紧为 `style-src 'self'`，使全部 6 个 HTML 入口统一禁止 `'unsafe-inline'` 并由 `test/cspHardening.test.js` 守护（CSSOM `element.style.*` 动态更新不受影响）。

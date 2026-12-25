@@ -117,7 +117,7 @@
     - `protectedAssetProtocol.createAssetResponse` 改用零拷贝视图 `new Uint8Array(asset.data.buffer, asset.data.byteOffset, asset.data.byteLength)`（仅改第 27–35 行无分叉区）。
   - **验证命令**：`node --test test/appLifecycle.behavior.test.js test/ipcContracts.test.js test/ipcPermissionMatrix.test.js test/protectedAssetProtocol.test.js`
 
-- [ ] **Task 3.2：主窗 CSP 收紧、CI `release-preflight.yml` 根目录 `.js` 监听、默认皮肤冗余旧帧清理与文档归档（`[skip-cp]`）**
+- [x] **Task 3.2：主窗 CSP 收紧、CI `release-preflight.yml` 根目录 `.js` 监听、默认皮肤冗余旧帧清理与文档归档（`[skip-cp]`）**
   - **涉及文件**：[src/index.html](../../src/index.html)、[.github/workflows/release-preflight.yml](../../.github/workflows/release-preflight.yml)、`src/assets/default/shenjiu/walk01.webp`–`walk04.webp`、`src/assets/default/yueqi/walk01.webp`–`walk04.webp`、`protected-assets/*`、`test/cspHardening.test.js`、`test/releasePreflightWorkflow.test.js`、`test/protectedAssetsBuild.test.js`、[docs/security_best_practices_report.md](../security_best_practices_report.md)、[docs/structure.md](../structure.md)、本计划归档与 [scripts/sync-to-cp.js](../../scripts/sync-to-cp.js) / [test/syncToCp.test.js](../../test/syncToCp.test.js)
   - **实现要点**：
     - `src/index.html` 第 9 行 CSP 将 `style-src 'self' 'unsafe-inline'` 收紧为 `style-src 'self'`（因紧邻第 10 行 `<title>` 分叉，归入本 `[skip-cp]` 提交），并通过 `qa:electron:smoke` / `test:e2e:ci` 实测确认零 CSP 报错。

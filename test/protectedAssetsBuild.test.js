@@ -19,7 +19,7 @@ function makeTempDir(t) {
 
 test('protected asset collector includes only skin WebP files', () => {
   assert.equal(isProtectedSkinAsset(path.join('default', 'left.webp')), true);
-  assert.equal(isProtectedSkinAsset(path.join('default', 'yueqi', 'walk01.webp')), true);
+  assert.equal(isProtectedSkinAsset(path.join('default', 'yueqi', 'walk_left01.webp')), true);
   assert.equal(isProtectedSkinAsset('icon.png'), false);
   assert.equal(isProtectedSkinAsset('icon.webp'), false);
   assert.equal(isProtectedSkinAsset(path.join('default', 'notes.txt')), false);

@@ -17,9 +17,7 @@ on:
       - 'build/**'
       - 'scripts/**'
       - 'src/**'
-      - 'main.js'
-      - 'preload.js'
-      - 'updateManager.js'
+      - '*.js'
       - 'test/**'
 
 # 默认只读：pull_request 触发的作业会执行 npm ci / npm test / 构建脚本，

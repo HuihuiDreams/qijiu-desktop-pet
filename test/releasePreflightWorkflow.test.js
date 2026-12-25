@@ -65,6 +65,10 @@ test('the Windows and macOS preflight jobs both run the core Electron E2E suite'
   assert.match(jobs['preflight-mac'], /run: npm run test:e2e:ci/);
 });
 
+test('pull_request path filters cover all root-level JavaScript modules', () => {
+  assert.match(header, /^\s+- '\*\.js'$/m);
+});
+
 function encodePowerShellCommand(script) {
   return Buffer.from(script, 'utf16le').toString('base64');
 }
