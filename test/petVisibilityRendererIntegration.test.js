@@ -292,14 +292,17 @@ test('startup onTogglePetVisibility push is buffered, replayed, and not overwrit
 
   const bufferStart = appSource.indexOf('let latestPetVisibilityEvent = null;');
   const bufferEnd = appSource.indexOf('// 同理，主进程在 did-finish-load');
+  assert.ok(bufferStart >= 0 && bufferEnd > bufferStart, 'visibility buffer snippet boundaries must match src/app.js');
   const bufferSnippet = appSource.slice(bufferStart, bufferEnd);
 
   const snapshotStart = appSource.indexOf('window.electronAPI.getPetVisibilityState()');
   const snapshotEnd = appSource.indexOf('// 系统就绪后接管 screen-info 更新');
+  assert.ok(snapshotStart >= 0 && snapshotEnd > snapshotStart, 'initial visibility snapshot boundaries must match src/app.js');
   const snapshotSnippet = appSource.slice(snapshotStart, snapshotEnd);
 
   const handlerStart = appSource.indexOf('applyPetVisibilityEvent = (visible, state) => {');
   const handlerEnd = appSource.indexOf('window.electronAPI.onSwitchSkin(');
+  assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, 'visibility handler boundaries must match src/app.js');
   const handlerSnippet = appSource.slice(handlerStart, handlerEnd);
 
   function createVisibilityHarness() {

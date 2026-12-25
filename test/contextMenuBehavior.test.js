@@ -900,9 +900,12 @@ test('ContextMenu.handleAction opens status immediately while the pet is interac
 }));
 
 test('ContextMenu throttles mousemove lease renewal to 2s while show and mouseenter send immediately', () => withContextMenuHarness(({ menu }) => {
-  const originalNow = Date.now;
-  let now = 50000;
-  Date.now = () => now;
+  const originalPerfNow = performance.now;
+  const originalDateNow = Date.now;
+  let perfNow = 50000;
+  let wallNow = 100000;
+  performance.now = () => perfNow;
+  Date.now = () => wallNow;
   try {
     const mouseCalls = [];
     const contextMenu = new ContextMenu({
@@ -915,23 +918,57 @@ test('ContextMenu throttles mousemove lease renewal to 2s while show and mouseen
     contextMenu.show(createPet(), 120, 180);
     assert.deepEqual(mouseCalls, [[false, { leaseMs: 10000 }]]);
 
-    now += 500;
+    perfNow += 500;
     menu.listeners.mousemove();
-    now += 500;
+    // Wall clock jumping backward must not affect monotonic throttling
+    wallNow -= 30000;
+    perfNow += 500;
     menu.listeners.mousemove();
     assert.equal(mouseCalls.length, 1, 'mousemove within 2s is throttled');
 
-    now += 1000;
+    perfNow += 1000;
     menu.listeners.mousemove();
     assert.equal(mouseCalls.length, 2);
 
-    now += 100;
+    perfNow += 100;
     menu.listeners.mouseenter();
     assert.equal(mouseCalls.length, 3, 'mouseenter always sends and resets the timestamp');
-    now += 1000;
+    perfNow += 1000;
     menu.listeners.mousemove();
     assert.equal(mouseCalls.length, 3);
   } finally {
-    Date.now = originalNow;
+    performance.now = originalPerfNow;
+    Date.now = originalDateNow;
+  }
+}));
+
+test('ContextMenu lease renewal recovers immediately if Date.now fallback jumps backward', () => withContextMenuHarness(({ menu }) => {
+  const perfDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+  const originalDateNow = Date.now;
+  let wallNow = 100000;
+  Object.defineProperty(globalThis, 'performance', { value: undefined, configurable: true, writable: true });
+  Date.now = () => wallNow;
+  try {
+    const mouseCalls = [];
+    const contextMenu = new ContextMenu({
+      electronAPI: {
+        setIgnoreMouseEvents(...args) {
+          mouseCalls.push(args);
+        },
+      },
+    });
+    contextMenu.show(createPet(), 120, 180);
+    assert.equal(mouseCalls.length, 1);
+
+    wallNow -= 10000;
+    menu.listeners.mousemove();
+    assert.equal(mouseCalls.length, 2, 'backward clock jump must renew immediately');
+  } finally {
+    if (perfDescriptor) {
+      Object.defineProperty(globalThis, 'performance', perfDescriptor);
+    } else {
+      delete globalThis.performance;
+    }
+    Date.now = originalDateNow;
   }
 }));

@@ -205,7 +205,7 @@ class PetRenderer {
     let dragOffsetX = 0;
     let dragOffsetY = 0;
     let dragWatchdogTimer = null;
-    let lastDragLeaseAt = 0;
+    let lastDragLeaseAt = -Infinity;
     let suppressNextClick = false;
     let suppressClickTimer = null;
     let suppressClickSeq = 0;
@@ -260,8 +260,10 @@ class PetRenderer {
     };
     // 拖拽租约为 1000ms，mousemove 仅需 ~200ms 节流续期；开始拖拽时立即发送
     const renewDragLease = (force) => {
-      const now = Date.now();
-      if (!force && now - lastDragLeaseAt < DRAG_LEASE_RENEW_INTERVAL_MS) return;
+      const now = typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now();
+      if (!force && now >= lastDragLeaseAt && now - lastDragLeaseAt < DRAG_LEASE_RENEW_INTERVAL_MS) return;
       lastDragLeaseAt = now;
       this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: 1000 });
     };
