@@ -279,3 +279,110 @@ test('R4: src/app.js suspends gameLoop requestAnimationFrame when hidden and res
   assert.equal(rafCallCount, 2, 'Duplicate schedule call must not schedule another RAF');
 });
 
+test('startup onTogglePetVisibility push is buffered, replayed, and not overwritten by late initial snapshot', async () => {
+  const appSource = fs.readFileSync(require.resolve('../src/app.js'), 'utf8');
+  const localeAwaitIndex = appSource.indexOf('await window.electronAPI.getLocale()');
+  const subIndex = appSource.indexOf('window.electronAPI.onTogglePetVisibility(');
+  assert.ok(subIndex >= 0 && subIndex < localeAwaitIndex, 'must subscribe before startup awaits');
+  assert.equal(
+    appSource.split('window.electronAPI.onTogglePetVisibility(').length - 1,
+    1,
+    'onTogglePetVisibility must be subscribed exactly once',
+  );
+
+  const bufferStart = appSource.indexOf('let latestPetVisibilityEvent = null;');
+  const bufferEnd = appSource.indexOf('// 同理，主进程在 did-finish-load');
+  const bufferSnippet = appSource.slice(bufferStart, bufferEnd);
+
+  const snapshotStart = appSource.indexOf('window.electronAPI.getPetVisibilityState()');
+  const snapshotEnd = appSource.indexOf('// 系统就绪后接管 screen-info 更新');
+  const snapshotSnippet = appSource.slice(snapshotStart, snapshotEnd);
+
+  const handlerStart = appSource.indexOf('applyPetVisibilityEvent = (visible, state) => {');
+  const handlerEnd = appSource.indexOf('window.electronAPI.onSwitchSkin(');
+  const handlerSnippet = appSource.slice(handlerStart, handlerEnd);
+
+  function createVisibilityHarness() {
+    let listener = null;
+    let resolveInitial = null;
+    const stage = { style: { display: '' } };
+    const debugHistory = [];
+    const run = new Function(
+      'window',
+      'document',
+      'stage',
+      'setDebugVisibility',
+      'cancelAnimationFrame',
+      'performance',
+      'renderer',
+      'spriteView',
+      'weatherParticleLayer',
+      'scheduleGameLoop',
+      `let isUserPaused = false;
+       let isVisible = true;
+       let isPaused = false;
+       let rafId = null;
+       let lastTime = 0;
+       let yueqi = null;
+       let shenjiu = null;
+       const updateEffectivePause = () => { isPaused = !isVisible || isUserPaused; };
+       ${bufferSnippet}
+       return {
+         fetchInitial() { ${snapshotSnippet} },
+         installHandler() { ${handlerSnippet} },
+         getState: () => ({ isVisible, isUserPaused, isPaused, display: stage.style.display }),
+       };`,
+    );
+    const harness = run(
+      {
+        electronAPI: {
+          onTogglePetVisibility: (cb) => { listener = cb; },
+          getPetVisibilityState: () => new Promise((resolve) => { resolveInitial = resolve; }),
+        },
+      },
+      { getElementById: () => stage },
+      stage,
+      (visible, state) => debugHistory.push({ visible, state }),
+      () => {},
+      { now: () => 100 },
+      { update: () => {} },
+      { update: () => {} },
+      { clear: () => {} },
+      () => {},
+    );
+    return {
+      harness,
+      emit: (visible, state) => listener(visible, state),
+      resolveInitial: (state) => resolveInitial(state),
+      debugHistory,
+    };
+  }
+
+  // Case 1: early push arrives during startup await, then late initial snapshot resolves
+  const early = createVisibilityHarness();
+  early.harness.fetchInitial();
+  early.emit(false, { visible: false, isPaused: true, reason: 'manual' });
+  early.harness.installHandler();
+  assert.deepEqual(early.harness.getState(), { isVisible: false, isUserPaused: true, isPaused: true, display: 'none' });
+
+  early.resolveInitial({ visible: true, isPaused: false, reason: 'visible' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(
+    early.harness.getState(),
+    { isVisible: false, isUserPaused: true, isPaused: true, display: 'none' },
+    'late initial snapshot must not overwrite buffered realtime visibility event',
+  );
+  assert.equal(early.debugHistory.length, 1);
+
+  // Case 2: no early push -> initial snapshot applies normally, later push updates directly
+  const normal = createVisibilityHarness();
+  normal.harness.fetchInitial();
+  normal.harness.installHandler();
+  normal.resolveInitial({ visible: false, isPaused: true, reason: 'meeting' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(normal.harness.getState(), { isVisible: false, isUserPaused: true, isPaused: true, display: 'none' });
+
+  normal.emit(true, { visible: true, isPaused: false, reason: 'visible' });
+  assert.deepEqual(normal.harness.getState(), { isVisible: true, isUserPaused: false, isPaused: false, display: '' });
+});
+

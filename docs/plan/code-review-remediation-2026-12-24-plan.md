@@ -76,7 +76,7 @@
     - `MeetingDetectorController.startMeetingDetector()` 在检测器已运行时幂等返回，防止主窗重载重置 `isInMeeting` 导致 `meetingHidden` 永久卡死；`meetingDetector.js` 在 macOS 将 `error?.code !== 1`（含退出码 `> 1`、`ENOENT`、`killed`/`signal`）统一标记为 `isUnknown: true`（**保持 `pgrep -x <processName>` 现有参数格式不变**，仅在 `test/meetingDetector.test.js` 为模拟“进程不存在”的 stub Error 补 `code: 1`）。
   - **验证命令**：`node --test test/weatherSyncController.behavior.test.js test/weatherSyncService.test.js test/mainMeetingDetector.test.js test/meetingDetector.test.js`
 
-- [ ] **Task 2.3：`app.js` 启动显隐 IPC 缓冲、久坐/暂停期天气粒子清理与屏保/提醒 `stateTimer` 接管清理**
+- [x] **Task 2.3：`app.js` 启动显隐 IPC 缓冲、久坐/暂停期天气粒子清理与屏保/提醒 `stateTimer` 接管清理**
   - **涉及文件**：[src/app.js](../../src/app.js)、[src/systems/ScreensaverSystem.js](../../src/systems/ScreensaverSystem.js)、[src/ui/BreakReminderPresenter.js](../../src/ui/BreakReminderPresenter.js)、`test/petVisibilityRendererIntegration.test.js`、`test/screensaverSystem.test.js`、`test/breakReminderPresenter.test.js`、`test/timeWeatherRendererIntegration.test.js`
   - **实现要点**：
     - 在 `src/app.js` `main()` 顶部缓冲 `onTogglePetVisibility` 实时推送（若实时推送已到达，不让晚返回的初始 `getPetVisibilityState()` 旧快照倒覆写）。

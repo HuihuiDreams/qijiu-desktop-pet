@@ -378,3 +378,18 @@ test('BreakReminderPresenter prefers interactionSystem.interrupt() when availabl
     assert.equal(cancelCalls, 0);
   });
 });
+
+test('handleTriggered clears leftover pet stateTimer before entering interacting state', () => {
+  withStubbedTimers(() => {
+    const yueqi = makePet('yueqi', { state: 'meditating', stateTimer: 5000 });
+    const shenjiu = makePet('shenjiu', { state: 'resting', stateTimer: 4000 });
+    const { deps } = makeDeps({ getPets: () => [yueqi, shenjiu] });
+
+    new BreakReminderPresenter(deps).handleTriggered({});
+
+    assert.equal(yueqi.stateTimer, 0);
+    assert.equal(shenjiu.stateTimer, 0);
+    assert.equal(yueqi.state, 'interacting');
+    assert.equal(shenjiu.state, 'interacting');
+  });
+});

@@ -14,6 +14,14 @@
     weatherAwarenessSystem?.setWeatherPayload(payload);
   });
 
+  // 缓冲启动期到达的显隐推送，避免初始 getPetVisibilityState() 旧快照倒覆写实时状态。
+  let latestPetVisibilityEvent = null;
+  let applyPetVisibilityEvent = null;
+  window.electronAPI.onTogglePetVisibility((visible, state) => {
+    latestPetVisibilityEvent = { visible, state };
+    applyPetVisibilityEvent?.(visible, state);
+  });
+
   // 同理，主进程在 did-finish-load 时就会发送首个 screen-info，preload 不缓冲事件。
   // 先在这里缓存最新值，等 StageGeometry 与 MovementSystem 就绪后再回放，
   // 否则首个事件丢失后要等显示器配置变化才会拿到 walkAreas 与任务栏平台。
@@ -138,6 +146,7 @@
 
   window.electronAPI.getPetVisibilityState()
     .then((state) => {
+      if (latestPetVisibilityEvent) return;
       setDebugVisibility(state?.visible, state);
       if (state && typeof state.isPaused === 'boolean') {
         isUserPaused = state.isPaused;
@@ -404,7 +413,7 @@
   });
 
   // 隐藏/显示桌宠（来自系统托盘菜单）
-  window.electronAPI.onTogglePetVisibility((visible, state) => {
+  applyPetVisibilityEvent = (visible, state) => {
     setDebugVisibility(visible, state);
     const petStage = document.getElementById('pet-stage');
     petStage.style.display = visible ? '' : 'none';
@@ -429,7 +438,10 @@
       }
       scheduleGameLoop();
     }
-  });
+  };
+  if (latestPetVisibilityEvent) {
+    applyPetVisibilityEvent(latestPetVisibilityEvent.visible, latestPetVisibilityEvent.state);
+  }
 
   window.electronAPI.onSwitchSkin((skinId, options) => {
     skinSwitchController.applySkinById(skinId, options);
@@ -626,7 +638,7 @@
           }
 
           weatherParticleLayer.sync(weatherState, {
-            visible: !isPaused,
+            visible: true,
             scaleRatio: getWeatherEffectScale(),
             pets,
             interactionOverlayActive,
@@ -643,6 +655,8 @@
 
           ambientDialogueSystem.update(deltaMs);
         }
+      } else {
+        weatherParticleLayer.clear();
       }
 
       // 更新渲染 (始终执行，即使暂停也一样，以保持视觉正确)
@@ -706,7 +720,7 @@
       yueqi.weatherKind = state.weatherKind;
       shenjiu.weatherKind = state.weatherKind;
       weatherParticleLayer.sync(state, {
-        visible: !isPaused,
+        visible: !isPaused && !screensaverSystem.isActive() && !breakReminderPresenter.isActive(),
         scaleRatio: getWeatherEffectScale(),
         pets,
         interactionOverlayActive,
