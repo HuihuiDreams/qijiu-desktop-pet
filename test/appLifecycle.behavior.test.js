@@ -37,6 +37,7 @@ function createHarness() {
     session: {
       defaultSession: {
         setPermissionRequestHandler: (handler) => calls.push(['session.setPermissionRequestHandler', handler]),
+        setPermissionCheckHandler: (handler) => calls.push(['session.setPermissionCheckHandler', handler]),
       },
     },
   };
@@ -287,6 +288,29 @@ test('AppLifecycle quits when whenReady initialization fails and tears down brea
     assert.notEqual(indexOfCall(harness.calls, 'trayManager.destroyTray'), -1);
   } finally {
     console.error = originalError;
+    restore();
+  }
+});
+
+test('AppLifecycle.initPlatformSecurity denies both permission requests and synchronous permission checks', () => {
+  const harness = createHarness();
+  const { AppLifecycle, restore } = loadFreshLifecycle(harness);
+  try {
+    AppLifecycle.initPlatformSecurity();
+
+    const requestCall = harness.calls.find(([name]) => name === 'session.setPermissionRequestHandler');
+    const checkCall = harness.calls.find(([name]) => name === 'session.setPermissionCheckHandler');
+    assert.ok(requestCall, 'setPermissionRequestHandler must be registered');
+    assert.ok(checkCall, 'setPermissionCheckHandler must be registered');
+
+    let allowed = null;
+    requestCall[1]({}, 'media', (result) => { allowed = result; });
+    assert.equal(allowed, false);
+    assert.equal(checkCall[1]({}, 'media', 'file://', {}), false);
+
+    delete harness.electron.session.defaultSession.setPermissionCheckHandler;
+    assert.doesNotThrow(() => AppLifecycle.initPlatformSecurity());
+  } finally {
     restore();
   }
 });

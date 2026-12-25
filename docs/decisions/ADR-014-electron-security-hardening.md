@@ -78,3 +78,9 @@ Accepted
 `StorageIpc` 新增 `ALLOWED_SAVE_STORE_KEYS = ['petState']`：`save-data` 只接受 `petState`，其他键记录 `[Security]` 警告并返回 `false`。`load-data` 仍按 `ALLOWED_STORE_KEYS`（`autoLaunch`、`petState`、`locale`、`breakReminderSettings`、`lastPomodoroMinutes`）放行读取。
 
 渲染进程只有 `TimeSystem` 通过 `save-data` 保存 `petState`；自启动、语言、久坐提醒设置与番茄钟上次时长分别由主进程的 `AutoLaunchService`、`LocaleService`、`BreakReminderController` 与 `PomodoroService` 自行写入 store。渲染进程不需要直接写这些键，收窄后主窗口 renderer 也不能绕过这些服务直接改写它们。
+
+### 补充：同步权限检查拦截、IPC 数值/布尔边界收紧与权限矩阵补登 (2026-12-25)
+
+1. **`AppLifecycle.initPlatformSecurity()`**：在既有的 `setPermissionRequestHandler` 之后补充 `session.defaultSession?.setPermissionCheckHandler?.(() => false)`，同时拒绝同步权限检查。
+2. **`ipcContracts.js`**：`normalizeMousePassthroughRequest()` 拒绝布尔 `leaseMs`；`normalizePomodoroMinutes()` 拒绝布尔 `value`/`fallback` 且先 `Math.floor` 再校验 `> 0`，防止 `0.5` 等小数回退被截断为 `0`。
+3. **`test/ipcPermissionMatrix.test.js`**：补登已实现发件人校验的 `set-ignore-mouse-events`、`screensaver-ready` 与 `screensaver-finished` 通道。

@@ -38,7 +38,10 @@ function createProtocolResponse(status, body, headers = {}) {
 }
 
 function createAssetResponse(asset) {
-  return createProtocolResponse(200, new Uint8Array(asset.data), {
+  const body = ArrayBuffer.isView(asset.data)
+    ? new Uint8Array(asset.data.buffer, asset.data.byteOffset, asset.data.byteLength)
+    : new Uint8Array(asset.data);
+  return createProtocolResponse(200, body, {
     'Content-Type': asset.contentType,
     'Content-Length': String(asset.size),
     'Cache-Control': 'public, max-age=31536000, immutable',
