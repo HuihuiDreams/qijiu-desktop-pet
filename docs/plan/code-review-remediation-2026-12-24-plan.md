@@ -60,7 +60,7 @@
 
 ## Phase 2：主进程服务、更新器与渲染状态机稳健性（5 个原子 Task，严控 CP 分叉边界）
 
-- [ ] **Task 2.1：`updateManager.js` 错误分类防 `:404:` 堆栈误判、macOS 代理/日志对齐与下载分片托盘去重**
+- [x] **Task 2.1：`updateManager.js` 错误分类防 `:404:` 堆栈误判、macOS 代理/日志对齐与下载分片托盘去重**
   - **涉及文件**：[updateManager.js](../../updateManager.js)、`test/updateManager.test.js`
   - **实现要点**：
     - `collectErrorSignals` 分离 `messages` 与 `stacks`，`isNotFoundError` 仅匹配 `statuses` 与 `messages`（杜绝堆栈行号 `:404:` 被误判为 HTTP 404 并在检查期静默报“已是最新”）。

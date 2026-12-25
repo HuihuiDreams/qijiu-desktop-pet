@@ -40,12 +40,31 @@ function loadDefaultShell() {
   }
 }
 
+const GITHUB_API_HEADERS = Object.freeze({
+  Accept: 'application/vnd.github+json',
+  'User-Agent': 'DeskPet-Updater',
+});
+
+function loadDefaultFetch() {
+  try {
+    const { net } = require('electron');
+    if (typeof net?.fetch === 'function') {
+      return (...args) => net.fetch(...args);
+    }
+  } catch (_error) {
+    // 非 Electron 环境或 net.fetch 不可用时回退到 globalThis.fetch
+  }
+  return (...args) => globalThis.fetch(...args);
+}
+
 function cloneState(state) {
   return { ...state };
 }
 
 function getUpdateVersion(info) {
-  return info?.version || info?.releaseName || null;
+  if (typeof info?.version === 'string' && info.version) return info.version;
+  if (typeof info?.releaseName === 'string' && info.releaseName) return info.releaseName;
+  return null;
 }
 
 function parseSemver(versionStr) {
@@ -89,7 +108,7 @@ function comparePrerelease(preA, preB) {
 }
 
 function isNewerVersion(latest, current) {
-  if (!latest || !current) return false;
+  if (typeof latest !== 'string' || typeof current !== 'string' || !latest || !current) return false;
   const l = parseSemver(latest);
   const c = parseSemver(current);
   if (!l || !c) return false;
@@ -112,11 +131,11 @@ function isNewerVersion(latest, current) {
 
 function collectErrorSignals(error, seen = new Set()) {
   if (!error || seen.has(error)) {
-    return { codes: [], statuses: [], messages: [] };
+    return { codes: [], statuses: [], messages: [], stacks: [] };
   }
 
   if (typeof error !== 'object') {
-    return { codes: [], statuses: [], messages: [String(error)] };
+    return { codes: [], statuses: [], messages: [String(error)], stacks: [] };
   }
 
   seen.add(error);
@@ -125,6 +144,7 @@ function collectErrorSignals(error, seen = new Set()) {
     codes: [],
     statuses: [],
     messages: [],
+    stacks: [],
   };
 
   const append = (key, value) => {
@@ -135,6 +155,7 @@ function collectErrorSignals(error, seen = new Set()) {
       if (Number.isFinite(status)) signals.statuses.push(status);
     }
     if (key === 'messages') signals.messages.push(String(value));
+    if (key === 'stacks') signals.stacks.push(String(value));
   };
 
   append('codes', error.code);
@@ -145,7 +166,7 @@ function collectErrorSignals(error, seen = new Set()) {
   append('statuses', error.response?.statusCode);
   append('statuses', error.response?.status);
   append('messages', error.message);
-  append('messages', error.stack);
+  append('stacks', error.stack);
 
   const nestedErrors = [
     error.cause,
@@ -164,6 +185,7 @@ function collectErrorSignals(error, seen = new Set()) {
     signals.codes.push(...nestedSignals.codes);
     signals.statuses.push(...nestedSignals.statuses);
     signals.messages.push(...nestedSignals.messages);
+    signals.stacks.push(...nestedSignals.stacks);
   });
 
   return signals;
@@ -209,7 +231,8 @@ function classifyUpdateError(error, t = (k => k)) {
 }
 
 function getReadableErrorDetail(error, t = (k => k)) {
-  const [message] = collectErrorSignals(error).messages
+  const signals = collectErrorSignals(error);
+  const [message] = [...signals.messages, ...signals.stacks]
     .map((text) => text.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 
@@ -249,7 +272,11 @@ function createUpdateManager(options = {}) {
   const getAutoUpdater = options.getAutoUpdater || loadDefaultAutoUpdater;
   const getLog = options.getLog || loadDefaultLog;
   const getShell = options.getShell || loadDefaultShell;
-  const fetchImpl = options.fetchImpl || ((...args) => globalThis.fetch(...args));
+  const rawFetch = options.fetchImpl || loadDefaultFetch();
+  const fetchImpl = (url, init = {}) => rawFetch(url, {
+    ...init,
+    headers: { ...GITHUB_API_HEADERS, ...(init.headers || {}) },
+  });
   const macCheckTimeoutMs = Number.isFinite(options.macCheckTimeoutMs) && options.macCheckTimeoutMs > 0
     ? options.macCheckTimeoutMs
     : DEFAULT_MAC_CHECK_TIMEOUT_MS;
@@ -283,6 +310,8 @@ function createUpdateManager(options = {}) {
   function logError(error) {
     if (log?.error) {
       log.error('Update error:', error);
+    } else {
+      console.error('Update error:', error);
     }
   }
 
@@ -427,7 +456,9 @@ function createUpdateManager(options = {}) {
 
       if (result.response === 0) {
         const shell = getShell();
-        shell?.openExternal?.(GITHUB_RELEASES_URL);
+        Promise.resolve()
+          .then(() => shell?.openExternal?.(GITHUB_RELEASES_URL))
+          .catch(logError);
       }
       return;
     }
@@ -554,7 +585,9 @@ function createUpdateManager(options = {}) {
     });
 
     autoUpdater.on('download-progress', (progress) => {
-      setState({ checking: false, downloading: true, error: null });
+      if (state.checking || !state.downloading || state.error !== null) {
+        setState({ checking: false, downloading: true, error: null });
+      }
       if (typeof progress?.percent === 'number') {
         setMainWindowProgress(progress.percent / 100);
         setDownloadProgress(progress.percent);
@@ -580,9 +613,10 @@ function createUpdateManager(options = {}) {
 
     if (initialized) return;
 
+    log = getLog();
+
     if (!isMac) {
       autoUpdater = getAutoUpdater();
-      log = getLog();
       autoUpdater.logger = log;
       autoUpdater.autoDownload = false;
       autoUpdater.autoInstallOnAppQuit = false;

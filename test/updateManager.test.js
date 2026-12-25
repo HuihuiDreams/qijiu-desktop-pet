@@ -1064,3 +1064,114 @@ test('checkForUpdatesFromTray resets checking state and closes progress UI when 
   assert.equal(progressUiClosed, 1);
 });
 
+test('classifyUpdateError ignores :404: line numbers in error stacks', () => {
+  const err = new Error('Unexpected failure reading response');
+  err.stack = 'Error: Unexpected failure reading response\n    at parse (/app/updateManager.js:404:12)';
+  assert.equal(classifyUpdateError(err), 'updateErrGeneric');
+});
+
+test('checking error with :404: only in stack is reported as an error instead of latest version', async () => {
+  const stackOnly404 = new Error('Socket parser crashed');
+  stackOnly404.stack = 'Error: Socket parser crashed\n    at readChunk (/app/updater.js:404:7)';
+  const { manager, messages, logErrors } = createHarness({
+    app: { isPackaged: true, getVersion: () => '0.12.2' },
+    checkForUpdates: async () => {
+      throw stackOnly404;
+    },
+  });
+
+  await manager.checkForUpdatesFromTray();
+
+  assert.equal(logErrors.length, 1);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].title, 'updateErrTitle');
+  assert.equal(messages[0].message, 'updateErrGeneric');
+  assert.equal(manager._getState().error, 'updateErrGeneric');
+});
+
+test('getReadableErrorDetail falls back to stack when error message is empty', async () => {
+  const { updater, messages } = createHarness();
+  const emptyMessageErr = new Error('');
+  emptyMessageErr.stack = 'Error\n    at fail (/app/updater.js:12:3)';
+
+  updater.emit('error', emptyMessageErr);
+  await tick();
+
+  assert.match(messages[0].detail, /fail \(\/app\/updater\.js:12:3\)/);
+});
+
+test('mac manual update initializes log, sends GitHub API headers, and logs openExternal rejection', async () => {
+  const logged = [];
+  const receivedHeaders = [];
+  let getLogCalls = 0;
+
+  const manager = createUpdateManager({
+    isMac: true,
+    getLog: () => {
+      getLogCalls += 1;
+      return { error: (...args) => logged.push(args) };
+    },
+    getShell: () => ({
+      openExternal: () => Promise.reject(new Error('cannot open browser')),
+    }),
+    fetchImpl: async (_url, init) => {
+      receivedHeaders.push(init?.headers || {});
+      return {
+        ok: true,
+        async json() {
+          return { tag_name: 'v9.9.9' };
+        },
+      };
+    },
+  });
+
+  manager.initUpdateManager({
+    app: { isPackaged: true, getVersion: () => '1.0.0' },
+    dialog: { showMessageBox: async () => ({ response: 0 }) },
+    t: (k) => k,
+  });
+
+  await manager.checkForUpdatesFromTray();
+  await tick();
+
+  assert.equal(getLogCalls, 1);
+  assert.equal(receivedHeaders[0].Accept, 'application/vnd.github+json');
+  assert.ok(receivedHeaders[0]['User-Agent']);
+  assert.equal(logged.length, 1);
+  assert.match(String(logged[0][1]?.message), /cannot open browser/);
+});
+
+test('download-progress only refreshes tray menu when transitioning into downloading', async () => {
+  const { updater, getRefreshCount, progressEvents } = createHarness();
+
+  updater.emit('checking-for-update');
+  const refreshesAfterChecking = getRefreshCount();
+  progressEvents.length = 0;
+
+  updater.emit('download-progress', { percent: 10 });
+  updater.emit('download-progress', { percent: 25 });
+  updater.emit('download-progress', { percent: 60 });
+  await tick();
+
+  assert.equal(getRefreshCount() - refreshesAfterChecking, 1);
+  assert.deepEqual(progressEvents, [
+    ['progress', 10],
+    ['progress', 25],
+    ['progress', 60],
+  ]);
+});
+
+test('isNewerVersion and getUpdateVersion defend against non-string versions', async () => {
+  assert.equal(isNewerVersion(123, '0.1.0'), false);
+  assert.equal(isNewerVersion('0.2.0', { version: '0.1.0' }), false);
+
+  const { updater, messages } = createHarness({
+    responses: [{ response: 1 }],
+  });
+
+  updater.emit('update-available', { version: 42, releaseName: 99 });
+  await tick();
+  assert.equal(messages[0].message, 'updateAvailMsgNoVer');
+});
+
+
