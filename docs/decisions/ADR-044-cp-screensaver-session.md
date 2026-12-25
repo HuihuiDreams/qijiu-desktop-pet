@@ -217,3 +217,8 @@ CP 屏保「被抓包」提示原先只有屏幕中央一个红色 `!` 文本节
 - 目标落在某个区域内时只在该区域内夹紧，否则取各区域夹紧结果中欧氏距离最近的点。
 - 目标 `x` / `y` 不是有限数时，回到主区域（无 `isPrimary` 时取第一个区域）中心并夹紧，没有可用区域时返回 `{ x: 100, y: 100 }`；目标有效但没有可用区域时原样返回。
 - 删除了调用不存在的 `stageGeometry.clampToWalkAreas` 的分支，以及区域外目标只按第一个区域、固定 100px 夹紧的旧回退。
+
+### 2026-12-25：采样到达时间戳、`null-foreground` 拆分与确凿空桌面放行
+
+- `activeWindowProvider.js` 改为在收到 stdout / `execFile` 回调或超时/清理结算时生成 `sampledAt`，消除 Windows PowerShell 冷启动（最长 15s）或高负载下新样本一返回即被判 `stale_cache` 的问题；`activeWindowAwareness.sampleOnce()` 复用在途 `inFlightSample` Promise，`stop()` 无条件调用 `provider.dispose?.()`，且 `WindowAwarenessService` 在 `isSuspended` 期间拒绝由 `get-active-window-info` 重启采样器。
+- Windows provider 将 `GetForegroundWindow() == 0` 的非全屏 RDP 回退单独标记为 `null-foreground`（与 Z-order 遍历完无第三方窗口的 `no-active-window` / `ignored-window` 区分）。`PetWindow` 释放全屏 RDP 抑制同时兼容三者（仍排除 `timeout` / `provider-failed`）；`PresentationGuard` 仅在无 `window` 且原因属于 `no-active-window` / `ignored-window` 时放行（屏保模式仍须通过缓存年龄上限校验，否则返回 `stale_cache`），对 `null-foreground` 及缺失或非法状态继续严守 `unknown-state` fail-closed。

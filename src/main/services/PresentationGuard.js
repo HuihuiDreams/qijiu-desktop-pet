@@ -6,6 +6,7 @@
 
 const DEFAULT_MAX_CACHE_AGE_MS = 4000;
 const MAC_DEFAULT_MAX_CACHE_AGE_MS = 60000;
+const ALLOWED_EMPTY_DESKTOP_REASONS = new Set(['no-active-window', 'ignored-window']);
 
 function createPresentationGuard(deps = {}, options = {}) {
   const {
@@ -33,6 +34,19 @@ function createPresentationGuard(deps = {}, options = {}) {
     };
   }
 
+  function checkFreshness(sample) {
+    if (maxCacheAgeMs === null) return null;
+    const ts = sample.sampledAt ?? sample.timestamp;
+    if (!Number.isFinite(ts)) {
+      return { canInterrupt: false, reason: 'stale_cache' };
+    }
+    const age = now() - ts;
+    if (age > maxCacheAgeMs || age < 0) {
+      return { canInterrupt: false, reason: 'stale_cache' };
+    }
+    return null;
+  }
+
   return {
     canInterrupt() {
       if (!getActiveWindowInfo || typeof getActiveWindowInfo !== 'function') {
@@ -52,22 +66,20 @@ function createPresentationGuard(deps = {}, options = {}) {
         return { canInterrupt: true, reason: null };
       }
 
+      if (info && info.active === false && !info.window && ALLOWED_EMPTY_DESKTOP_REASONS.has(info.reason)) {
+        const staleResult = checkFreshness(info);
+        if (staleResult) return staleResult;
+        return { canInterrupt: true, reason: null };
+      }
+
       if (!info || !info.active || !info.window) {
         if (mode === 'break-reminder' && platform === 'darwin') return { canInterrupt: true, reason: null };
         return { canInterrupt: false, reason: 'unknown-state' };
       }
 
       // Cache age validation (Screensaver strictness)
-      if (maxCacheAgeMs !== null) {
-        const ts = info.sampledAt ?? info.timestamp;
-        if (!Number.isFinite(ts)) {
-          return { canInterrupt: false, reason: 'stale_cache' };
-        }
-        const age = now() - ts;
-        if (age > maxCacheAgeMs || age < 0) {
-          return { canInterrupt: false, reason: 'stale_cache' };
-        }
-      }
+      const staleResult = checkFreshness(info);
+      if (staleResult) return staleResult;
 
       const win = info.window;
       if (win.isFullScreen) {

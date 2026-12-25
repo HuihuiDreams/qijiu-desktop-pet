@@ -50,6 +50,9 @@ function init(dependencies) {
   if (ipcMain && typeof ipcMain.handle === 'function') {
     ipcMain.handle('get-active-window-info', async (event) => {
       if (!isSenderMainWindow(event, deps.windowManager?.mainWindow)) return null;
+      if (isSuspended) {
+        return unavailableActiveWindowPayload(windowAwarenessEnabled ? 'suspended' : 'disabled');
+      }
       if (!activeWindowSampler) startActiveWindowAwareness();
       const payload = await activeWindowSampler.sampleOnce();
       return windowAwarenessEnabled ? payload : unavailableActiveWindowPayload('disabled');

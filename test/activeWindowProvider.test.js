@@ -475,6 +475,12 @@ test('Windows provider script keeps RDP detection invariants', async () => {
   assert.match(script, /\$MAX_WINDOW_WALK = 512/);
   assert.match(script, /\^\(mstsc\|msrdc\)\(\?:\\\.exe\)\?\$/);
   assert.match(script, /Get-Process -Id \$pidValue/);
+  const zeroFgMatch = script.match(/if \(\$fgHandle -eq \[IntPtr\]::Zero\) \{([\s\S]*?)^\s{2}\}/m);
+  assert.ok(zeroFgMatch, 'expected null foreground handle branch');
+  assert.match(zeroFgMatch[1], /reason = "null-foreground"/);
+  assert.doesNotMatch(zeroFgMatch[1], /reason = "no-active-window"/);
+  assert.match(script, /\$reason = "no-active-window"/);
+  assert.match(script, /if \(\$sawIgnoredWindow\) \{ \$reason = "ignored-window" \}/);
   for (const header of script.match(/^function\s+[^\r\n]+/gm) || []) {
     assert.doesNotMatch(header, /\[(?:RECT|MONITORINFO)\]/);
   }
@@ -597,4 +603,78 @@ test('Windows persistent provider uses 15000ms cold-start timeout, 5000ms warm t
   } finally {
     provider.dispose();
   }
+});
+
+test('providers stamp sampledAt on response arrival instead of request start', async (t) => {
+  const { EventEmitter } = require('node:events');
+  const { PassThrough } = require('node:stream');
+
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 10_000 });
+
+  // 1. Windows persistent provider (response + timeout)
+  const children = [];
+  const persistentProvider = createWindowsActiveWindowProvider({
+    spawn() {
+      const child = new EventEmitter();
+      child.stdin = new PassThrough();
+      child.stdout = new PassThrough();
+      child.stderr = new PassThrough();
+      child.killed = false;
+      child.exitCode = null;
+      child.kill = () => { child.killed = true; };
+      children.push(child);
+      return child;
+    },
+  });
+
+  try {
+    const firstPromise = persistentProvider.getActiveWindowInfo();
+    t.mock.timers.tick(8_000);
+    children[0].stdout.write(JSON.stringify({
+      active: true,
+      id: '1',
+      title: 'Cold Start',
+      ownerName: 'Code',
+      bounds: { x: 0, y: 0, width: 800, height: 600 },
+    }) + '\n');
+    const firstInfo = await firstPromise;
+    assert.equal(firstInfo.active, true);
+    assert.equal(firstInfo.sampledAt, 18_000);
+
+    const timeoutPromise = persistentProvider.getActiveWindowInfo();
+    t.mock.timers.tick(5_000);
+    const timeoutInfo = await timeoutPromise;
+    assert.equal(timeoutInfo.reason, 'timeout');
+    assert.equal(timeoutInfo.sampledAt, 23_000);
+  } finally {
+    persistentProvider.dispose();
+  }
+
+  // 2. Windows one-shot provider
+  let oneShotCallback = null;
+  const oneShotProvider = createWindowsActiveWindowProvider({
+    execFile: (_file, _args, _options, callback) => { oneShotCallback = callback; },
+  });
+  const oneShotPromise = oneShotProvider.getActiveWindowInfo();
+  t.mock.timers.tick(3_000);
+  oneShotCallback(null, JSON.stringify({
+    active: true,
+    id: '2',
+    title: 'OneShot',
+    ownerName: 'Code',
+    bounds: { x: 0, y: 0, width: 800, height: 600 },
+  }));
+  const oneShotInfo = await oneShotPromise;
+  assert.equal(oneShotInfo.sampledAt, 26_000);
+
+  // 3. macOS provider
+  let macCallback = null;
+  const macProvider = createMacActiveWindowProvider({
+    execFile: (_file, _args, _options, callback) => { macCallback = callback; },
+  });
+  const macPromise = macProvider.getActiveWindowInfo();
+  t.mock.timers.tick(2_000);
+  macCallback(null, 'PreventUserIdleDisplaySleep    0');
+  const macInfo = await macPromise;
+  assert.equal(macInfo.sampledAt, 28_000);
 });

@@ -423,3 +423,79 @@ test('active window sampler stop() without start() suppresses in-flight sampleOn
   assert.equal(result.reason, 'not-sampled');
   assert.equal(sampler.getLastPayload().reason, 'not-sampled');
 });
+
+test('active window sampler reuses in-flight sampleOnce promise and starts fresh after settlement', async () => {
+  const resolvers = [];
+  let calls = 0;
+  const sampler = createActiveWindowSampler({
+    provider: {
+      getActiveWindowInfo() {
+        calls += 1;
+        return new Promise((resolve) => {
+          resolvers.push(resolve);
+        });
+      },
+    },
+    getWindowBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+    getDisplays: () => displays,
+  });
+
+  const p1 = sampler.sampleOnce();
+  const p2 = sampler.sampleOnce();
+  assert.equal(p1, p2);
+  assert.equal(calls, 1);
+
+  resolvers[0](activeInfo({ x: 50, y: 60, width: 800, height: 600 }, 'first'));
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(r1.active, true);
+  assert.equal(r1.window.id, 'first');
+  assert.deepEqual(r2, r1);
+
+  const p3 = sampler.sampleOnce();
+  assert.equal(calls, 2);
+  resolvers[1](activeInfo({ x: 80, y: 60, width: 800, height: 600 }, 'second'));
+  const r3 = await p3;
+  assert.equal(r3.window.id, 'second');
+});
+
+test('active window sampler stop() unconditionally disposes provider and clears in-flight promise', async () => {
+  let disposed = 0;
+  const resolvers = [];
+  const sampler = createActiveWindowSampler({
+    provider: {
+      getActiveWindowInfo() {
+        return new Promise((resolve) => {
+          resolvers.push(resolve);
+        });
+      },
+      dispose() {
+        disposed += 1;
+      },
+    },
+    getWindowBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+    getDisplays: () => displays,
+  });
+
+  const cancelled = sampler.sampleOnce();
+  sampler.stop();
+  assert.equal(disposed, 1, 'dispose() must run even when start() was never called');
+
+  const afterStop = sampler.sampleOnce();
+  assert.notEqual(afterStop, cancelled, 'stop() must clear inFlightSample so later callers do not await cancelled promise');
+  resolvers[0](activeInfo({ x: 10, y: 10, width: 800, height: 600 }, 'stale'));
+  resolvers[1](activeInfo({ x: 20, y: 20, width: 800, height: 600 }, 'fresh'));
+  assert.equal((await cancelled).reason, 'not-sampled');
+  assert.equal((await afterStop).window.id, 'fresh');
+
+  let stopped = 0;
+  const stopOnlySampler = createActiveWindowSampler({
+    provider: {
+      async getActiveWindowInfo() { return { active: false }; },
+      stop() { stopped += 1; },
+    },
+    getWindowBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+    getDisplays: () => displays,
+  });
+  stopOnlySampler.stop();
+  assert.equal(stopped, 1, 'stop() fallback must run when dispose() is absent');
+});

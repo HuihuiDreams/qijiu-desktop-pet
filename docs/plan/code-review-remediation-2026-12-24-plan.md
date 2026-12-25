@@ -44,7 +44,7 @@
     - 将 `PetRenderer` 拖拽期与 `ContextMenu` 悬停期的 `mousemove` `setIgnoreMouseEvents(false, { leaseMs })` 租约续期分别节流至 ~200ms 与 ~2000ms（`activateDrag` / `show` / `mouseenter` 时立即发送并重置时间戳）。
   - **验证命令**：`node --test test/contextMenuBehavior.test.js test/petRenderer.test.js`
 
-- [ ] **Task 1.4：窗口感知采样时间戳修正、在途并发复用/休眠隔离与空桌面守卫精确放行**
+- [x] **Task 1.4：窗口感知采样时间戳修正、在途并发复用/休眠隔离与空桌面守卫精确放行**
   - **涉及文件**：[activeWindowProvider.js](../../activeWindowProvider.js)、[activeWindowAwareness.js](../../activeWindowAwareness.js)、[src/main/services/WindowAwarenessService.js](../../src/main/services/WindowAwarenessService.js)、[src/main/services/PresentationGuard.js](../../src/main/services/PresentationGuard.js)、[src/main/windows/PetWindow.js](../../src/main/windows/PetWindow.js)、`test/activeWindowProvider.test.js`、`test/activeWindowAwareness.test.js`、`test/windowAwarenessService.test.js`、`test/presentationGuard.test.js`、`test/petWindow.test.js`
   - **实现要点**：
     - `activeWindowProvider.js` 在收到 stdout / `rl.on('line')` 响应时才生成 `Date.now()` 作为 `sampledAt`，消除 Windows PowerShell 冷启动（最长 15s）或高负载下鲜活样本因携带调用前时间戳一返回即被判 `stale_cache` 的问题。
@@ -54,7 +54,7 @@
   - [ ] **【Windows 实机待验证 — W1】**：见文末验证清单 W1。
 
 ### Checkpoint 1
-- [ ] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过。
+- [x] `npm test && npm run check:adrs && node --test test/docLinks.test.js` 全部通过。
 
 ---
 

@@ -565,19 +565,27 @@ test('PetWindow - Lifecycle and Methods', async (t) => {
 
         // Entering fullscreen RDP again and exiting via no-active-window (e.g. session disconnect
         // or closing the RDP window) also releases suppression and restores windows.
-        payload = { active: true, window: { ownerName, isFullScreen: true, isMinimized: false } };
-        PetWindow.onActiveWindowChanged();
-        assert.equal(win.visible, false);
-        assert.equal(windowManager.statusWindow.visible, false);
+        for (const releaseReason of ['no-active-window', 'ignored-window', 'null-foreground']) {
+          payload = { active: true, window: { ownerName, isFullScreen: true, isMinimized: false } };
+          PetWindow.onActiveWindowChanged();
+          assert.equal(win.visible, false);
+          assert.equal(windowManager.statusWindow.visible, false);
 
-        payload = { active: false, reason: 'no-active-window' };
-        PetWindow.onActiveWindowChanged();
-        assert.equal(win.visible, true);
-        assert.equal(win.alwaysOnTop, true);
-        assert.equal(win.focused, false);
-        assert.equal(manualShows, 0);
-        assert.equal(windowManager.statusWindow.visible, true);
-        assert.equal(windowManager.statusWindow.focused, false);
+          // Transient timeout keeps suppression active before release.
+          payload = { active: false, reason: 'timeout' };
+          PetWindow.onActiveWindowChanged();
+          assert.equal(win.visible, false);
+          assert.equal(windowManager.statusWindow.visible, false);
+
+          payload = { active: false, reason: releaseReason };
+          PetWindow.onActiveWindowChanged();
+          assert.equal(win.visible, true, `${releaseReason} should restore mainWindow`);
+          assert.equal(win.alwaysOnTop, true);
+          assert.equal(win.focused, false);
+          assert.equal(manualShows, 0);
+          assert.equal(windowManager.statusWindow.visible, true, `${releaseReason} should restore statusWindow`);
+          assert.equal(windowManager.statusWindow.focused, false);
+        }
 
         windowManager.statusWindow = null;
         windowManager.pomodoroWindow = null;
