@@ -220,6 +220,42 @@ test('PetWindow - Lifecycle and Methods', async (t) => {
     assert.equal(windowManager.mainWindow.alwaysOnTop, true);
   });
 
+  await t.test('render-process-gone restores click-through, cancels the lease timer and stops the drag poll', () => {
+    const deps = createMockDeps();
+    let dragPollStops = 0;
+    deps.DisplayService.stopDragPoll = () => { dragPollStops += 1; };
+    PetWindow.init(deps);
+    const origPlatform = process.platform;
+    const originalConsoleError = console.error;
+    console.error = () => {};
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+      PetWindow.createWindow();
+    } finally {
+      Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
+    }
+    try {
+      const win = windowManager.mainWindow;
+      const calls = [];
+      win.setIgnoreMouseEvents = (ignore, options) => { calls.push([ignore, options]); };
+
+      // 渲染进程在悬停宠物（带租约的非穿透状态）时崩溃
+      PetWindow.setPetWindowMousePassthrough(false, { leaseMs: 60_000 });
+      const stopsBefore = dragPollStops;
+      win.events['webContents_render-process-gone']({}, { reason: 'crashed' });
+
+      assert.deepEqual(calls.at(-1), [true, { forward: true }]);
+      assert.equal(dragPollStops, stopsBefore + 1);
+
+      // 租约计时器已被取消：不会再有第二次恢复调用
+      const callCount = calls.length;
+      win.trigger('closed');
+      assert.equal(calls.length, callCount);
+    } finally {
+      console.error = originalConsoleError;
+    }
+  });
+
   await t.test('createWindow passes the debug tools argument only when the app is not packaged', () => {
     const origPlatform = process.platform;
     const create = (isPackaged) => {
