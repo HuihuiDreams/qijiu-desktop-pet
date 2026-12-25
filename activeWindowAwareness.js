@@ -97,6 +97,7 @@ function createActiveWindowSampler(options) {
   let lastEmittedAt = null;
   let timer = null;
   let inFlightSample = null;
+  let inFlightToken = null;
   let generation = 0;
 
   function shouldEmit(nextKey, payload) {
@@ -115,6 +116,9 @@ function createActiveWindowSampler(options) {
   function sampleOnce() {
     if (inFlightSample) return inFlightSample;
     const sampleGeneration = generation;
+    const sampleToken = {};
+    let settled = false;
+    inFlightToken = sampleToken;
     const run = (async () => {
       try {
         const providerInfo = await provider.getActiveWindowInfo();
@@ -155,12 +159,16 @@ function createActiveWindowSampler(options) {
         }
         return payload;
       } finally {
-        if (inFlightSample === run) {
+        settled = true;
+        if (inFlightToken === sampleToken) {
+          inFlightToken = null;
           inFlightSample = null;
         }
       }
     })();
-    inFlightSample = run;
+    if (!settled && inFlightToken === sampleToken) {
+      inFlightSample = run;
+    }
     return run;
   }
 
@@ -174,6 +182,7 @@ function createActiveWindowSampler(options) {
 
   function stop() {
     generation += 1;
+    inFlightToken = null;
     inFlightSample = null;
     if (timer) {
       clearIntervalImpl(timer);

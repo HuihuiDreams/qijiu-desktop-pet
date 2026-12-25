@@ -126,6 +126,16 @@ class WeatherParticleLayer {
   }
 
   clear() {
+    if (
+      !this.layer
+      && !this._groups
+      && (!this._lastPositions || this._lastPositions.length === 0)
+      && this._lastLayerScale == null
+      && (!this._lastGroupScales || this._lastGroupScales.length === 0)
+      && (!this.particleCounts || (this.particleCounts.weather.length === 0 && this.particleCounts.wind.length === 0))
+    ) {
+      return;
+    }
     if (this.layer) {
       this.layer.remove();
       this.layer = null;

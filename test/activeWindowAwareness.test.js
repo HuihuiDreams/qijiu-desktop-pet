@@ -499,3 +499,31 @@ test('active window sampler stop() unconditionally disposes provider and clears 
   stopOnlySampler.stop();
   assert.equal(stopped, 1, 'stop() fallback must run when dispose() is absent');
 });
+
+test('active window sampler handles synchronous provider throw without TDZ or stuck cache', async () => {
+  let calls = 0;
+  const emitted = [];
+  const sampler = createActiveWindowSampler({
+    provider: {
+      getActiveWindowInfo() {
+        calls += 1;
+        if (calls === 1) throw new Error('sync boom');
+        return Promise.resolve(activeInfo({ x: 40, y: 50, width: 800, height: 600 }, 'recovered'));
+      },
+    },
+    getWindowBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+    getDisplays: () => displays,
+    onChange: (payload) => emitted.push(payload),
+  });
+
+  const first = await sampler.sampleOnce();
+  assert.equal(first.active, false);
+  assert.equal(first.reason, 'provider-failed');
+  assert.equal(calls, 1);
+
+  const second = await sampler.sampleOnce();
+  assert.equal(second.active, true);
+  assert.equal(second.window.id, 'recovered');
+  assert.equal(calls, 2);
+  assert.equal(emitted.length, 2);
+});
