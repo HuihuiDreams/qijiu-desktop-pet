@@ -140,6 +140,8 @@ class BreakReminderPresenter {
     });
 
     // 暂停移动
+    yueqi.stateTimer = 0;
+    shenjiu.stateTimer = 0;
     yueqi.setState('interacting');
     shenjiu.setState('interacting');
 

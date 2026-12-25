@@ -422,3 +422,29 @@ test('ScreensaverSystem - clampTargetToWalkArea selects nearest multi-display wa
   assert.equal(pet.x, 1680);
   assert.equal(pet.y, 480);
 });
+
+test('ScreensaverSystem - clears leftover pet stateTimer when positioning pets on start', () => {
+  const { StageGeometry } = require('../src/systems/StageGeometry');
+  const stageGeometry = new StageGeometry({ initialWidth: 1000, initialHeight: 800 });
+  stageGeometry.applyScreenInfo({
+    width: 1000,
+    height: 800,
+    walkAreas: [{ x: 0, y: 0, width: 1000, height: 800, isPrimary: true }],
+  });
+  const electronAPI = createFakeElectronApi();
+  const petA = { ...createFakePet('yueqi', 100, 100), size: 96, state: 'meditating', stateTimer: 5000 };
+  const petB = { ...createFakePet('shenjiu', 300, 100), size: 96, state: 'eating', stateTimer: 5000 };
+  const system = new ScreensaverSystem({
+    electronAPI,
+    getPets: () => [petA, petB],
+    stageGeometry,
+  });
+  system.init();
+
+  electronAPI.emitStart({ sessionId: 77, startedAt: Date.now() });
+
+  assert.equal(petA.stateTimer, 0);
+  assert.equal(petB.stateTimer, 0);
+  assert.equal(petA.state, 'idle');
+  assert.equal(petB.state, 'idle');
+});

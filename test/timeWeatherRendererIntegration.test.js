@@ -202,4 +202,101 @@ test('Time Weather Renderer Integration', async (t) => {
 
     Math.random = originalRandom;
   });
+
+  await t.test('gameLoop clears weatherParticleLayer when break reminder is active or paused', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const appSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+    const marker = 'function gameLoop(currentTime) {';
+    const start = appSource.indexOf(marker);
+    assert.ok(start >= 0, 'gameLoop must exist in src/app.js');
+    const bodyStart = start + marker.length;
+    let depth = 1;
+    let i = bodyStart;
+    while (i < appSource.length && depth > 0) {
+      if (appSource[i] === '{') depth += 1;
+      else if (appSource[i] === '}') depth -= 1;
+      i += 1;
+    }
+    const gameLoopBody = appSource.slice(bodyStart, i - 1);
+    const stateKeys = ['rafId', 'lastTime', 'migrationCooldown', 'interactionOverlayActive', 'statusUpdateTimer'];
+    const depKeys = [
+      'isVisible', 'isPaused', 'breakReminderPresenter', 'offlineReturnSystem', 'screensaverSystem',
+      'nurtureSystemA', 'nurtureSystemB', 'yueqi', 'shenjiu', 'timeSystem', 'weatherParticleLayer',
+      'weatherAwarenessSystem', 'syncBodyWeatherDataset', 'movementSystem', 'getSurfacePlatforms', 'window',
+      'stageGeometry', 'MovementSystem', 'pets', 'interactionSystem', 'InteractionSystem', 'getVisualScaleForPet',
+      'renderer', 'getVisualScaleForPoint', 'getDialogues', 'dialogBubble', 'getWeatherEffectScale', 'contextMenu',
+      'ambientDialogueSystem', 'spriteView', 'statusBar', 'scheduleGameLoop', 'console',
+    ];
+    const runGameLoop = new Function(
+      'scope',
+      'currentTime',
+      `let { ${stateKeys.join(', ')} } = scope.state;
+       const { ${depKeys.join(', ')} } = scope;
+       try { ${gameLoopBody} } finally { Object.assign(scope.state, { ${stateKeys.join(', ')} }); }`,
+    );
+
+    const events = [];
+    const yueqi = new MockPet('yueqi');
+    const shenjiu = new MockPet('shenjiu');
+    const scope = {
+      state: { rafId: 1, lastTime: 0, migrationCooldown: 0, interactionOverlayActive: false, statusUpdateTimer: 0 },
+      isVisible: true,
+      isPaused: false,
+      breakReminderPresenter: { isActive: () => false },
+      offlineReturnSystem: { handleOfflineReturn: () => {}, saveCurrentState: async () => {} },
+      screensaverSystem: { isActive: () => false, update: () => {} },
+      nurtureSystemA: { update: () => {} },
+      nurtureSystemB: { update: () => {} },
+      yueqi,
+      shenjiu,
+      timeSystem: { update: () => false },
+      weatherParticleLayer: {
+        sync: (_state, opts) => events.push(['sync', opts.visible]),
+        clear: () => events.push(['clear']),
+      },
+      weatherAwarenessSystem: {
+        updateLocalTimePhase: () => {},
+        getCurrentState: () => ({ timePhase: 'day', weatherKind: 'rain' }),
+      },
+      syncBodyWeatherDataset: () => {},
+      movementSystem: { setSurfacePlatforms: () => {}, update: () => {} },
+      getSurfacePlatforms: () => [],
+      window: { electronAPI: {} },
+      stageGeometry: { screenInfo: {} },
+      MovementSystem: { getEdgeMigrationDirection: () => null },
+      pets: [yueqi, shenjiu],
+      interactionSystem: { isInteracting: false, update: () => null },
+      InteractionSystem: { getMinimumInteractionXDistance: () => 96 },
+      getVisualScaleForPet: () => 1,
+      renderer: { update: () => {}, hideOverlay: () => {} },
+      getVisualScaleForPoint: () => 1,
+      getDialogues: () => ({}),
+      dialogBubble: { removeForPets: () => {} },
+      getWeatherEffectScale: () => 1,
+      contextMenu: {},
+      ambientDialogueSystem: { update: () => {} },
+      spriteView: { update: () => {} },
+      statusBar: { update: () => {} },
+      scheduleGameLoop: () => {},
+      console: { error: (err) => { throw err; } },
+    };
+
+    // Active normal frame syncs particles with visible: true
+    runGameLoop(scope, 16);
+    assert.deepStrictEqual(events, [['sync', true]]);
+
+    // Break reminder active clears weather particles
+    events.length = 0;
+    scope.breakReminderPresenter = { isActive: () => true };
+    runGameLoop(scope, 32);
+    assert.deepStrictEqual(events, [['clear']]);
+
+    // Paused clears weather particles
+    events.length = 0;
+    scope.breakReminderPresenter = { isActive: () => false };
+    scope.isPaused = true;
+    runGameLoop(scope, 48);
+    assert.deepStrictEqual(events, [['clear']]);
+  });
 });

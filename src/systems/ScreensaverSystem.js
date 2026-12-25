@@ -269,6 +269,7 @@ class ScreensaverSystem {
       pet.targetX = pet.x;
       pet.targetY = pet.y;
       pet.direction = target.direction;
+      pet.stateTimer = 0;
       if (typeof pet.setState === 'function') {
         pet.setState('idle');
       } else {
