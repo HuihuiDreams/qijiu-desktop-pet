@@ -33,9 +33,11 @@ function normalizeMousePassthroughRequest(ignore, options = {}) {
       normalizedOptions.forward = true;
     }
 
-    const leaseMs = Number(options.leaseMs);
-    if (Number.isFinite(leaseMs) && leaseMs > 0) {
-      normalizedOptions.leaseMs = Math.min(leaseMs, MAX_MOUSE_PASSTHROUGH_LEASE_MS);
+    if (typeof options.leaseMs !== 'boolean') {
+      const leaseMs = Number(options.leaseMs);
+      if (Number.isFinite(leaseMs) && leaseMs > 0) {
+        normalizedOptions.leaseMs = Math.min(leaseMs, MAX_MOUSE_PASSTHROUGH_LEASE_MS);
+      }
     }
   }
 
@@ -63,10 +65,11 @@ function isAllowedSkinId(skinId, availableSkins) {
 }
 
 function normalizePomodoroMinutes(value, fallback = DEFAULT_POMODORO_MINUTES) {
-  const fallbackMinutes = Number.isFinite(Number(fallback)) && Number(fallback) > 0
-    ? Math.floor(Number(fallback))
+  const flooredFallback = typeof fallback === 'boolean' ? Number.NaN : Math.floor(Number(fallback));
+  const fallbackMinutes = Number.isFinite(flooredFallback) && flooredFallback > 0
+    ? flooredFallback
     : DEFAULT_POMODORO_MINUTES;
-  const minutes = Math.floor(Number(value));
+  const minutes = typeof value === 'boolean' ? Number.NaN : Math.floor(Number(value));
 
   if (!Number.isFinite(minutes) || minutes <= 0) {
     return Math.min(fallbackMinutes, MAX_POMODORO_MINUTES);

@@ -185,6 +185,55 @@ test('protocol handler asynchronously serves protected assets from encrypted fil
   assert.equal(Buffer.from(await response.arrayBuffer()).toString('utf8'), 'encrypted-async-webp');
 });
 
+test('protocol handler creates a zero-copy Uint8Array view for sliced Buffer payloads', async () => {
+  const slab = Buffer.from('XXXXpayloadYYYY');
+  const sliced = slab.subarray(4, 11);
+  assert.equal(sliced.byteOffset, slab.byteOffset + 4);
+  assert.equal(sliced.byteLength, 7);
+
+  const calls = [];
+  const fakeProtocol = {
+    handle(scheme, handler) {
+      calls.push({ scheme, handler });
+    },
+  };
+  const fakeApp = {
+    isPackaged: false,
+    getAppPath() {
+      return os.tmpdir();
+    },
+  };
+
+  const originalReadFile = fs.promises.readFile;
+  const OriginalResponse = globalThis.Response;
+  let capturedBody = null;
+
+  fs.promises.readFile = async () => sliced;
+  globalThis.Response = function SpyResponse(body, init) {
+    capturedBody = body;
+    return new OriginalResponse(body, init);
+  };
+
+  try {
+    registerProtectedAssetProtocol({
+      protocol: fakeProtocol,
+      app: fakeApp,
+      protectedAssetsDir: path.join(os.tmpdir(), 'missing-protected-assets-zero-copy'),
+    });
+
+    const response = await calls[0].handler({ url: 'pet-asset://skin/custom/sliced.webp' });
+    assert.equal(response.status, 200);
+    assert.ok(capturedBody instanceof Uint8Array);
+    assert.equal(capturedBody.buffer, sliced.buffer);
+    assert.equal(capturedBody.byteOffset, sliced.byteOffset);
+    assert.equal(capturedBody.byteLength, 7);
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString('utf8'), 'payload');
+  } finally {
+    fs.promises.readFile = originalReadFile;
+    globalThis.Response = OriginalResponse;
+  }
+});
+
 const { loadDevelopmentSourceAsset, loadDevelopmentSourceAssetAsync } = require('../protectedAssetProtocol');
 
 test('loadDevelopmentSourceAsset throws for invalid paths', () => {

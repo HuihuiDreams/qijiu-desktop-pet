@@ -78,6 +78,23 @@ test('normalizeMousePassthroughRequest clamps long leases', () => {
   );
 });
 
+test('normalizeMousePassthroughRequest ignores boolean leaseMs values', () => {
+  assert.deepEqual(
+    normalizeMousePassthroughRequest(false, { leaseMs: true }),
+    {
+      ignore: false,
+      options: {},
+    },
+  );
+  assert.deepEqual(
+    normalizeMousePassthroughRequest(false, { leaseMs: false }),
+    {
+      ignore: false,
+      options: {},
+    },
+  );
+});
+
 test('normalizeWindowMigrationDirection accepts only known directions', () => {
   assert.equal(normalizeWindowMigrationDirection('left'), 'left');
   assert.equal(normalizeWindowMigrationDirection('bottom'), 'bottom');
@@ -112,6 +129,12 @@ test('normalizePomodoroMinutes falls back for unsafe input', () => {
   assert.equal(normalizePomodoroMinutes('abc'), 25);
   assert.equal(normalizePomodoroMinutes(0), 25);
   assert.equal(normalizePomodoroMinutes(-5), 25);
+  assert.equal(normalizePomodoroMinutes(true), 25);
+  assert.equal(normalizePomodoroMinutes(false), 25);
+  assert.equal(normalizePomodoroMinutes(0.5), 25);
+  assert.equal(normalizePomodoroMinutes('abc', 0.5), 25);
+  assert.equal(normalizePomodoroMinutes('abc', true), 25);
+  assert.equal(normalizePomodoroMinutes('abc', 15.9), 15);
 });
 
 test('normalizePomodoroMinutes clamps very long sessions', () => {

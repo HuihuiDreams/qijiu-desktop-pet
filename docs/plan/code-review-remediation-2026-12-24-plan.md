@@ -108,7 +108,7 @@
 
 ## Phase 3：安全纵深、CI 预检路径与冗余旧帧清理（2 个原子 Task）
 
-- [ ] **Task 3.1：同步权限检查拦截、IPC 参数边界加固、权限矩阵测试补登与受保护资产零拷贝响应**
+- [x] **Task 3.1：同步权限检查拦截、IPC 参数边界加固、权限矩阵测试补登与受保护资产零拷贝响应**
   - **涉及文件**：[src/main/AppLifecycle.js](../../src/main/AppLifecycle.js)、[ipcContracts.js](../../ipcContracts.js)、[protectedAssetProtocol.js](../../protectedAssetProtocol.js)、`test/appLifecycle.behavior.test.js`、`test/ipcContracts.test.js`、`test/ipcPermissionMatrix.test.js`、`test/protectedAssetProtocol.test.js`
   - **实现要点**：
     - `AppLifecycle.initPlatformSecurity()` 补充 `session.defaultSession?.setPermissionCheckHandler?.(() => false)`（保持既有初始化顺序不变）。

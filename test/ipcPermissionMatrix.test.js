@@ -56,14 +56,40 @@ const PROTECTED_CHANNELS = [
   ['src/main/services/SettingsService.js', 'settings-set-auto-launch'],
   ['src/main/services/SettingsService.js', 'settings-open-skin-selector'],
   ['src/main/services/SettingsService.js', 'settings-close-window'],
+  ['src/main/windows/PetWindow.js', 'set-ignore-mouse-events'],
+  ['src/main/services/ScreensaverController.js', 'screensaver-ready'],
+  ['src/main/services/ScreensaverController.js', 'screensaver-finished'],
 ];
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function getHandlerPrefix(source, channel) {
+  const escapedChannel = escapeRegex(channel);
+  const registrationMatch = new RegExp(`\\b(?:ipc|ipcMain)\\.(?:handle|on)\\(\\s*'${escapedChannel}'\\s*,\\s*`).exec(source);
+  if (!registrationMatch) return null;
+
+  const afterCommaIndex = registrationMatch.index + registrationMatch[0].length;
+  const trailing = source.slice(afterCommaIndex);
+  const namedHandlerMatch = /^([A-Za-z_$][\w$]*)\s*\)/.exec(trailing);
+  if (namedHandlerMatch) {
+    const escapedName = escapeRegex(namedHandlerMatch[1]);
+    const definitionMatch = new RegExp(
+      `(?:\\b${escapedName}\\s*=\\s*(?:async\\s*)?(?:\\(|function\\b|[A-Za-z_$][\\w$]*\\s*=>)|\\bfunction\\s+${escapedName}\\b)`,
+    ).exec(source);
+    if (!definitionMatch) return null;
+    return source.slice(definitionMatch.index, definitionMatch.index + 420);
+  }
+
+  return source.slice(registrationMatch.index, registrationMatch.index + 420);
+}
 
 test('every renderer-initiated privileged IPC channel checks its sender first', () => {
   for (const [relativePath, channel] of PROTECTED_CHANNELS) {
     const source = read(relativePath);
-    const registrationIndex = source.indexOf(`'${channel}'`);
-    assert.notEqual(registrationIndex, -1, `${channel} registration is missing`);
-    const handlerPrefix = source.slice(registrationIndex, registrationIndex + 420);
+    const handlerPrefix = getHandlerPrefix(source, channel);
+    assert.notEqual(handlerPrefix, null, `${channel} registration is missing`);
     assert.match(
       handlerPrefix,
       /isSender(MainWindow|Window|AnyWindow)\(/,
