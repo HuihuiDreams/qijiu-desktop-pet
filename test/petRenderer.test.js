@@ -1439,6 +1439,7 @@ function createDragHarness({
   petState = 'idle',
   stateTimer = 0,
   startDrag = true,
+  anyPetHovered = false,
 } = {}) {
   const mouseEvents = [];
   const windowListeners = {};
@@ -1448,7 +1449,7 @@ function createDragHarness({
   const dragCalls = { started: 0, ended: 0 };
   const bodyClassList = createFakeClassList();
   const originals = { setTimeout: global.setTimeout, clearTimeout: global.clearTimeout };
-  const state = { hovered, menuClasses };
+  const state = { hovered, menuClasses, anyPetHovered };
   const pet = {
     id: 'dragpet',
     x: 50,
@@ -1494,6 +1495,9 @@ function createDragHarness({
     getElementById(id) {
       return id === 'context-menu' && state.menuClasses ? createFakeElement(state.menuClasses) : null;
     },
+    querySelector(selector) {
+      return selector === '.pet:hover' && state.anyPetHovered ? {} : null;
+    },
   };
   global.setTimeout = (callback, delay) => { timers.push({ callback, delay }); return timers.length; };
   global.clearTimeout = () => {};
@@ -1510,6 +1514,7 @@ function createDragHarness({
   }
 
   return {
+    renderer,
     el,
     pet,
     state,
@@ -1659,6 +1664,77 @@ test('window blur during a drag restores passthrough only when the pointer left 
     assert.deepEqual(away.mouseEvents, [[true, { forward: true }]]);
   } finally {
     away.restore();
+  }
+});
+
+test('releasing pet A does not restore passthrough while pet B is pending or being dragged', () => {
+  const harness = createDragHarness({ hovered: false });
+  try {
+    const mouseupA = harness.docListeners.mouseup;
+    const petB = { id: 'otherpet', x: 300, y: 50, size: 96, state: 'idle', isDragging: false, setState() {} };
+    const elB = harness.renderer.createPetElement(petB);
+    mouseupA({});
+    // A 刚松开 100ms 内按下宠物 B
+    elB.listeners.mousedown({ button: 0, clientX: 310, clientY: 60, preventDefault() {} });
+    harness.mouseEvents.length = 0;
+    harness.runTimer(100);
+    assert.deepEqual(harness.mouseEvents, [], 'pending drag of B blocks the delayed restore');
+    harness.el.listeners.mouseleave();
+    assert.deepEqual(harness.mouseEvents, [], 'mouseleave of A is ignored while B is pending');
+
+    harness.docListeners.mousemove({ clientX: 320, clientY: 60 });
+    assert.equal(petB.isDragging, true);
+    harness.docListeners.mouseup({});
+    harness.runTimer(100);
+    assert.deepEqual(harness.mouseEvents.at(-1), [true, { forward: true }], 'restored once nobody is dragging');
+  } finally {
+    harness.restore();
+  }
+});
+
+test('passthrough stays disabled while another pet is hovered', () => {
+  const harness = createDragHarness({ hovered: false, anyPetHovered: true });
+  try {
+    harness.docListeners.mouseup({});
+    harness.runTimer(100);
+    assert.deepEqual(harness.mouseEvents, [[false, undefined]]);
+
+    harness.mouseEvents.length = 0;
+    harness.el.listeners.mouseleave();
+    assert.deepEqual(harness.mouseEvents, []);
+
+    harness.state.anyPetHovered = false;
+    harness.el.listeners.mouseleave();
+    assert.deepEqual(harness.mouseEvents, [[true, { forward: true }]]);
+  } finally {
+    harness.restore();
+  }
+});
+
+test('drag mousemove renews the 1000ms lease at most every 200ms, and drag start sends immediately', () => {
+  const originalNow = Date.now;
+  let now = 10000;
+  Date.now = () => now;
+  const harness = createDragHarness({ hovered: true, startDrag: false });
+  try {
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    harness.docListeners.mousemove({ clientX: 66, clientY: 60 });
+    assert.deepEqual(harness.mouseEvents, [[false, { leaseMs: 1000 }]], 'activateDrag sends immediately');
+
+    now += 50;
+    harness.docListeners.mousemove({ clientX: 70, clientY: 60 });
+    now += 50;
+    harness.docListeners.mousemove({ clientX: 72, clientY: 60 });
+    assert.equal(harness.mouseEvents.length, 1, 'renewals within 200ms are throttled');
+    assert.equal(harness.pet.x, 62, 'position still follows every mousemove');
+
+    now += 150;
+    harness.docListeners.mousemove({ clientX: 80, clientY: 60 });
+    assert.equal(harness.mouseEvents.length, 2);
+    assert.deepEqual(harness.mouseEvents[1], [false, { leaseMs: 1000 }]);
+  } finally {
+    Date.now = originalNow;
+    harness.restore();
   }
 });
 

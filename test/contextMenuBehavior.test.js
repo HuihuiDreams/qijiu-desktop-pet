@@ -878,3 +878,60 @@ test('ContextMenu updates menu labels and action bubbles immediately when locale
     global.I18N = originalI18N;
   }
 }));
+
+test('ContextMenu.handleAction opens status immediately while the pet is interacting, but still queues nurture actions', () => withContextMenuHarness(() => {
+  let statusClicks = 0;
+  const contextMenu = new ContextMenu({
+    getNurtureSystem: () => ({ feed: () => true }),
+    onStatusClick: () => {
+      statusClicks += 1;
+    },
+  });
+  const pet = createPet({ state: 'interacting' });
+  contextMenu.currentPet = pet;
+
+  contextMenu.handleAction('status');
+  assert.equal(statusClicks, 1);
+  assert.equal(pet.queuedAction, undefined);
+
+  contextMenu.handleAction('feed');
+  assert.equal(statusClicks, 1);
+  assert.equal(pet.queuedAction, 'feed');
+}));
+
+test('ContextMenu throttles mousemove lease renewal to 2s while show and mouseenter send immediately', () => withContextMenuHarness(({ menu }) => {
+  const originalNow = Date.now;
+  let now = 50000;
+  Date.now = () => now;
+  try {
+    const mouseCalls = [];
+    const contextMenu = new ContextMenu({
+      electronAPI: {
+        setIgnoreMouseEvents(...args) {
+          mouseCalls.push(args);
+        },
+      },
+    });
+    contextMenu.show(createPet(), 120, 180);
+    assert.deepEqual(mouseCalls, [[false, { leaseMs: 10000 }]]);
+
+    now += 500;
+    menu.listeners.mousemove();
+    now += 500;
+    menu.listeners.mousemove();
+    assert.equal(mouseCalls.length, 1, 'mousemove within 2s is throttled');
+
+    now += 1000;
+    menu.listeners.mousemove();
+    assert.equal(mouseCalls.length, 2);
+
+    now += 100;
+    menu.listeners.mouseenter();
+    assert.equal(mouseCalls.length, 3, 'mouseenter always sends and resets the timestamp');
+    now += 1000;
+    menu.listeners.mousemove();
+    assert.equal(mouseCalls.length, 3);
+  } finally {
+    Date.now = originalNow;
+  }
+}));
