@@ -75,6 +75,9 @@ class SkinSwitchController {
             await this.refreshAvailableSkins();
             availableSkinIds = this.skinManager.getAvailableSkins().map(skin => skin.id);
           }
+          if (currentOptions.isPreview === true && !availableSkinIds.includes(currentSkinId)) {
+            throw new Error(`Unknown skin: ${currentSkinId}`);
+          }
           const nextSkinId = availableSkinIds.includes(currentSkinId) ? currentSkinId : 'default';
 
           this.clearInteractionOverlay();
@@ -87,18 +90,25 @@ class SkinSwitchController {
 
           // 若在加载期间产生了新的待执行请求，不覆盖主进程状态也不保存过时状态
           if (!this.pendingRequest && !applyResult?.superseded) {
-            appliedSkinId = nextSkinId;
             const isPreview = currentOptions.isPreview === true;
-            const shouldPersist = !isPreview && currentOptions.persist !== false;
+            let shouldPersist = !isPreview && currentOptions.persist !== false;
 
             if (!isPreview && this.electronAPI && typeof this.electronAPI.setCurrentSkin === 'function') {
-              this.electronAPI.setCurrentSkin(nextSkinId);
+              const setResult = await this.electronAPI.setCurrentSkin(nextSkinId);
+              if (setResult?.error?.code === 'STALE_REQUEST') {
+                shouldPersist = false;
+              }
             }
-            if (shouldPersist) {
-              await this.saveCurrentState();
-            }
-            if (this.electronAPI && typeof this.electronAPI.reportSkinLoaded === 'function') {
-              await this.electronAPI.reportSkinLoaded(nextSkinId, { success: true, ...reportOptions });
+            if (this.pendingRequest) {
+              wasSuperseded = true;
+            } else {
+              appliedSkinId = nextSkinId;
+              if (shouldPersist) {
+                await this.saveCurrentState();
+              }
+              if (this.electronAPI && typeof this.electronAPI.reportSkinLoaded === 'function') {
+                await this.electronAPI.reportSkinLoaded(nextSkinId, { success: true, ...reportOptions });
+              }
             }
           } else {
             wasSuperseded = true;

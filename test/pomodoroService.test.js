@@ -152,3 +152,35 @@ test('a multi-minute session refreshes the tray menu once at each minute boundar
     'refreshTray',
   ]);
 });
+
+test('each ticker interval builds the pomodoro snapshot only once', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+  const service = loadService();
+  let snapshotReads = 0;
+  const windowManager = new WindowManager();
+  windowManager.pomodoroWindow = {
+    isDestroyed: () => false,
+    webContents: { send: () => {} },
+  };
+  service.init({
+    initStore: async () => {},
+    getStore: () => ({ get: () => 25, set: () => {} }),
+    getCurrentSkinId: () => 'default',
+    resolvePomodoroAsset: (skinId, filename) => `pet-asset://skin/${skinId}/${filename}`,
+    enterPomodoroPetFocus: () => {},
+    restorePomodoroPetFocus: () => {},
+    isPomodoroAlwaysOnTop: () => {
+      snapshotReads += 1;
+      return false;
+    },
+    refreshTrayMenu: () => {},
+    windowManager,
+  });
+  t.after(() => service.stopPomodoroTicker());
+
+  await service.startPomodoroSession(2);
+  snapshotReads = 0;
+
+  t.mock.timers.tick(3_000);
+  assert.equal(snapshotReads, 3, 'three 1s ticks must build exactly three snapshots');
+});

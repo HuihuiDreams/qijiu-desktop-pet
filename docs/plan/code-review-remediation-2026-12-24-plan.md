@@ -84,13 +84,13 @@
     - `ScreensaverSystem` 与 `BreakReminderPresenter` 接管宠物时清零 `pet.stateTimer = 0`，防止打坐/休息残留计时在 `runningBack` 或提醒结束后把行走状态强切回 `'idle'`。
   - **验证命令**：`node --test test/petVisibilityRendererIntegration.test.js test/screensaverSystem.test.js test/breakReminderPresenter.test.js test/timeWeatherRendererIntegration.test.js`
 
-- [ ] **Task 2.4：换肤异步确认闭环、`WindowAwarenessSystem` 严格数值校验、番茄钟单次快照与状态窗隐藏重开工作区夹紧**
-  - **涉及文件**：[src/systems/SkinSwitchController.js](../../src/systems/SkinSwitchController.js)、[src/systems/WindowAwarenessSystem.js](../../src/systems/WindowAwarenessSystem.js)、[src/main/services/PomodoroService.js](../../src/main/services/PomodoroService.js)、[src/main/windows/StatusWindow.js](../../src/main/windows/StatusWindow.js)、`test/skinSwitchController.test.js`、`test/windowAwarenessSystem.test.js`、`test/pomodoroService.test.js`、`test/statusWindowRegression.test.js`
+- [x] **Task 2.4：换肤异步确认闭环、`WindowAwarenessSystem` 严格数值校验、番茄钟单次快照与状态窗隐藏重开工作区夹紧**
+  - **涉及文件**：[src/systems/SkinSwitchController.js](../../src/systems/SkinSwitchController.js)、[src/systems/WindowAwarenessSystem.js](../../src/systems/WindowAwarenessSystem.js)、[src/main/services/PomodoroService.js](../../src/main/services/PomodoroService.js)、[src/main/windows/StatusWindow.js](../../src/main/windows/StatusWindow.js)、`test/skinSwitchController.test.js`、`test/windowAwarenessSystem.test.js`、`test/pomodoroService.test.js`、`test/statusWindowBounds.test.js`
   - **实现要点**：
     - `SkinSwitchController` 对 `this.electronAPI.setCurrentSkin(nextSkinId)` 增加 `await`（若返回 `STALE_REQUEST` 则跳过 `saveCurrentState()`），并在本地 `availableSkinIds` 未命中目标皮肤时先尝试一次 `refreshAvailableSkins()`，仍未命中且处于预览请求时按原 `currentSkinId` 上报失败而非误报 `'default'` 成功。
     - `WindowAwarenessSystem` 对 `x`/`y`/`sampledAt` 改用 `typeof v === 'number' && Number.isFinite(v)`（消除 `Number(null) -> 0` 强转导致立即过期），`start()` 开头先调用 `this.stop()` 防重复订阅泄漏。
     - `PomodoroService.startPomodoroTicker()` 将单次计算的 `snapshot` 传入 `sendPomodoroState(snapshot)`；`StatusWindow.openStatusWindow()` 复用已隐藏窗口前将 bounds 夹紧至当前有效显示器 `workArea`。
-  - **验证命令**：`node --test test/skinSwitchController.test.js test/windowAwarenessSystem.test.js test/pomodoroService.test.js test/statusWindowRegression.test.js`
+  - **验证命令**：`node --test test/skinSwitchController.test.js test/windowAwarenessSystem.test.js test/pomodoroService.test.js test/statusWindowBounds.test.js`
   - [ ] **【Windows/macOS 实机待验证 — W3】**：见文末验证清单 W3。
 
 - [ ] **Task 2.5：CP 分叉子窗口渲染脚本独立修复（`statusWindow.js` 破图防死循环 + `pomodoroWindow.js` 颂钵定时器清理，`[skip-cp]`）**

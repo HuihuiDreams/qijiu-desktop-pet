@@ -349,3 +349,169 @@ test('applySkinById reports error to reportSkinLoaded when applySkin fails', asy
   assert.equal(reportSkinLoadedCalls[0].res.error, 'failed to load sprite');
   assert.equal(reportSkinLoadedCalls[0].res.requestId, 18);
 });
+
+test('applySkinById refreshes available skins once when target id is missing locally', async () => {
+  let available = ['default'];
+  const skinManager = {
+    applyCalls: [],
+    getAvailableSkins: () => available.map((id) => ({ id, displayName: id })),
+    setAvailableSkins: (ids) => { available = ids; },
+    applySkin: async (skinId) => {
+      skinManager.applyCalls.push(skinId);
+      return { skinId };
+    },
+  };
+  let getAvailableCalls = 0;
+  const electronAPI = {
+    setCurrentSkinCalls: [],
+    getAvailableSkins: async () => {
+      getAvailableCalls += 1;
+      return ['default', 'new_skin'];
+    },
+    setCurrentSkin: async (skinId) => {
+      electronAPI.setCurrentSkinCalls.push(skinId);
+      return { success: true, data: { skinId } };
+    },
+  };
+  const controller = new SkinSwitchController({
+    skinManager,
+    skinTargets: {},
+    electronAPI,
+    saveCurrentState: async () => {},
+  });
+
+  await controller.applySkinById('new_skin');
+
+  assert.equal(getAvailableCalls, 1);
+  assert.deepEqual(skinManager.applyCalls, ['new_skin']);
+  assert.deepEqual(electronAPI.setCurrentSkinCalls, ['new_skin']);
+});
+
+test('applySkinById preview reports failure with original skin id when target stays missing after refresh', async () => {
+  const skinManager = makeSkinManagerStub(['default']);
+  skinManager.setAvailableSkins = () => {};
+  const reportSkinLoadedCalls = [];
+  let saveCalled = false;
+  const electronAPI = {
+    setCurrentSkinCalls: [],
+    getAvailableSkins: async () => ['default'],
+    setCurrentSkin: async (skinId) => electronAPI.setCurrentSkinCalls.push(skinId),
+    reportSkinLoaded: (skinId, res) => reportSkinLoadedCalls.push({ skinId, res }),
+  };
+  const controller = new SkinSwitchController({
+    skinManager,
+    skinTargets: {},
+    electronAPI,
+    saveCurrentState: async () => { saveCalled = true; },
+  });
+
+  await controller.applySkinById('missing_skin', { isPreview: true, requestId: 99 });
+
+  assert.equal(skinManager.applyCalls.length, 0, 'preview must not fall back to default for unknown skin');
+  assert.deepEqual(electronAPI.setCurrentSkinCalls, []);
+  assert.equal(saveCalled, false);
+  assert.equal(reportSkinLoadedCalls.length, 1);
+  assert.equal(reportSkinLoadedCalls[0].skinId, 'missing_skin');
+  assert.equal(reportSkinLoadedCalls[0].res.success, false);
+  assert.equal(reportSkinLoadedCalls[0].res.requestId, 99);
+});
+
+test('applySkinById awaits setCurrentSkin and skips saveCurrentState on STALE_REQUEST', async () => {
+  const skinManager = makeSkinManagerStub(['default', 'birds']);
+  const events = [];
+  let resolveSetSkin;
+  const electronAPI = {
+    getAvailableSkins: async () => ['default', 'birds'],
+    setCurrentSkin: (skinId) => {
+      events.push(`set:${skinId}`);
+      return new Promise((resolve) => { resolveSetSkin = resolve; });
+    },
+    reportSkinLoaded: async (skinId, res) => {
+      events.push(`report:${skinId}:${res.success}`);
+    },
+  };
+  const controller = new SkinSwitchController({
+    skinManager,
+    skinTargets: {},
+    electronAPI,
+    saveCurrentState: async () => { events.push('save'); },
+  });
+
+  const pending = controller.applySkinById('birds');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(events, ['set:birds'], 'must await setCurrentSkin before saving or reporting');
+
+  resolveSetSkin({ success: false, error: { code: 'STALE_REQUEST', message: 'A skin preview is active' } });
+  await pending;
+
+  assert.deepEqual(events, ['set:birds', 'report:birds:true'], 'STALE_REQUEST must skip saveCurrentState');
+});
+
+test('applySkinById marks queued switch as superseded when a newer request arrives during setCurrentSkin await', async () => {
+  const skinManager = makeSkinManagerStub(['default', 'birds', 'animal_ears']);
+  const events = [];
+  let resolveDefaultApply;
+  let resolveSetBirds;
+  skinManager.applySkin = (skinId) => new Promise((resolve) => {
+    events.push(`apply:${skinId}`);
+    if (skinId === 'default') {
+      resolveDefaultApply = () => resolve({ skinId });
+    } else {
+      resolve({ skinId });
+    }
+  });
+  const electronAPI = {
+    getAvailableSkins: async () => ['default', 'birds', 'animal_ears'],
+    setCurrentSkin: (skinId) => {
+      events.push(`set:${skinId}`);
+      if (skinId === 'birds') {
+        return new Promise((resolve) => { resolveSetBirds = resolve; });
+      }
+      return Promise.resolve({ success: true, data: { skinId } });
+    },
+    reportSkinLoaded: async (skinId, res) => {
+      events.push(`report:${skinId}:${res.success}`);
+    },
+  };
+  const controller = new SkinSwitchController({
+    skinManager,
+    skinTargets: {},
+    electronAPI,
+    saveCurrentState: async () => { events.push('save'); },
+  });
+
+  const callDefault = controller.applySkinById('default');
+  const callBirds = controller.applySkinById('birds');
+
+  // Settle default so queued birds (with currentDeferred set) runs and pauses at setCurrentSkin
+  resolveDefaultApply();
+  while (!resolveSetBirds) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  // New switch arrives while birds is awaiting setCurrentSkin
+  const callAnimalEars = controller.applySkinById('animal_ears');
+  resolveSetBirds({ success: true, data: { skinId: 'birds' } });
+
+  const [, resBirds, resAnimalEars] = await Promise.all([callDefault, callBirds, callAnimalEars]);
+  assert.deepEqual(resBirds, {
+    success: false,
+    superseded: true,
+    skinId: null,
+    error: null,
+  });
+  assert.deepEqual(resAnimalEars, {
+    success: true,
+    skinId: 'animal_ears',
+    error: null,
+  });
+  assert.deepEqual(events, [
+    'apply:default',
+    'apply:birds',
+    'set:birds',
+    'apply:animal_ears',
+    'set:animal_ears',
+    'save',
+    'report:animal_ears:true',
+  ]);
+});

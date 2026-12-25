@@ -1,3 +1,5 @@
+const isFiniteNumber = (value) => typeof value === 'number' && Number.isFinite(value);
+
 class WindowAwarenessSystem {
   constructor(electronAPI, options = {}) {
     this.electronAPI = electronAPI;
@@ -9,6 +11,7 @@ class WindowAwarenessSystem {
   }
 
   start() {
+    this.stop();
     if (!this.enabled || !this.electronAPI) return;
 
     if (typeof this.electronAPI.onActiveWindowInfo === 'function') {
@@ -53,8 +56,8 @@ class WindowAwarenessSystem {
   normalizePlatform(platform) {
     if (!platform) return null;
     const area = {
-      x: Number(platform.x),
-      y: Number(platform.y),
+      x: isFiniteNumber(platform.x) ? platform.x : NaN,
+      y: isFiniteNumber(platform.y) ? platform.y : NaN,
       width: Number(platform.width),
       height: Number(platform.height),
       source: platform.source || 'active-window-top',
@@ -78,7 +81,7 @@ class WindowAwarenessSystem {
     this.info = {
       ...(info || {}),
       platform: this.normalizePlatform(info?.platform),
-      sampledAt: Number.isFinite(Number(info?.sampledAt)) ? Number(info.sampledAt) : this.now(),
+      sampledAt: isFiniteNumber(info?.sampledAt) ? info.sampledAt : this.now(),
     };
   }
 
