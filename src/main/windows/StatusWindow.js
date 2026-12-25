@@ -183,6 +183,25 @@ function openStatusWindow() {
       win.restore();
     }
     if (!win.isVisible()) {
+      const current = typeof win.getBounds === 'function' ? win.getBounds() : null;
+      const workArea = isFiniteRect(current) && typeof screen?.getDisplayMatching === 'function'
+        ? screen.getDisplayMatching(current)?.workArea
+        : null;
+      if (isFiniteRect(workArea)) {
+        const next = clampBoundsToWorkArea(current, workArea);
+        const changed = next.x !== current.x
+          || next.y !== current.y
+          || next.width !== current.width
+          || next.height !== current.height;
+        if (changed) {
+          if (typeof win.setBounds === 'function') {
+            win.setBounds(next);
+          } else {
+            win.setContentSize?.(next.width, next.height);
+            win.setPosition?.(next.x, next.y);
+          }
+        }
+      }
       win.show();
     }
     if (typeof win.setAlwaysOnTop === 'function') {

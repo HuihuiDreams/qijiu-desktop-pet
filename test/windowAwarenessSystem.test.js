@@ -180,3 +180,48 @@ test('WindowAwarenessSystem preserves positive scaleRatio on active-window platf
     source: 'active-window-top',
   });
 });
+
+test('WindowAwarenessSystem rejects null x/y coordinates and falls back sampledAt null to now()', () => {
+  const system = new WindowAwarenessSystem(null, { ttlMs: 2500, now: () => 5000 });
+
+  system.setActiveWindowInfo({
+    active: true,
+    sampledAt: null,
+    platform: { x: 100, y: 80, width: 800, height: 48 },
+  });
+  assert.equal(system.getDebugInfo().info.sampledAt, 5000);
+  assert.equal(system.getCurrentPlatform(6000)?.x, 100, 'null sampledAt must not coerce to 0 and expire immediately');
+
+  system.setActiveWindowInfo({
+    active: true,
+    sampledAt: 5000,
+    platform: { x: null, y: 80, width: 800, height: 48 },
+  });
+  assert.equal(system.getCurrentPlatform(5100), null, 'null x must not coerce to 0');
+
+  system.setActiveWindowInfo({
+    active: true,
+    sampledAt: 5000,
+    platform: { x: 100, y: null, width: 800, height: 48 },
+  });
+  assert.equal(system.getCurrentPlatform(5100), null, 'null y must not coerce to 0');
+});
+
+test('WindowAwarenessSystem repeated start() unsubscribes the previous listener first', () => {
+  const events = [];
+  let subId = 0;
+  const system = new WindowAwarenessSystem({
+    onActiveWindowInfo() {
+      const id = ++subId;
+      events.push(`sub-${id}`);
+      return () => events.push(`unsub-${id}`);
+    },
+  }, { ttlMs: 2500, now: () => 1000 });
+
+  system.start();
+  system.start();
+  assert.deepEqual(events, ['sub-1', 'unsub-1', 'sub-2']);
+
+  system.stop();
+  assert.deepEqual(events, ['sub-1', 'unsub-1', 'sub-2', 'unsub-2']);
+});

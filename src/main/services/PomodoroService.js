@@ -76,10 +76,10 @@ function getPomodoroSnapshot(now) {
   };
 }
 
-function sendPomodoroState() {
+function sendPomodoroState(snapshot) {
   const { windowManager } = deps;
   if (!windowManager?.isWindowAlive('pomodoro')) return;
-  windowManager.sendToWindow('pomodoro', 'pomodoro-state', getPomodoroSnapshot());
+  windowManager.sendToWindow('pomodoro', 'pomodoro-state', snapshot || getPomodoroSnapshot());
 }
 
 function stopPomodoroTicker() {
@@ -95,7 +95,7 @@ function startPomodoroTicker() {
   lastTrayRemainingMinutes = getRunningTrayMinutes(pomodoroSystem.getSnapshot());
   pomodoroTickTimer = setInterval(() => {
     const snapshot = getPomodoroSnapshot();
-    sendPomodoroState();
+    sendPomodoroState(snapshot);
     if (snapshot.status === 'completed') {
       stopPomodoroTicker();
       deps.restorePomodoroPetFocus();
