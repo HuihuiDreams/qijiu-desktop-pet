@@ -1727,28 +1727,60 @@ test('externally cleared isDragging does not leave stale drag tracking blocking 
 });
 
 test('drag mousemove renews the 1000ms lease at most every 200ms, and drag start sends immediately', () => {
-  const originalNow = Date.now;
-  let now = 10000;
-  Date.now = () => now;
+  const originalPerfNow = performance.now;
+  const originalDateNow = Date.now;
+  let perfNow = 10000;
+  let wallNow = 50000;
+  performance.now = () => perfNow;
+  Date.now = () => wallNow;
   const harness = createDragHarness({ hovered: true, startDrag: false });
   try {
     harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
     harness.docListeners.mousemove({ clientX: 66, clientY: 60 });
     assert.deepEqual(harness.mouseEvents, [[false, { leaseMs: 1000 }]], 'activateDrag sends immediately');
 
-    now += 50;
+    perfNow += 50;
     harness.docListeners.mousemove({ clientX: 70, clientY: 60 });
-    now += 50;
+    // Wall clock jumping backward must not affect monotonic throttling
+    wallNow -= 10000;
+    perfNow += 50;
     harness.docListeners.mousemove({ clientX: 72, clientY: 60 });
     assert.equal(harness.mouseEvents.length, 1, 'renewals within 200ms are throttled');
     assert.equal(harness.pet.x, 62, 'position still follows every mousemove');
 
-    now += 150;
+    perfNow += 150;
     harness.docListeners.mousemove({ clientX: 80, clientY: 60 });
     assert.equal(harness.mouseEvents.length, 2);
     assert.deepEqual(harness.mouseEvents[1], [false, { leaseMs: 1000 }]);
   } finally {
-    Date.now = originalNow;
+    performance.now = originalPerfNow;
+    Date.now = originalDateNow;
+    harness.restore();
+  }
+});
+
+test('drag mousemove lease renewal recovers immediately if Date.now fallback jumps backward', () => {
+  const perfDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+  const originalDateNow = Date.now;
+  let wallNow = 50000;
+  Object.defineProperty(globalThis, 'performance', { value: undefined, configurable: true, writable: true });
+  Date.now = () => wallNow;
+  const harness = createDragHarness({ hovered: true, startDrag: false });
+  try {
+    harness.el.listeners.mousedown({ button: 0, clientX: 60, clientY: 60, preventDefault() {} });
+    harness.docListeners.mousemove({ clientX: 66, clientY: 60 });
+    assert.equal(harness.mouseEvents.length, 1);
+
+    wallNow -= 5000;
+    harness.docListeners.mousemove({ clientX: 72, clientY: 60 });
+    assert.equal(harness.mouseEvents.length, 2, 'backward clock jump must renew immediately');
+  } finally {
+    if (perfDescriptor) {
+      Object.defineProperty(globalThis, 'performance', perfDescriptor);
+    } else {
+      delete globalThis.performance;
+    }
+    Date.now = originalDateNow;
     harness.restore();
   }
 });

@@ -20,7 +20,7 @@ class ContextMenu {
     this.onStatusClick = typeof deps.onStatusClick === 'function' ? deps.onStatusClick : null; // 状态按钮点击回调
     this.t = typeof deps.t === 'function' ? deps.t : null;
     this.electronAPI = deps.electronAPI ?? null;
-    this._lastLeaseAt = 0;
+    this._lastLeaseAt = -Infinity;
 
     this.setupEvents();
 
@@ -35,8 +35,10 @@ class ContextMenu {
   }
 
   _renewLease(force) {
-    const now = Date.now();
-    if (!force && now - this._lastLeaseAt < MENU_LEASE_RENEW_INTERVAL_MS) return;
+    const now = typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now();
+    if (!force && now >= this._lastLeaseAt && now - this._lastLeaseAt < MENU_LEASE_RENEW_INTERVAL_MS) return;
     this._lastLeaseAt = now;
     this._getElectronAPI()?.setIgnoreMouseEvents?.(false, { leaseMs: MENU_LEASE_MS });
   }
