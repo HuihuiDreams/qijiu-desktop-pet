@@ -26,12 +26,15 @@ class PetRenderer {
     this.skinPrefix = 'pet-asset://skin/default/';
     /** @type {number[]} 活跃的覆盖层气泡定时器 ID */
     this._overlayBubbleTimers = [];
-    /** @type {Set<object>} 正在拖拽或按下待定拖拽的宠物 */
-    this._dragPets = new Set();
+    /** @type {Map<object, () => boolean>} 每只宠物的拖拽/待定拖拽判定器 */
+    this._dragPets = new Map();
   }
 
   _hasActiveDrag() {
-    return this._dragPets.size > 0;
+    for (const isActive of this._dragPets.values()) {
+      if (isActive()) return true;
+    }
+    return false;
   }
 
   _getElectronAPI() {
@@ -186,7 +189,6 @@ class PetRenderer {
     const isAnyPetHovered = () => Boolean(document.querySelector?.('.pet:hover'));
 
     el.addEventListener('mouseleave', () => {
-      syncDragTracking();
       // 拖拽中，或有菜单打开时，不要恢复点击穿透
       if (!pet.isDragging && !pendingDrag && !this._hasActiveDrag() && !isContextMenuOpen() && !isAnyPetHovered()) {
         setWeatherInteractionMuted(false);
@@ -196,11 +198,8 @@ class PetRenderer {
 
     // === 拖拽支持 ===
     let pendingDrag = false;
-    // 在实例级集合中登记活跃/待定拖拽的宠物，供跨宠恢复穿透前检查
-    const syncDragTracking = () => {
-      if (pet.isDragging || pendingDrag) this._dragPets.add(pet);
-      else this._dragPets.delete(pet);
-    };
+    // 实时读取拖拽/待定状态，避免外部直接清零 pet.isDragging 后残留脏记录阻塞穿透恢复
+    this._dragPets.set(pet, () => pet.isDragging || pendingDrag);
     let dragStartX = 0;
     let dragStartY = 0;
     let dragOffsetX = 0;
@@ -237,7 +236,6 @@ class PetRenderer {
     // 若这里直接恢复穿透，下一次点击会落到宠物下方的应用，
     // 所以指针仍在宠物上或菜单已打开时保持可交互，交给 mouseleave 恢复穿透。
     const restoreMousePassthroughIfIdle = () => {
-      syncDragTracking();
       // 含其他宠物的拖拽：松开宠物 A 后 100ms 内操作宠物 B 时不能恢复穿透
       if (this._hasActiveDrag()) return;
       // 菜单打开时由 ContextMenu 的租约续期负责，这里不去取消它
@@ -277,7 +275,6 @@ class PetRenderer {
       if (!pet.isDragging) {
         if (pendingDrag) {
           pendingDrag = false;
-          syncDragTracking();
           if (restoreImmediately) {
             restoreMousePassthroughIfIdle();
           } else {
@@ -289,7 +286,6 @@ class PetRenderer {
 
       clearDragWatchdog();
       pet.isDragging = false;
-      syncDragTracking();
       scheduleSuppressNextClickReset();
       pet.idleTimer = 2000 + Math.random() * 3000;
       keepPetReachable();
@@ -325,7 +321,6 @@ class PetRenderer {
       setWeatherInteractionMuted(true);
       pet.setState('idle');
       pet.idleTimer = 3000; // 拖拽放下后暂停行走一段时间
-      syncDragTracking();
       renewDragLease(true);
       this._getElectronAPI()?.notifyDragStarted?.();
       refreshDragWatchdog();
@@ -337,7 +332,6 @@ class PetRenderer {
       if (this.canStartDrag && !this.canStartDrag(pet)) return;
       e.preventDefault();
       pendingDrag = true;
-      syncDragTracking();
       dragStartX = e.clientX;
       dragStartY = e.clientY;
     });

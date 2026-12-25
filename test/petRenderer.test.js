@@ -1711,6 +1711,21 @@ test('passthrough stays disabled while another pet is hovered', () => {
   }
 });
 
+test('externally cleared isDragging does not leave stale drag tracking blocking other pets', () => {
+  const harness = createDragHarness({ hovered: false });
+  try {
+    const petB = { id: 'otherpet', x: 300, y: 50, size: 96, state: 'idle', isDragging: false, setState() {} };
+    const elB = harness.renderer.createPetElement(petB);
+    // 调试工具等外部路径直接把宠物 A 的 isDragging 清零，绕过 finishDrag()
+    harness.pet.isDragging = false;
+    harness.mouseEvents.length = 0;
+    elB.listeners.mouseleave();
+    assert.deepEqual(harness.mouseEvents, [[true, { forward: true }]]);
+  } finally {
+    harness.restore();
+  }
+});
+
 test('drag mousemove renews the 1000ms lease at most every 200ms, and drag start sends immediately', () => {
   const originalNow = Date.now;
   let now = 10000;
