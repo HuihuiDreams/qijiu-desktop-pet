@@ -308,7 +308,7 @@ GoodOmensDeskPet / good-omens-desktop-pet（DeskPet 好兆头分支）/
 - 创建统一设置窗口，提供“外观 / 陪伴 / 系统”三标签页集中配置体型、选肤快捷跳转、界面感知、天气同步及城市地名解析（Geocoding）、久坐提醒及间隔、高甜屏保及等待、三语切换与开机自启（`windows/SettingsWindow.js` + `services/SettingsService.js`，见 [ADR-050](./decisions/ADR-050-unified-settings-window.md)）。
 - 维护精简后的系统托盘菜单，保留实时控制（显示/隐藏、暂停/恢复走动、重置位置、多屏切换）、状态/专注/选肤入口、`⚙️ 设置…`、检查更新与退出（`TrayManager.js`，其 `init(deps)` 的回调实现分散在各服务模块）。
 - 使用 `electron-store` 保存宠物状态、当前皮肤、语言、位置、开机启动偏好等数据（`services/StoreManager.js` + `services/StorageIpc.js`，key 常量集中于 `src/main/constants.js`）。
-- 计算多显示器虚拟桌面范围与每块屏幕的可行走区域，并合并显示器指标突发事件、桥接 min/max 尺寸约束（`DisplayService.js`，底层复用 `displayBounds.js`/`displayFit.js`）。
+- 计算多显示器虚拟桌面范围与每块屏幕的可行走区域，并合并显示器指标突发事件、桥接 min/max 尺寸约束（`DisplayService.js`，底层复用 `displayBounds.js`/`displayFit.js`）；macOS 主窗仅覆盖当前宠物所在屏幕，`walkAreas` / `taskbarPlatforms` 仅基于该屏计算（避免混合 DPI 缩放后其他屏幕的幽灵行走区与 Dock 平台泄漏），`displays` / `adjacentDisplays` 仍覆盖全部屏幕。
 - 管理点击穿透：默认让窗口不阻挡桌面操作，在宠物、菜单或状态条悬停时恢复鼠标事件（`windows/PetWindow.js`）。
 - 监听 `powerMonitor` 睡眠/唤醒事件，向渲染进程同步真实时间差（`services/BreakReminderController.js`，用于修复 macOS 睡眠期间时间冻结的问题）。
 - 低频检测已知会议应用，在检测到 Teams 等会议活动时自动隐藏桌宠、会议结束后恢复（`services/MeetingDetectorController.js` + `services/PetVisibilityService.js`，底层复用 `meetingDetector.js`）；桌宠可见性由 `PetVisibilityService` 按 `manual > meeting > pomodoro` 优先级统一仲裁，各隐藏来源相互独立。

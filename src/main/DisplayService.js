@@ -83,18 +83,13 @@ function sendScreenInfo() {
   const primaryDisplay = screen.getPrimaryDisplay();
   const windowDisplay = screen.getDisplayNearestPoint({ x: bounds.x, y: bounds.y });
   const windowScaleFactor = Number.isFinite(windowDisplay?.scaleFactor) ? windowDisplay.scaleFactor : 1;
-  let walkAreas = getWalkAreasRelativeToBounds(displays, bounds, windowScaleFactor, {
+  // macOS 主窗仅覆盖当前宠物所在屏幕：只用该屏计算几何，避免混合 DPI 缩放后其他屏幕泄漏进窗口。
+  const geometryDisplays = process.platform === 'darwin'
+    ? [currentPetDisplay || windowDisplay].filter(Boolean)
+    : displays;
+  const walkAreas = getWalkAreasRelativeToBounds(geometryDisplays, bounds, windowScaleFactor, {
     primaryDisplayId: primaryDisplay?.id,
   });
-
-  if (process.platform === 'darwin') {
-    walkAreas = walkAreas.filter((area) => (
-      area.x + area.width > 0
-      && area.y + area.height > 0
-      && area.x < bounds.width
-      && area.y < bounds.height
-    ));
-  }
 
   let adjacentDisplays = null;
   if (process.platform === 'darwin' && currentPetDisplay) {
@@ -107,7 +102,7 @@ function sendScreenInfo() {
   }
 
   const taskbarPlatforms = (process.platform === 'win32' || process.platform === 'darwin')
-    ? getTaskbarPlatformsRelativeToBounds(displays, bounds, windowScaleFactor)
+    ? getTaskbarPlatformsRelativeToBounds(geometryDisplays, bounds, windowScaleFactor)
     : [];
 
   windowManager.mainWindow.webContents.send('screen-info', {
