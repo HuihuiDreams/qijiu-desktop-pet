@@ -437,10 +437,10 @@ src/assets/{skinId}/
 - 下载完成后必须同时取得本地安装包路径和 SHA-512 元数据，并在安装确认前完成 Base64 或 Hex 摘要比对；任何缺失、不可读或不匹配情况都按 `integrity-check-failed` 终止，同时写入更新日志并弹出错误提示（`updateErrIntegrity`），成功下载本身不等于可信更新。
 
 - Windows 主要走 `electron-updater` 和 GitHub Releases。
-- macOS 包含手动更新提示和可执行文件名处理；GitHub Releases 请求使用 `AbortController` 固定在 15 秒后中止，所有成功与失败路径都会清理定时器，超时后恢复托盘入口以允许重试。
-- 支持检查中、下载中、下载完成、无更新、错误等状态。
+- macOS 包含手动更新提示和可执行文件名处理；默认优先经 `electron.net.fetch`（不可用时回退 `globalThis.fetch`）请求 GitHub Releases 并统一附加 `Accept` 与 `User-Agent` 请求头，使用 `AbortController` 固定在 15 秒后中止，所有成功与失败路径都会清理定时器，超时后恢复托盘入口以允许重试，同时初始化 `electron-log` 并捕获 `shell.openExternal` 异常。
+- 支持检查中、下载中、下载完成、无更新、错误等状态；`download-progress` 仅在进入下载状态或清除错误时刷新托盘菜单，避免按分片高频重建。
 - 主进程会展示可见的更新进度窗口，并通过 `updateProgressPreload.js` 的最小 IPC 通道同步进度和托盘菜单状态。
-- 404 或 release 元数据缺失会被归类为"已是最新/暂无更新"一类的可理解提示，而不是直接暴露底层错误。
+- 404 或 release 元数据缺失（仅匹配 `statuses` 与 `messages`，忽略 `stack` 中的行号如 `:404:`）会被归类为"已是最新/暂无更新"一类的可理解提示，而不是直接暴露底层错误。
 - `electron-updater` 在检查或下载失败时会先 `emit('error')` 再 reject 同一个错误对象；`handleError` 按错误对象身份去重，同一次失败只记一次日志、只弹一次错误框。
 
 ### 3.11 久坐提醒
