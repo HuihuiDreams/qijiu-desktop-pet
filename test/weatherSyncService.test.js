@@ -1095,4 +1095,39 @@ describe('WeatherSyncService - stored coordinates and response bounds (audit L7)
       },
     );
   });
+
+  it('rejects immediately when an Electron net response is aborted mid-stream', async () => {
+    const originalLoad = Module._load;
+    Module._load = function(request) {
+      if (request === 'electron') {
+        return {
+          net: {
+            request() {
+              const req = new EventEmitter();
+              req.abort = () => {};
+              req.end = () => {
+                const res = new EventEmitter();
+                res.statusCode = 200;
+                res.resume = () => {};
+                res.setEncoding = () => {};
+                setImmediate(() => {
+                  req.emit('response', res);
+                  res.emit('data', Buffer.from('{"results":'));
+                  res.emit('aborted');
+                });
+              };
+              return req;
+            },
+          },
+        };
+      }
+      return originalLoad.apply(this, arguments);
+    };
+
+    try {
+      await assert.rejects(resolveCityToCoordinates('Tokyo'), /Response aborted/);
+    } finally {
+      Module._load = originalLoad;
+    }
+  });
 });

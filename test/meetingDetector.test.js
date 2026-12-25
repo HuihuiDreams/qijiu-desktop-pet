@@ -329,7 +329,9 @@ test('macOS snapshot enforces intersection (-a) so other process UDP and non-net
       cb(null, output, '');
       return;
     }
-    cb(new Error(`unexpected command: ${command} ${args.join(' ')}`));
+    const err = new Error(`unexpected command: ${command} ${args.join(' ')}`);
+    if (command === 'pgrep') err.code = 1;
+    cb(err);
   };
 
   const snapshot = await collectMeetingUdpSnapshot({
@@ -387,7 +389,9 @@ test('macOS snapshot activates when target process UDP endpoints reach threshold
       cb(null, output, '');
       return;
     }
-    cb(new Error(`unexpected command: ${command} ${args.join(' ')}`));
+    const err = new Error(`unexpected command: ${command} ${args.join(' ')}`);
+    if (command === 'pgrep') err.code = 1;
+    cb(err);
   };
 
   const snapshot = await collectMeetingUdpSnapshot({
@@ -573,7 +577,9 @@ test('macOS snapshot treats process as having 0 UDP endpoints if lsof fails', as
       cb(new Error('lsof failed'));
       return;
     }
-    cb(new Error(`unexpected command: ${key}`));
+    const err = new Error(`unexpected command: ${key}`);
+    if (command === 'pgrep') err.code = 1;
+    cb(err);
   };
 
   const snapshot = await collectMeetingUdpSnapshot({
@@ -672,7 +678,7 @@ test('macOS snapshot probes meeting apps in parallel and preserves order', async
       } else if (key.startsWith('lsof -a -nP -i UDP -p 1002')) {
         cb(null, 'n*:50010\n', '');
       } else {
-        cb(new Error('Process not running'));
+        cb(Object.assign(new Error('Process not running'), { code: 1 }));
       }
     }, 10);
   };
@@ -718,7 +724,7 @@ test('macOS snapshot probes multiple PIDs of the same app in parallel via lsof',
       return;
     }
 
-    cb(new Error('Process not running'));
+    cb(Object.assign(new Error('Process not running'), { code: 1 }));
   };
 
   const snapshot = await collectMeetingUdpSnapshot({
@@ -786,7 +792,7 @@ test('macOS Webex detection matches both Webex and long Cisco Webex Meetings and
         callback(null, '3001\n3002\n', '');
         return;
       }
-      callback(new Error('not running'));
+      callback(Object.assign(new Error('not running'), { code: 1 }));
       return;
     }
     if (command === 'lsof') {
@@ -829,7 +835,7 @@ test('macOS pgrep accepts every argument list the detector sends', { skip: proce
   const pgrepCalls = [];
   const execFile = (command, args, _options, callback) => {
     if (command === 'pgrep') pgrepCalls.push(args);
-    callback(new Error('not running'));
+    callback(Object.assign(new Error('not running'), { code: 1 }));
   };
   await collectMeetingUdpSnapshot({ platform: 'darwin', execFile });
   assert.ok(pgrepCalls.length > 0);
@@ -857,7 +863,7 @@ test('macOS lsof timeout marks snapshot isUnknown and preserves an active meetin
       }
       return;
     }
-    callback(new Error('not running'));
+    callback(Object.assign(new Error('not running'), { code: 1 }));
   };
 
   let now = 0;
@@ -1013,4 +1019,26 @@ test('meeting detector clamps lastMeetingDetectedAt on backward wall-clock jump 
   assert.equal(detector.getState().isInMeeting, false);
   assert.equal(ends.length, 1);
 });
+
+for (const [label, errorProps] of [
+  ['exit code 2', { code: 2 }],
+  ['ENOENT', { code: 'ENOENT' }],
+]) {
+  test(`macOS pgrep ${label} marks snapshot isUnknown`, async () => {
+    const execFile = (_command, _args, _options, callback) => {
+      callback(Object.assign(new Error(`pgrep failed (${label})`), errorProps));
+    };
+
+    const snapshot = await collectMeetingUdpSnapshot({
+      platform: 'darwin',
+      execFile,
+      meetingApps: [{ name: 'Zoom', darwin: ['zoom.us'] }],
+      udpThreshold: 5,
+    });
+
+    assert.equal(snapshot.isActive, false);
+    assert.equal(snapshot.isUnknown, true);
+    assert.deepEqual(snapshot.apps, []);
+  });
+}
 

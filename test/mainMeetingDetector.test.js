@@ -48,3 +48,48 @@ test('tray label reflects combined hidden state', () => {
 test('break reminder stays quiet while meeting-hidden', () => {
   assert.ok(mainSource.includes('if (isPetCurrentlyHidden()) return false;'));
 });
+
+test('startMeetingDetector is idempotent while a detector is already running', () => {
+  const Module = require('node:module');
+  const controllerPath = require.resolve('../src/main/services/MeetingDetectorController');
+  const originalLoad = Module._load;
+  const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+  let createdCount = 0;
+  let startedCount = 0;
+  let stoppedCount = 0;
+
+  delete require.cache[controllerPath];
+  Object.defineProperty(process, 'platform', { value: 'darwin' });
+  Module._load = function loadMock(request, parent, isMain) {
+    if (parent?.filename === controllerPath && request === '../../../meetingDetector') {
+      return {
+        createMeetingDetector: () => {
+          createdCount += 1;
+          return {
+            start: () => { startedCount += 1; },
+            stop: () => { stoppedCount += 1; },
+          };
+        },
+      };
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+
+  try {
+    const controller = require('../src/main/services/MeetingDetectorController');
+    controller.init({ hidePetForMeeting: () => {}, showPetAfterMeeting: () => {} });
+    controller.startMeetingDetector();
+    controller.startMeetingDetector();
+
+    assert.equal(createdCount, 1);
+    assert.equal(startedCount, 1);
+    assert.equal(stoppedCount, 0);
+
+    controller.stopMeetingDetector();
+    assert.equal(stoppedCount, 1);
+  } finally {
+    Module._load = originalLoad;
+    Object.defineProperty(process, 'platform', originalPlatform);
+    delete require.cache[controllerPath];
+  }
+});

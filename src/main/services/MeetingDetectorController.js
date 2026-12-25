@@ -19,7 +19,7 @@ function stopMeetingDetector() {
 }
 
 function startMeetingDetector() {
-  stopMeetingDetector();
+  if (meetingDetector) return;
   if (process.platform !== 'win32' && process.platform !== 'darwin') return;
 
   meetingDetector = createMeetingDetector({

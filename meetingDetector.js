@@ -380,8 +380,8 @@ async function collectMacSnapshot(options) {
       try {
         processes.push(...await collectMacProcessInfo(execFileImpl, processName, commandTimeoutMs, seenPids));
       } catch (error) {
-        // pgrep returns exit code 1 when the process is absent; a killed/signaled process timed out.
-        if (error?.killed || error?.signal) {
+        // pgrep returns exit code 1 when the process is absent; any other error (>1, ENOENT, killed/signal) is unknown.
+        if (error?.code !== 1) {
           hadTimeout = true;
         }
       }
