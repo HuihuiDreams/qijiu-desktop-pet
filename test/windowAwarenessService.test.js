@@ -408,3 +408,116 @@ test('WindowAwarenessService scales a secondary-display window platform by the m
     Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
   }
 });
+
+test('WindowAwarenessService get-active-window-info does not restart sampler while suspended and awaits in-flight sample', async () => {
+  const powerMonitor = new EventEmitter();
+  const webContents = { isDestroyed: () => false, send: () => {} };
+  let providerCount = 0;
+  let sampleCalls = 0;
+  const resolvers = [];
+
+  WindowAwarenessService.init({
+    windowManager: { mainWindow: { isDestroyed: () => false, webContents } },
+    trayManager: { refreshTrayMenu: () => {} },
+    getActiveWindowDisplays: () => [],
+    getActiveWindowMainBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+    createActiveWindowProvider: () => {
+      providerCount += 1;
+      return {
+        getActiveWindowInfo() {
+          sampleCalls += 1;
+          return new Promise((resolve) => {
+            resolvers.push(resolve);
+          });
+        },
+        dispose() {},
+      };
+    },
+    powerMonitor,
+  });
+
+  try {
+    // 1. Startup concurrency: IPC reuses the in-flight initial sample instead of returning null.
+    WindowAwarenessService.startActiveWindowAwareness();
+    assert.equal(providerCount, 1);
+    assert.equal(sampleCalls, 1);
+
+    const ipcPromise = ipcHandlers['get-active-window-info']({ sender: webContents });
+    assert.equal(sampleCalls, 1, 'IPC must reuse the in-flight initial sample');
+    resolvers[0]({
+      active: true,
+      sampledAt: Date.now(),
+      source: 'test',
+      window: {
+        id: '99',
+        title: 'Startup',
+        ownerName: 'Code',
+        bounds: { x: 0, y: 0, width: 800, height: 600 },
+        isMinimized: false,
+        isMaximized: false,
+        isFullScreen: false,
+      },
+    });
+    const ipcResult = await ipcPromise;
+    assert.equal(ipcResult.active, true);
+    assert.equal(ipcResult.window.id, '99');
+
+    // 2. Suspend guard: IPC must not restart sampling while suspended.
+    powerMonitor.emit('suspend');
+    assert.equal(WindowAwarenessService.getLastPayload(), undefined);
+
+    const suspendedPayload = await ipcHandlers['get-active-window-info']({ sender: webContents });
+    assert.equal(suspendedPayload.active, false);
+    assert.equal(suspendedPayload.reason, 'suspended');
+    assert.equal(suspendedPayload.window, null);
+    assert.equal(suspendedPayload.platform, null);
+    assert.equal(providerCount, 1, 'suspended IPC must not spawn a new provider');
+    assert.equal(WindowAwarenessService.getLastPayload(), undefined);
+
+    // 3. When disabled while suspended, return disabled without spawning.
+    WindowAwarenessService.init({
+      StoreManager: {
+        getStore: () => ({
+          has: (key) => key === 'windowAwarenessEnabled',
+          get: () => false,
+          set: () => {},
+        }),
+      },
+      windowManager: { mainWindow: { isDestroyed: () => false, webContents } },
+      trayManager: { refreshTrayMenu: () => {} },
+      getActiveWindowDisplays: () => [],
+      getActiveWindowMainBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+      createActiveWindowProvider: () => {
+        providerCount += 1;
+        return createMockProvider();
+      },
+      powerMonitor,
+    });
+    powerMonitor.emit('suspend');
+    const disabledSuspendedPayload = await ipcHandlers['get-active-window-info']({ sender: webContents });
+    assert.equal(disabledSuspendedPayload.reason, 'disabled');
+    assert.equal(providerCount, 1);
+
+    // 4. Resume restores normal sampling when re-enabled.
+    const resumeMonitor = new EventEmitter();
+    WindowAwarenessService.init({
+      windowManager: { mainWindow: { isDestroyed: () => false, webContents } },
+      trayManager: { refreshTrayMenu: () => {} },
+      getActiveWindowDisplays: () => [],
+      getActiveWindowMainBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+      createActiveWindowProvider: () => {
+        providerCount += 1;
+        return createMockProvider();
+      },
+      powerMonitor: resumeMonitor,
+    });
+    resumeMonitor.emit('suspend');
+    assert.equal((await ipcHandlers['get-active-window-info']({ sender: webContents })).reason, 'suspended');
+    resumeMonitor.emit('resume');
+    const resumedPayload = await ipcHandlers['get-active-window-info']({ sender: webContents });
+    assert.equal(resumedPayload.active, true);
+    assert.equal(providerCount, 2);
+  } finally {
+    WindowAwarenessService.stopActiveWindowAwareness();
+  }
+});

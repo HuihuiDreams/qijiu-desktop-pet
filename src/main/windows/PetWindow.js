@@ -18,6 +18,7 @@ const { shouldClearStartupCache } = require('../services/StartupCachePolicy');
 
 // 与 preload.js 中的同名字符串保持一致（沙箱 preload 无法 require 本地模块）
 const DEBUG_TOOLS_ARGUMENT = '--deskpet-debug-tools';
+const RDP_RELEASE_INACTIVE_REASONS = new Set(['no-active-window', 'ignored-window', 'null-foreground']);
 
 let deps = {};
 let keepOnTopTimer = null;     // 置顶守卫计时器
@@ -78,7 +79,7 @@ function syncFullscreenRdpSuppression() {
         && info.window.isFullScreen === true
         && /^(mstsc|msrdc)(?:\.exe)?$/i.test(ownerName);
     }
-  } else if (info?.reason === 'no-active-window') {
+  } else if (RDP_RELEASE_INACTIVE_REASONS.has(info?.reason)) {
     fullscreenRdpSuppressed = false;
   }
   // 采样会跳过桌宠自身进程的前台窗口并沿 Z-order 落到其下的全屏 RDP；桌宠子窗口持有焦点

@@ -365,3 +365,68 @@ test('PresentationGuard Windows screensaver mode tolerates 3500ms cache age with
 
   assert.deepEqual(guard.canInterrupt(), { canInterrupt: true, reason: null });
 });
+
+test('Windows: empty-desktop reasons allow fresh samples in both modes while null-foreground and malformed states fail closed', () => {
+  const now = 50_000;
+
+  for (const reason of ['no-active-window', 'ignored-window']) {
+    // screensaver mode: fresh allowed, stale/future/missing timestamp rejected
+    const ssFresh = createPresentationGuard({
+      platform: 'win32',
+      now: () => now,
+      getActiveWindowInfo: () => ({ active: false, reason, window: null, sampledAt: now - 1000 }),
+    }, { mode: 'screensaver' });
+    assert.deepEqual(ssFresh.canInterrupt(), { canInterrupt: true, reason: null });
+
+    const ssStale = createPresentationGuard({
+      platform: 'win32',
+      now: () => now,
+      getActiveWindowInfo: () => ({ active: false, reason, window: null, sampledAt: now - 4500 }),
+    }, { mode: 'screensaver' });
+    assert.deepEqual(ssStale.canInterrupt(), { canInterrupt: false, reason: 'stale_cache' });
+
+    const ssFuture = createPresentationGuard({
+      platform: 'win32',
+      now: () => now,
+      getActiveWindowInfo: () => ({ active: false, reason, window: null, sampledAt: now + 100 }),
+    }, { mode: 'screensaver' });
+    assert.deepEqual(ssFuture.canInterrupt(), { canInterrupt: false, reason: 'stale_cache' });
+
+    const ssNoTs = createPresentationGuard({
+      platform: 'win32',
+      now: () => now,
+      getActiveWindowInfo: () => ({ active: false, reason, window: null }),
+    }, { mode: 'screensaver' });
+    assert.deepEqual(ssNoTs.canInterrupt(), { canInterrupt: false, reason: 'stale_cache' });
+
+    // break-reminder mode: allowed even without sampledAt
+    const brNoTs = createPresentationGuard({
+      platform: 'win32',
+      now: () => now,
+      getActiveWindowInfo: () => ({ active: false, reason, window: null }),
+    }, { mode: 'break-reminder' });
+    assert.deepEqual(brNoTs.canInterrupt(), { canInterrupt: true, reason: null });
+  }
+
+  const failClosedPayloads = [
+    { active: false, reason: 'null-foreground', window: null, sampledAt: now },
+    { active: false, window: null, sampledAt: now },
+    { active: false, reason: 'provider-failed', window: null, sampledAt: now },
+    { active: false, reason: 'suspended', window: null, sampledAt: now },
+    { active: false, reason: 'no-active-window', window: { isFullScreen: true }, sampledAt: now },
+  ];
+  for (const mode of ['screensaver', 'break-reminder']) {
+    for (const payload of failClosedPayloads) {
+      const guard = createPresentationGuard({
+        platform: 'win32',
+        now: () => now,
+        getActiveWindowInfo: () => payload,
+      }, { mode });
+      assert.deepEqual(
+        guard.canInterrupt(),
+        { canInterrupt: false, reason: 'unknown-state' },
+        `expected fail-closed for mode=${mode}, payload=${JSON.stringify(payload)}`,
+      );
+    }
+  }
+});

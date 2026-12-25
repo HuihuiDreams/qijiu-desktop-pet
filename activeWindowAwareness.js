@@ -96,7 +96,7 @@ function createActiveWindowSampler(options) {
   let lastPayload = null;
   let lastEmittedAt = null;
   let timer = null;
-  let sampling = false;
+  let inFlightSample = null;
   let generation = 0;
 
   function shouldEmit(nextKey, payload) {
@@ -112,51 +112,56 @@ function createActiveWindowSampler(options) {
     onChange?.(payload);
   }
 
-  async function sampleOnce() {
-    if (sampling) return lastPayload;
-    sampling = true;
+  function sampleOnce() {
+    if (inFlightSample) return inFlightSample;
     const sampleGeneration = generation;
-    try {
-      const providerInfo = await provider.getActiveWindowInfo();
-      if (sampleGeneration !== generation) {
-        return getLastPayload();
+    const run = (async () => {
+      try {
+        const providerInfo = await provider.getActiveWindowInfo();
+        if (sampleGeneration !== generation) {
+          return getLastPayload();
+        }
+        const windowScaleFactor = typeof getWindowScaleFactor === 'function' ? getWindowScaleFactor() : undefined;
+        const mergedOptions = {
+          ...(platformOptions || {}),
+          ...(typeof screenToDipRect === 'function' ? { screenToDipRect } : {}),
+          ...(Number.isFinite(windowScaleFactor) && windowScaleFactor > 0 ? { windowScaleFactor } : {}),
+        };
+        const buildOptions = Object.keys(mergedOptions).length > 0 ? mergedOptions : undefined;
+        const payload = buildActiveWindowPayload(
+          providerInfo,
+          getWindowBounds(),
+          getDisplays(),
+          buildOptions,
+        );
+        const nextKey = activeWindowPayloadKey(payload);
+        lastPayload = payload;
+        if (shouldEmit(nextKey, payload)) {
+          emit(payload, nextKey);
+        }
+        return payload;
+      } catch {
+        if (sampleGeneration !== generation) {
+          return getLastPayload();
+        }
+        const payload = {
+          ...unavailableActiveWindowInfo('provider-failed'),
+          platform: null,
+        };
+        const nextKey = activeWindowPayloadKey(payload);
+        lastPayload = payload;
+        if (shouldEmit(nextKey, payload)) {
+          emit(payload, nextKey);
+        }
+        return payload;
+      } finally {
+        if (inFlightSample === run) {
+          inFlightSample = null;
+        }
       }
-      const windowScaleFactor = typeof getWindowScaleFactor === 'function' ? getWindowScaleFactor() : undefined;
-      const mergedOptions = {
-        ...(platformOptions || {}),
-        ...(typeof screenToDipRect === 'function' ? { screenToDipRect } : {}),
-        ...(Number.isFinite(windowScaleFactor) && windowScaleFactor > 0 ? { windowScaleFactor } : {}),
-      };
-      const buildOptions = Object.keys(mergedOptions).length > 0 ? mergedOptions : undefined;
-      const payload = buildActiveWindowPayload(
-        providerInfo,
-        getWindowBounds(),
-        getDisplays(),
-        buildOptions,
-      );
-      const nextKey = activeWindowPayloadKey(payload);
-      lastPayload = payload;
-      if (shouldEmit(nextKey, payload)) {
-        emit(payload, nextKey);
-      }
-      return payload;
-    } catch {
-      if (sampleGeneration !== generation) {
-        return getLastPayload();
-      }
-      const payload = {
-        ...unavailableActiveWindowInfo('provider-failed'),
-        platform: null,
-      };
-      const nextKey = activeWindowPayloadKey(payload);
-      lastPayload = payload;
-      if (shouldEmit(nextKey, payload)) {
-        emit(payload, nextKey);
-      }
-      return payload;
-    } finally {
-      sampling = false;
-    }
+    })();
+    inFlightSample = run;
+    return run;
   }
 
   function start() {
@@ -169,9 +174,11 @@ function createActiveWindowSampler(options) {
 
   function stop() {
     generation += 1;
-    if (!timer) return;
-    clearIntervalImpl(timer);
-    timer = null;
+    inFlightSample = null;
+    if (timer) {
+      clearIntervalImpl(timer);
+      timer = null;
+    }
     if (typeof provider.dispose === 'function') {
       provider.dispose();
     } else if (typeof provider.stop === 'function') {

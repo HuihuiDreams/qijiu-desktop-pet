@@ -317,7 +317,7 @@ function Sample-DesktopPetActiveWindow {
       }
       $topHandle = [NativeWindow]::GetWindow($topHandle, $GW_HWNDNEXT)
     }
-    return (@{ active = $false; reason = "no-active-window" } | ConvertTo-Json -Compress)
+    return (@{ active = $false; reason = "null-foreground" } | ConvertTo-Json -Compress)
   }
 
   $handle = $fgHandle
@@ -427,7 +427,7 @@ while ($true) {
     pendingQueue = [];
     for (const item of items) {
       if (item.timer) clearTimeout(item.timer);
-      item.resolve(unavailableActiveWindowInfo(reason, item.sampledAt, errorDetails));
+      item.resolve(unavailableActiveWindowInfo(reason, Date.now(), errorDetails));
     }
   }
 
@@ -457,7 +457,7 @@ while ($true) {
       const item = pendingQueue.shift();
       if (item) {
         if (item.timer) clearTimeout(item.timer);
-        const parsed = parseWindowsProviderOutput(text, item.sampledAt);
+        const parsed = parseWindowsProviderOutput(text, Date.now());
         if (parsed.reason === 'parse-failed') {
           cleanupChild('parse-failed');
         } else {
@@ -492,19 +492,17 @@ while ($true) {
   }
 
   async function samplePersistent() {
-    const sampledAt = Date.now();
     return new Promise((resolve) => {
       let proc;
       try {
         proc = ensureChild();
       } catch (err) {
-        resolve(unavailableActiveWindowInfo('provider-failed', sampledAt, { message: err?.message || String(err) }));
+        resolve(unavailableActiveWindowInfo('provider-failed', Date.now(), { message: err?.message || String(err) }));
         return;
       }
 
       const item = {
         resolve,
-        sampledAt,
         timer: null,
       };
 
@@ -515,7 +513,7 @@ while ($true) {
           if (idx !== -1) {
             pendingQueue.splice(idx, 1);
             cleanupChild('timeout');
-            resolve(unavailableActiveWindowInfo('timeout', sampledAt));
+            resolve(unavailableActiveWindowInfo('timeout', Date.now()));
           }
         }, effectiveTimeoutMs);
       }
@@ -529,19 +527,19 @@ while ($true) {
         if (idx !== -1) pendingQueue.splice(idx, 1);
         if (item.timer) clearTimeout(item.timer);
         cleanupChild('provider-failed');
-        resolve(unavailableActiveWindowInfo('provider-failed', sampledAt, { message: writeErr?.message || String(writeErr) }));
+        resolve(unavailableActiveWindowInfo('provider-failed', Date.now(), { message: writeErr?.message || String(writeErr) }));
       }
     });
   }
 
   function sampleOneShot() {
-    const sampledAt = Date.now();
     return new Promise((resolve) => {
       execFileImpl(
         powershellPath,
         ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', oneShotScript],
         { timeout: timeoutMs, windowsHide: true, maxBuffer: 1024 * 64, env: getSafeChildProcessEnv() },
         (error, stdout, stderr) => {
+          const sampledAt = Date.now();
           if (error) {
             resolve(unavailableActiveWindowInfo('provider-failed', sampledAt, {
               code: error.code || null,
@@ -577,13 +575,13 @@ function createMacActiveWindowProvider(options = {}) {
 
   return {
     async getActiveWindowInfo() {
-      const sampledAt = Date.now();
       return new Promise((resolve) => {
         execFileImpl(
           'pmset',
           ['-g', 'assertions'],
           { timeout: timeoutMs, env: getSafeChildProcessEnv() },
           (error, stdout, stderr) => {
+            const sampledAt = Date.now();
             if (error) {
               resolve(unavailableActiveWindowInfo('provider-failed', sampledAt, {
                 code: error.code || null,
