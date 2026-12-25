@@ -271,3 +271,147 @@ test('status.css contains migrated status-panel layout, animation, and keyframes
   assert.match(css, /\.pet-status-block:hover\s*\{[\s\S]*?border-color:\s*var\(--color-glass-border\);/);
 });
 
+test('statusWindow.js does not rebuild or resize on subsequent updates after icon onerror fallback', () => {
+  function createMockElement(tagName) {
+    const attributes = {};
+    const classNames = new Set();
+    const children = [];
+    const el = {
+      tagName,
+      id: '',
+      className: '',
+      textContent: '',
+      style: {},
+      dataset: {},
+      children,
+      attributes,
+      src: '',
+      parentNode: null,
+      get firstChild() { return children[0] || null; },
+      classList: {
+        add: (...c) => c.forEach((name) => classNames.add(name)),
+        remove: (...c) => c.forEach((name) => classNames.delete(name)),
+        contains: (c) => classNames.has(c),
+      },
+      setAttribute(name, val) { attributes[name] = String(val); },
+      getAttribute(name) { return attributes[name]; },
+      appendChild(child) {
+        child.parentNode = el;
+        children.push(child);
+        return child;
+      },
+      append(...items) {
+        items.forEach((child) => {
+          child.parentNode = el;
+          children.push(child);
+        });
+      },
+      insertBefore(newNode, refNode) {
+        newNode.parentNode = el;
+        const idx = refNode ? children.indexOf(refNode) : -1;
+        if (idx >= 0) children.splice(idx, 0, newNode);
+        else children.push(newNode);
+        return newNode;
+      },
+      remove() {
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) el.parentNode.children.splice(idx, 1);
+        el.parentNode = null;
+      },
+      replaceChildren(...items) {
+        children.length = 0;
+        items.forEach((item) => {
+          item.parentNode = el;
+          children.push(item);
+        });
+      },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+    };
+    return el;
+  }
+
+  function findImg(node) {
+    if (node.tagName === 'img') return node;
+    for (const child of node.children || []) {
+      const found = findImg(child);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  let onDataCallback;
+  let resizeCalls = 0;
+  const contentEl = createMockElement('div');
+  const closeBtn = createMockElement('button');
+  closeBtn.addEventListener = () => {};
+
+  const context = {
+    document: {
+      getElementById(id) {
+        if (id === 'status-content') return contentEl;
+        if (id === 'status-close') return closeBtn;
+        return null;
+      },
+      createElement: (tag) => createMockElement(tag),
+      querySelector: (sel) => (sel === '.status-panel' ? { scrollWidth: 360, scrollHeight: 420 } : null),
+    },
+    window: {
+      electronAPI: {
+        onStatusWindowData(cb) { onDataCallback = cb; },
+        resizeStatusWindow() { resizeCalls += 1; },
+        closeStatusWindow() {},
+      },
+    },
+    WindowI18n: { init(cb) { if (typeof cb === 'function') cb(); } },
+    t: (key) => key,
+    requestAnimationFrame(cb) { cb(); },
+    Math,
+    Number,
+    String,
+    Object,
+    Array,
+  };
+
+  vm.runInNewContext(readSource('src/statusWindow.js'), context);
+
+  onDataCallback({
+    pets: [
+      {
+        id: 'yueqi',
+        name: '岳清源',
+        nickname: '掌门',
+        emoji: '🐦',
+        image: 'pet-asset://skin/default/yueqi_icon.webp',
+        stats: { affection: 80, hunger: 60, qi: 90, mood: 70 },
+      },
+    ],
+  });
+
+  assert.equal(resizeCalls, 1);
+  const firstBlockRef = contentEl.children[0];
+  assert.equal(firstBlockRef.dataset.imageSrc, 'pet-asset://skin/default/yueqi_icon.webp');
+
+  const iconEl = findImg(firstBlockRef);
+  assert.ok(iconEl, 'img element should be created initially');
+  iconEl.onerror();
+  assert.equal(findImg(firstBlockRef), null, 'img element should be removed after onerror');
+
+  // Subsequent tick with identical image URL and updated stats must update in place
+  onDataCallback({
+    pets: [
+      {
+        id: 'yueqi',
+        name: '岳清源',
+        nickname: '掌门',
+        emoji: '🐦',
+        image: 'pet-asset://skin/default/yueqi_icon.webp',
+        stats: { affection: 85, hunger: 55, qi: 92, mood: 75 },
+      },
+    ],
+  });
+
+  assert.equal(contentEl.children[0], firstBlockRef, 'block DOM node must be reused without full rebuild');
+  assert.equal(resizeCalls, 1, 'resizeStatusWindow must not be called again after icon fallback');
+});

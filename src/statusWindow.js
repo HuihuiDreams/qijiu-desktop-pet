@@ -34,6 +34,7 @@ function renderPetStats(pet) {
   block.className = 'pet-status-block';
   block.classList.add(`pet-status-block--${pet.id}`);
   block.dataset.petId = pet.id;
+  block.dataset.imageSrc = pet.image || '';
 
   const nameEl = document.createElement('div');
   nameEl.className = 'pet-status-name';
@@ -146,6 +147,9 @@ function updatePetStatsBlock(block, pet) {
   if (iconEl && pet.image && iconEl.src !== pet.image) {
     iconEl.src = pet.image;
   }
+  if (block.dataset) {
+    block.dataset.imageSrc = pet.image || '';
+  }
 
   const STAT_KEYS = ['affection', 'hunger', 'qi', 'mood'];
   const rows = Array.from(block.children || []).filter((c) => hasClass(c, 'stat-row'));
@@ -187,7 +191,11 @@ function renderStatus(data, options = {}) {
     && existingBlocks.length === pets.length
     && existingIds.length === newIds.length
     && existingIds.every((id, idx) => id === newIds[idx])
-    && pets.every((pet, idx) => Boolean(findByClass(existingBlocks[idx], 'status-pet-icon')) === Boolean(pet.image));
+    && pets.every((pet, idx) => {
+      const hasIcon = Boolean(findByClass(existingBlocks[idx], 'status-pet-icon'));
+      const sameImageSrc = (existingBlocks[idx].dataset?.imageSrc ?? '') === (pet.image || '');
+      return hasIcon === Boolean(pet.image) || (Boolean(pet.image) && sameImageSrc);
+    });
 
   if (structureMatches) {
     // 结构相同时进行轻量就地更新，避免 DOM 销毁重排与重复 resize 窗口

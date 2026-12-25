@@ -93,7 +93,7 @@
   - **验证命令**：`node --test test/skinSwitchController.test.js test/windowAwarenessSystem.test.js test/pomodoroService.test.js test/statusWindowBounds.test.js`
   - [ ] **【Windows/macOS 实机待验证 — W3】**：见文末验证清单 W3。
 
-- [ ] **Task 2.5：CP 分叉子窗口渲染脚本独立修复（`statusWindow.js` 破图防死循环 + `pomodoroWindow.js` 颂钵定时器清理，`[skip-cp]`）**
+- [x] **Task 2.5：CP 分叉子窗口渲染脚本独立修复（`statusWindow.js` 破图防死循环 + `pomodoroWindow.js` 颂钵定时器清理，`[skip-cp]`）**
   - **涉及文件**：[src/statusWindow.js](../../src/statusWindow.js)、[src/pomodoroWindow.js](../../src/pomodoroWindow.js)、`test/statusWindowRegression.test.js`、`test/pomodoroWindow.test.js`
   - **实现要点**：
     - `src/statusWindow.js` 在宠物块记录 `dataset.imageSrc = pet.image || ''` 并以此判定 `structureMatches`，消除 `icon.onerror` 移除 `<img>` 后每秒全量重建 DOM 与重发 `resizeStatusWindow` 的死循环。
@@ -102,7 +102,7 @@
   - **验证命令**：`node --test test/statusWindowRegression.test.js test/pomodoroWindow.test.js`
 
 ### Checkpoint 2
-- [ ] `npm test && npm run check:adrs && node --test test/docLinks.test.js && npm run qa:electron:smoke` 全部通过。
+- [x] `npm test && npm run check:adrs && node --test test/docLinks.test.js && npm run qa:electron:smoke` 全部通过。
 
 ---
 

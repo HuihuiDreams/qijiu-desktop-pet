@@ -35,6 +35,14 @@ let currentState = { ...DEFAULT_POMODORO_STATE };
 let hasCompletedCeremonyPlayed = false;
 let minutesInputEdited = false; // 空闲态下用户改过时长后，状态推送不再回填输入框
 let stateRenderVersion = 0;
+let ceremonyChimeTimer = null;
+
+function clearCeremonyChime() {
+  if (ceremonyChimeTimer !== null) {
+    clearTimeout(ceremonyChimeTimer);
+    ceremonyChimeTimer = null;
+  }
+}
 function playMeditationChime() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -108,8 +116,12 @@ function triggerCompletionCeremony() {
     ceremonyEl.classList.add('pomodoro-stamp-ceremony--active');
   }
   // Synchronize singing bowl chime strike with the stamp impact moment (~220ms)
-  setTimeout(() => {
-    playMeditationChime();
+  clearCeremonyChime();
+  ceremonyChimeTimer = setTimeout(() => {
+    ceremonyChimeTimer = null;
+    if (currentState?.status === 'completed') {
+      playMeditationChime();
+    }
   }, 220);
 }
 
@@ -213,6 +225,9 @@ function renderState(nextState) {
   renderPinState(Boolean(currentState.isAlwaysOnTop));
   showState(currentState.status);
 
+  if (currentState.status !== 'completed') {
+    clearCeremonyChime();
+  }
   if (currentState.status === 'running' || currentState.status === 'idle') {
     hasCompletedCeremonyPlayed = false;
   } else if (currentState.status === 'completed' && !hasCompletedCeremonyPlayed) {
@@ -433,6 +448,7 @@ function initTooltipEvents() {
 }
 
 initTooltipEvents();
+window.addEventListener?.('pagehide', clearCeremonyChime);
 WindowI18n.init(refreshState);
 
 if (typeof module !== 'undefined' && module.exports) {

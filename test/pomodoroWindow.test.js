@@ -1019,3 +1019,88 @@ test('clicking pomodoro-start no longer creates an AudioContext; completion play
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(audioInstances[0].oscillators.length, 4);
 });
+
+test('leaving completed status or firing pagehide cancels the pending 220ms ceremony chime', () => {
+  const vm = require('node:vm');
+  const { audioInstances, stateListeners, scheduledTimeouts } = createPomodoroAudioSandbox({
+    initialState: 'running',
+  });
+
+  stateListeners[0]({ status: 'completed', durationMinutes: 25, remainingMs: 0, progress: 1 });
+  const firstTimer = scheduledTimeouts.find((t) => t.ms === 220);
+  assert.ok(firstTimer);
+  assert.equal(firstTimer.cleared, false);
+
+  // Switch back to running before 220ms elapses -> timer cleared and callback guarded
+  stateListeners[0]({ status: 'running', durationMinutes: 25, remainingMs: 1000, progress: 0.9 });
+  assert.equal(firstTimer.cleared, true);
+  firstTimer.fn();
+  assert.equal(audioInstances.length, 0, 'chime must not play after leaving completed status');
+
+  // Verify pagehide cancels an active pending timer
+  const winListeners = {};
+  const elements = new Map();
+  const makeEl = (id) => {
+    if (!elements.has(id)) {
+      const attrs = new Map();
+      elements.set(id, {
+        id,
+        value: '25',
+        textContent: '',
+        style: {},
+        dataset: {},
+        listeners: {},
+        classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+        addEventListener(type, fn) { this.listeners[type] = fn; },
+        setAttribute(k, v) { attrs.set(String(k), String(v)); },
+        getAttribute(k) { return attrs.get(String(k)) ?? null; },
+        removeAttribute(k) { attrs.delete(String(k)); },
+      });
+    }
+    return elements.get(id);
+  };
+  let onStateCb;
+  const pagehideTimers = [];
+  const pagehideAudios = [];
+  class FakeAudioContext {
+    constructor() {
+      this.state = 'running';
+      pagehideAudios.push(this);
+    }
+  }
+  const ctxObj = {
+    document: {
+      getElementById: (id) => makeEl(id),
+      querySelector: (sel) => makeEl(`query:${sel}`),
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+    },
+    window: {
+      AudioContext: FakeAudioContext,
+      addEventListener: (type, fn) => { winListeners[type] = fn; },
+      electronAPI: { onPomodoroState: (cb) => { onStateCb = cb; } },
+    },
+    WindowI18n: { init: () => {} },
+    t: (k) => k,
+    setTimeout: (fn, ms) => {
+      const entry = { fn, ms, cleared: false };
+      pagehideTimers.push(entry);
+      return entry;
+    },
+    clearTimeout: (entry) => { if (entry) entry.cleared = true; },
+    console,
+    module: { exports: {} },
+  };
+  ctxObj.exports = ctxObj.module.exports;
+  vm.runInNewContext(readSource('src/pomodoroWindow.js'), ctxObj);
+
+  onStateCb({ status: 'completed', durationMinutes: 25, remainingMs: 0, progress: 1 });
+  const pending = pagehideTimers.find((t) => t.ms === 220);
+  assert.ok(pending);
+  assert.equal(pending.cleared, false);
+  assert.equal(typeof winListeners.pagehide, 'function');
+
+  winListeners.pagehide();
+  assert.equal(pending.cleared, true);
+  assert.equal(pagehideAudios.length, 0);
+});
