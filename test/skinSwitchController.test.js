@@ -515,3 +515,100 @@ test('applySkinById marks queued switch as superseded when a newer request arriv
     'report:animal_ears:true',
   ]);
 });
+
+test('applySkinById skips saveCurrentState and reports failure on non-STALE_REQUEST setCurrentSkin error', async () => {
+  const skinManager = makeSkinManagerStub(['default', 'birds']);
+  const events = [];
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const controller = new SkinSwitchController({
+      skinManager,
+      skinTargets: {},
+      electronAPI: {
+        getAvailableSkins: async () => ['default', 'birds'],
+        setCurrentSkin: async (skinId) => {
+          events.push(`set:${skinId}`);
+          return { success: false, error: { code: 'VALIDATION_ERROR', message: 'Invalid skin id' } };
+        },
+        reportSkinLoaded: async (skinId, res) => {
+          events.push(`report:${skinId}:${res.success}:${res.error || ''}`);
+        },
+      },
+      saveCurrentState: async () => { events.push('save'); },
+    });
+
+    await controller.applySkinById('birds');
+    assert.deepEqual(events, [
+      'set:birds',
+      'report:birds:false:Invalid skin id',
+    ]);
+  } finally {
+    console.error = originalError;
+  }
+});
+
+test('applySkinById marks queued switch as superseded when a newer request arrives during failing setCurrentSkin', async () => {
+  const skinManager = makeSkinManagerStub(['default', 'birds', 'animal_ears']);
+  const events = [];
+  let resolveDefaultApply;
+  let resolveSetBirds;
+  skinManager.applySkin = (skinId) => new Promise((resolve) => {
+    events.push(`apply:${skinId}`);
+    if (skinId === 'default') {
+      resolveDefaultApply = () => resolve({ skinId });
+    } else {
+      resolve({ skinId });
+    }
+  });
+  const controller = new SkinSwitchController({
+    skinManager,
+    skinTargets: {},
+    electronAPI: {
+      getAvailableSkins: async () => ['default', 'birds', 'animal_ears'],
+      setCurrentSkin: (skinId) => {
+        events.push(`set:${skinId}`);
+        if (skinId === 'birds') {
+          return new Promise((resolve) => { resolveSetBirds = resolve; });
+        }
+        return Promise.resolve({ success: true, data: { skinId } });
+      },
+      reportSkinLoaded: async (skinId, res) => {
+        events.push(`report:${skinId}:${res.success}`);
+      },
+    },
+    saveCurrentState: async () => { events.push('save'); },
+  });
+
+  const callDefault = controller.applySkinById('default');
+  const callBirds = controller.applySkinById('birds');
+  resolveDefaultApply();
+  while (!resolveSetBirds) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  const callAnimalEars = controller.applySkinById('animal_ears');
+  resolveSetBirds({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Boom' } });
+
+  const [, resBirds, resAnimalEars] = await Promise.all([callDefault, callBirds, callAnimalEars]);
+  assert.deepEqual(resBirds, {
+    success: false,
+    superseded: true,
+    skinId: null,
+    error: null,
+  });
+  assert.deepEqual(resAnimalEars, {
+    success: true,
+    skinId: 'animal_ears',
+    error: null,
+  });
+  assert.deepEqual(events, [
+    'apply:default',
+    'apply:birds',
+    'set:birds',
+    'apply:animal_ears',
+    'set:animal_ears',
+    'save',
+    'report:animal_ears:true',
+  ]);
+});

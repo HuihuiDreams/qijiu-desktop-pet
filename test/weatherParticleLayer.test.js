@@ -621,3 +621,40 @@ test('WeatherParticleLayer reuses layer and group DOM nodes across scaleRatio an
     delete global.document;
   }
 });
+
+test('WeatherParticleLayer.clear() is a no-op without reallocating when already empty', () => {
+  const root = createFakeElement();
+  global.document = {
+    createElement() {
+      return createFakeElement();
+    },
+  };
+
+  try {
+    const layer = new WeatherParticleLayer(root, { WEATHER_RAIN_PARTICLE_MAX: 12 });
+    const initialCounts = layer.particleCounts;
+
+    layer.clear();
+    assert.equal(layer.particleCounts, initialCounts);
+    assert.equal(layer._lastPositions, undefined);
+
+    layer.sync(
+      { weatherKind: 'rain', intensity: 'normal' },
+      { visible: true, scaleRatio: 1, pets: [{ x: 100, y: 120, size: 96 }] },
+    );
+    assert.equal(root.children.length, 1);
+
+    layer.clear();
+    assert.equal(root.children.length, 0);
+    const clearedPositions = layer._lastPositions;
+    const clearedScales = layer._lastGroupScales;
+    const clearedCounts = layer.particleCounts;
+
+    layer.clear();
+    assert.equal(layer._lastPositions, clearedPositions);
+    assert.equal(layer._lastGroupScales, clearedScales);
+    assert.equal(layer.particleCounts, clearedCounts);
+  } finally {
+    delete global.document;
+  }
+});

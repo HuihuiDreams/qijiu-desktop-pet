@@ -92,15 +92,31 @@ class SkinSwitchController {
           if (!this.pendingRequest && !applyResult?.superseded) {
             const isPreview = currentOptions.isPreview === true;
             let shouldPersist = !isPreview && currentOptions.persist !== false;
+            let setResultError = null;
 
             if (!isPreview && this.electronAPI && typeof this.electronAPI.setCurrentSkin === 'function') {
               const setResult = await this.electronAPI.setCurrentSkin(nextSkinId);
-              if (setResult?.error?.code === 'STALE_REQUEST') {
+              if (setResult?.success === false) {
                 shouldPersist = false;
+                if (setResult?.error?.code !== 'STALE_REQUEST') {
+                  setResultError = new Error(
+                    setResult?.error?.message || `Failed to set current skin: ${setResult?.error?.code || 'UNKNOWN_ERROR'}`,
+                  );
+                }
               }
             }
             if (this.pendingRequest) {
               wasSuperseded = true;
+            } else if (setResultError) {
+              switchError = setResultError;
+              console.error('切换皮肤失败:', setResultError);
+              if (this.electronAPI && typeof this.electronAPI.reportSkinLoaded === 'function') {
+                await this.electronAPI.reportSkinLoaded(nextSkinId, {
+                  success: false,
+                  error: setResultError.message,
+                  ...reportOptions,
+                });
+              }
             } else {
               appliedSkinId = nextSkinId;
               if (shouldPersist) {

@@ -125,7 +125,8 @@
     - 删除 `src/assets/default/{shenjiu,yueqi}/walk01.webp`–`walk04.webp` 8 个无任何生产引用的旧无方向行走帧（约 359 KB），将 `test/protectedAssetsBuild.test.js` 路径样例更新为 `walk_left01.webp` 并重跑 `npm run protect:assets`。
     - 更新 `docs/security_best_practices_report.md`（Electron 版本号 `^45.8.2` 及 `SBP-003` 状态）与 `docs/structure.md`「最后更新」日期；待实机验证项闭环后将本计划归档至 `docs/archive/code-review-remediation-2026-12-24-plan.md` 并补登 `MAIN_ONLY_WORKING_DOC_FILES` 归档路径。
   - **验证命令**：`npm run protect:assets && npm test && npm run check:adrs && node --test test/docLinks.test.js && npm run sync:cp -- --dry-run`
-  - [ ] **【打包与 E2E 实测待验证 — M3 / W4】**：见文末验证清单 M3 / W4。
+  - [ ] **【E2E 实测待验证 — M3】**：macOS `npm run qa:electron:smoke` 与 `npm run test:e2e:ci` 已于 `8b973af` 通过；待补 Windows E2E 及动画/粒子/气泡/右键菜单 CSP 人工复核后勾选（见文末验证清单 M3）。
+  - [ ] **【打包验证待验证 — W4】**：见文末验证清单 W4。
 
 ---
 
