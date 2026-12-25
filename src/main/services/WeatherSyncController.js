@@ -136,6 +136,9 @@ async function startWeatherSync() {
       saveWeatherPayload(settings, payload);
       cachedPayload = payload;
     }
+    if (payload?.fallback === true && cachedPayload) {
+      cachedPayload = getStoredWeatherPayload(settings);
+    }
     if (!(payload?.fallback === true && cachedPayload)) {
       sendWeatherUpdate(payload);
     }

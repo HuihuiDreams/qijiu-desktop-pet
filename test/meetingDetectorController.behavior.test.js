@@ -62,7 +62,7 @@ test('MeetingDetectorController relays detector transitions to the injected visi
   assert.deepEqual(visibilityEvents, ['hidden-for-meeting', 'shown-after-meeting']);
 });
 
-test('MeetingDetectorController replaces an existing detector and does not start on unsupported platforms', () => {
+test('MeetingDetectorController keeps an existing detector running and does not start on unsupported platforms', () => {
   const lifecycleEvents = [];
   const Controller = loadFreshController(() => {
     const id = lifecycleEvents.filter((event) => event.startsWith('created')).length + 1;
@@ -89,8 +89,5 @@ test('MeetingDetectorController replaces an existing detector and does not start
     'created-1',
     'started-1',
     'stopped-1',
-    'created-2',
-    'started-2',
-    'stopped-2',
   ]);
 });

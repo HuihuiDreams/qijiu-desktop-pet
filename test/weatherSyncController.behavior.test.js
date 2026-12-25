@@ -1306,3 +1306,46 @@ test('WeatherSyncController.stopWeatherSync clears timers, resets cache, and inv
     restoreTimers();
   }
 });
+
+test('WeatherSyncController expires in-memory cachedPayload after 2h TTL and emits fallback on retry', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 10_000_000 });
+
+  const ipcMain = createIpcMain();
+  const cachedPayload = { active: true, weatherCode: 3, temperature: 18, fallback: false };
+  const fallbackPayload = { active: true, weatherCode: -1, fallback: true };
+  const Controller = loadFreshController({
+    ipcMain,
+    fetchWeather: async () => fallbackPayload,
+    processSettingsChange: async (settings) => settings,
+  });
+  const { deps, sent } = createDependencies({
+    ...DEFAULT_SETTINGS,
+    enabled: true,
+    city: 'Tokyo',
+    lat: 35.68,
+    lon: 139.76,
+    refreshIntervalMinutes: 60,
+  }, {
+    lat: 35.68,
+    lon: 139.76,
+    savedAt: Date.now() - (2 * 60 * 60 * 1000 - 15 * 60 * 1000),
+    payload: cachedPayload,
+  });
+  Controller.init(deps);
+
+  await Controller.startWeatherSync();
+  assert.deepEqual(sent, [['weather-update', cachedPayload]], 'fresh cache suppresses startup fallback');
+
+  // 10m retry: cache age is 1h55m (< 2h TTL), fallback must still be suppressed
+  t.mock.timers.tick(10 * 60 * 1000);
+  await flushMicrotasks();
+  assert.deepEqual(sent, [['weather-update', cachedPayload]], 'fallback stays suppressed before 2h TTL expires');
+
+  // Next 10m retry: cache age is 2h05m (> 2h TTL), cachedPayload expires and fallback is emitted
+  t.mock.timers.tick(10 * 60 * 1000);
+  await flushMicrotasks();
+  assert.deepEqual(sent, [
+    ['weather-update', cachedPayload],
+    ['weather-update', fallbackPayload],
+  ]);
+});

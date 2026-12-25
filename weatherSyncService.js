@@ -132,6 +132,7 @@ function requestJsonWithElectronNet(electronNet, url, signal) {
         }
       });
       res.on('error', err => finish(reject, err));
+      res.on('aborted', () => finish(reject, new Error('Response aborted')));
     });
 
     req.on('error', err => finish(reject, err));

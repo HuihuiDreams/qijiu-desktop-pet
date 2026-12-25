@@ -69,7 +69,7 @@
   - **验证命令**：`node --test test/updateManager.test.js`
   - [ ] **【Windows/macOS 实机待验证 — W2 / M2】**：见文末验证清单 W2 / M2。
 
-- [ ] **Task 2.2：天气离线内存缓存 TTL 过期、Electron `net` 中途断开快失败与会议检测重载/macOS 探测加固**
+- [x] **Task 2.2：天气离线内存缓存 TTL 过期、Electron `net` 中途断开快失败与会议检测重载/macOS 探测加固**
   - **涉及文件**：[src/main/services/WeatherSyncController.js](../../src/main/services/WeatherSyncController.js)、[weatherSyncService.js](../../weatherSyncService.js)、[src/main/services/MeetingDetectorController.js](../../src/main/services/MeetingDetectorController.js)、[meetingDetector.js](../../meetingDetector.js)、`test/weatherSyncController.behavior.test.js`、`test/weatherSyncService.test.js`、`test/mainMeetingDetector.test.js`、`test/meetingDetector.test.js`
   - **实现要点**：
     - `WeatherSyncController` 在运行期重试中同步校验内存 `cachedPayload` 的 `WEATHER_SYNC_LAST_PAYLOAD_TTL_MS`（2 小时），过期后清空并允许下发 `fallback`；`weatherSyncService.requestJsonWithElectronNet` 监听 `res.on('aborted')` 立即 reject。
