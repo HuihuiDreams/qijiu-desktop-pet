@@ -124,7 +124,7 @@ npm run protect:assets
 
 ### 步骤 7：画廊与清单同步
 1. **画廊预览适配**：检查 `skinGallery.js`，预览图默认优先寻找 `kiss.webp` -> `right.webp` -> `left.webp` -> `cultivate.webp`。
-2. **皮肤 ID 登记**：新增或删除皮肤 ID 时，在 `src/main/services/SkinService.js` 同步 `SKIN_NAME_KEYS`、`SKIN_LABEL_KEYS`、`SKIN_ARTIST_KEYS`，并在 `src/data/i18n.js` 补齐三语词条；未登记的 ID 在没有受保护清单时不会出现在画廊中，`switch-skin` 也会拒绝。
+2. **皮肤 ID 登记**：新增或删除皮肤 ID 时，在 `src/main/services/SkinService.js` 同步 `SKIN_NAME_KEYS`、`SKIN_LABEL_KEYS`、`SKIN_ARTIST_KEYS`，并在 `src/data/i18n.js` 补齐三语词条；未登记的 ID 在没有受保护清单时不会出现在画廊中，`set-current-skin` 与 `preview-skin` IPC 也会拒绝。
 3. **多语言 Readme 同步**：在 `readme_zh.txt`、`readme_en.txt`、`readme_ja.txt` 中同步记录新增或修改的皮肤信息。
 
 ---
@@ -134,10 +134,11 @@ npm run protect:assets
 完成资产转换与配置后，执行以下验证步骤：
 
 1. **尺寸合规性单测**：
+   新增皮肤 ID 时需先将其加入 `test/assetDimensions.test.js` 的 `skinDirs` 数组，再运行：
    ```bash
    node --test test/assetDimensions.test.js
    ```
-   验证所有 WebP 资产长边不超过 256px，且没有损坏的 WebP chunk。
+   验证 `skinDirs` 中已纳入皮肤的 WebP 资产长边不超过 256px，且没有损坏的 WebP chunk。
 2. **全量自动化测试**：
    ```bash
    npm test

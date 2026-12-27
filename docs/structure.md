@@ -2,7 +2,7 @@
 
 本文档记录当前 DeskPet / qijiu-desktop-pet 的主要目录、运行时结构和关键机制，方便后续维护、调试和交接。领域模型与权威术语请参考 [docs/GLOSSARY.md](./GLOSSARY.md)，更细的设计取舍请参考 [docs/decisions](./decisions/) 下的 ADR。
 
-最后更新：2026-12-25
+最后更新：2026-12-27
 
 审查记录：[2026-10-06 全仓库代码审查复核报告](./archive/code-review-recheck-2026-10-06.md)，包含问题、修复状态、验证证据与测试范围。
 
@@ -531,7 +531,7 @@ DeskPet 依托 Electron 45+（Chromium 156+ 运行时基线），在各渲染窗
   提示框收起时保留当前按钮锚点，等待 `getAnimations()` 返回的退场动画结束后再清理，避免仍在 Top Layer 的提示框跳至窗口左上角；每次显示或收起递增版本，过期动画完成回调不能移除新提示框的锚点。无动画 API 或无活跃动画时立即清理，旧按钮的失焦事件不关闭新按钮的提示框。
   番茄钟静修窗口基于 CSS Anchor Positioning（`position-anchor: --pomodoro-tooltip-anchor`、`position-area: block-end`、`position-try-fallbacks: flip-block`）接管 Tooltip 的空间感知与自动翻转，彻底消灭 `getBoundingClientRect()` 与 `offsetHeight` 引发的同步强制布局回流（Layout Thrashing）；移除 HTML 静态 `title` 属性，通过 `windowI18n.js` 将文案映射至 `data-tooltip` 与 `aria-label`，避免系统黄色默认提示冲突，完全满足 WCAG 1.4.13 标准。
 - **CSS 相对颜色语法 (Relative Color Syntax)**：
-  `src/index.css`（7 处）与 `src/settings.css`（4 处）设计令牌及衍生样式采用 `rgb(from var(--color-*) r g b / <alpha>)` 规范，从基准玉色、仙金、丹砂与墨色动态派生半透明色彩与发光阴影，消除硬编码 RGB 重复定义并保留设计师精调实色 Token。
+  `src/index.css`、`src/settings.css` 及 `src/pomodoro.css`、`src/skin-selector.css`、`src/context-menu.css`、`src/dialog-bubble.css` 等子窗与组件样式中的设计令牌及衍生样式采用 `rgb(from var(--color-*) r g b / <alpha>)` 规范，从基准玉色、仙金、丹砂与墨色动态派生半透明色彩与发光阴影，消除硬编码 RGB 重复定义并保留设计师精调实色 Token。
 - **`content-visibility: auto` 与占位尺寸保护**：
   皮肤画廊（`src/skin-selector.css`）严格遵循 `defer-rendering-heavy-content` 指南，仅对首屏视口（前 6 张卡片）以外的离屏卡片应用 `.skin-card:nth-child(n + 7) { content-visibility: auto; contain-intrinsic-size: auto none auto 182px; }`，保障首屏 FCP/LCP 不劣化并杜绝列表滚动跳变（CLS）；悬浮样式限定为 `:not(:disabled)` 避免加载锁定时卡片浮动。
 - **`@starting-style` 与动画退场协调及减动效覆盖 (Prefers-Reduced-Motion)**：

@@ -77,7 +77,7 @@ macOS 包继续保留用户可见的中文应用名 `七九爱宠.app`，但包�
 ### 验证
 
 - `npm test` 通过，新增 `test/macosPackaging.test.js` 覆盖 macOS 包内可执行文件命名和手动更新提示。
-- `npm run verify:installer` 通过。
+- 原 `npm run verify:installer` 通过（后续演进：该脚本已移除，现由 `npm run verify:package` 负责 ASAR 包内容审计，并配合 Release Preflight 中的 macOS `plutil` 元数据检查共同覆盖）。
 - 本地执行 `npx electron-builder --mac --dir` 后验证：
   - `Info.plist` 中 `CFBundleExecutable = DeskPet`。
   - `Contents/MacOS/DeskPet` 存在且可执行。

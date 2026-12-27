@@ -15,8 +15,8 @@ description: >-
 ## 架构原则与安全防线
 
 1. **ASAR 产物内容隔离（防代码与敏感配置泄露）**
-   - 最终打包的 `app.asar` 必须经过 [`scripts/verify-package-contents.js`](../../../scripts/verify-package-contents.js) 严密审计。
-   - 严禁包含 `.agents/`、`.codex/`、`.claude/`、`.kiro/`、`.skillopt-sleep/`、`.vscode/`、`.geminirules`、`AGENTS.md`、`CLAUDE.md`、`backups/`、`dist-update-test/`、`output/`、`playwright.config.js`、`security-scans/`、`test-results/`、`__pycache__/`、`.env*`、`*.log`、证书/私钥文件（`*.pfx`、`*.p12`、`*.key`、`*.pem`、`*.cer`、`*.crt`、`*.der`）、皮肤目录下的明文 WebP/PNG（`src/assets/<skin>/**/*.webp`、`src/assets/<skin>/**/*.png`；`src/assets/` 根目录的书法水印 WebP 按设计明文打包）以及仅仓库保留的托盘模板图标。
+   - 最终打包的 `app.asar` 必须经过 [`scripts/verify-package-contents.js`](../../../scripts/verify-package-contents.js) 严密审计：禁止包含 `.agents/`、`.codex/`、`.claude/`、`.kiro/`、`.skillopt-sleep/`、`.vscode/`、`.geminirules`、`AGENTS.md`、`CLAUDE.md`、`backups/`、`dist-update-test/`、`output/`、`playwright.config.js`、`security-scans/`、`test-results/`、`__pycache__/`、`.env*`、`*.log`、证书/私钥文件（`*.pfx`、`*.p12`、`*.key`、`*.pem`、`*.cer`、`*.crt`、`*.der`）及皮肤目录下的明文 WebP/PNG（`src/assets/<skin>/**/*.webp`、`src/assets/<skin>/**/*.png`；`src/assets/` 根目录的书法水印 WebP 与 `icon.png` 按设计明文打包），同时要求包含 `protected-assets/manifest.json`。
+   - 仅仓库保留的托盘模板图标（`src/assets/iconTemplate*.png`）不在 `verify-package-contents.js` 扫描范围内，而是由 `package.json` 的 `build.files` 主动排除。
 2. **受保护皮肤资产机制**
    - 打包前必须运行 `npm run protect:assets` 生成 `protected-assets/` 密文；`package.json` 中的 `build.files` 会主动排除 `src/assets/*/**/*.webp`、`src/assets/*/**/*.png` 与 `src/assets/iconTemplate*.png`（详见 [ADR-040](../../../docs/decisions/ADR-040-encrypted-skin-assets.md)）。
 3. **macOS 二进制执行文件名 ASCII 规范化**
@@ -121,8 +121,8 @@ Synchronize version metadata and release notes before running Release Preflight.
 ### Preflight 自动执行的校验
 1. **版本与元数据**：验证 SemVer 格式；检查 `CHANGELOG.md` 是否存在 `## [0.11.3]`；若 `package.json` 版本不一致，由独立的只在手动触发时运行的 `sync-version` 作业（唯一持有 `contents: write` 的作业）提交并推回仓库，Windows 预检作业随后检出最新提交并再次确认版本一致。
 2. **签名机密探测**：检测 `WIN_CSC_LINK` 与 `WIN_CSC_KEY_PASSWORD`，确认是否具备已签名构建条件。
-3. **Windows 虚拟机 (`windows-latest`)**：执行 `npm ci`、`npm test`（已包含 `test/integration/`）、`npm run test:e2e:ci`（核心 Electron E2E 测试）、`npm audit`、`npm run protect:assets`、构建 Windows smoke package 并运行 `npm run verify:package`。
-4. **macOS 虚拟机 (`macos-latest`)**：执行 `npm ci`、`npm test`（已包含 `test/integration/`）、`npm run test:e2e:ci`（核心 Electron E2E 测试）、`npm audit`、`npm run protect:assets`、构建 macOS smoke package、运行 `npm run verify:package`，并通过 `plutil` 严格核验 `七九爱宠.app` 内的 `DeskPet` 可执行文件名与 plist 元数据。
+3. **Windows 虚拟机 (`windows-latest`)**：执行 `npm ci`、`npm test`（已包含 `test/integration/`）、`npm run test:e2e:ci`（核心 Electron E2E 测试）、`npm audit --omit=dev --audit-level=high`、`npm run protect:assets`、构建 Windows smoke package 并运行 `npm run verify:package`。
+4. **macOS 虚拟机 (`macos-latest`)**：执行 `npm ci`、`npm test`（已包含 `test/integration/`）、`npm run test:e2e:ci`（核心 Electron E2E 测试）、`npm audit --omit=dev --audit-level=high`、`npm run protect:assets`、构建 macOS smoke package、运行 `npm run verify:package`，并通过 `plutil` 严格核验 `七九爱宠.app` 内的 `DeskPet` 可执行文件名与 plist 元数据。
 
 ---
 
@@ -144,8 +144,10 @@ Synchronize version metadata and release notes before running Release Preflight.
 1. **自动打 Tag**：工作流会自动创建并推送 `v0.11.3` Git Tag。
 2. **打包前测试门禁**：Windows 与 macOS 安装包作业在 `npm ci` 之后、`electron-builder` 打包之前，都会执行 `npm test`（已包含 `test/integration/`），失败即中止构建。
 3. **Windows 交付物**：
-   - `desktop-pet-setup-0.11.3.exe` (NSIS 安装程序)
+   - `desktop-pet-setup-0.11.3.exe` (NSIS 安装程序，含对应 `.blockmap`)
    - `latest.yml` (自动更新元数据)
+   - `UNSIGNED-RELEASE.txt` (未配置 Windows 代码签名 secrets 时的未签名构建说明)
+   - `readme_zh.txt`、`readme_en.txt`、`readme_ja.txt` (随包三语说明文档)
 4. **macOS 交付物**：
    - `desktop-pet-setup-0.11.3-x64.dmg` / `.zip`（含对应 `.blockmap`）
    - `desktop-pet-setup-0.11.3-arm64.dmg` / `.zip`（含对应 `.blockmap`）

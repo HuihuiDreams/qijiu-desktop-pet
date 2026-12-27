@@ -59,11 +59,11 @@ To switch languages, open "⚙️ Settings… -> System" from the tray menu and 
 Cang Qiong Seclusion is the lightweight Pomodoro feature.
 Open it from the tray menu with "🧘🏻‍♂️ Cang Qiong Seclusion"; while running, the tray menu shows "🧘🏻‍♂️ In Seclusion N min", and after completion it shows "🧘🏻‍♂️ Seclusion Complete".
 
-Enter the focus duration in minutes. The input defaults to the last duration you used; the first run or invalid input falls back to 25 minutes.
+Enter the focus duration in minutes (1–240 min). The input defaults to your last saved duration (25 minutes on first run); empty or non-numeric input falls back to the last saved value (25 minutes on first run), and out-of-range numbers are clamped to 1–240 minutes.
 After you start, Yue Qi and Shen Jiu leave the desktop and appear together in a cultivation illustration, alongside the timer and progress bar. A faint gold “七九” calligraphy emblem gently pulses at the center of the dial.
 The Pomodoro window is pinned on top by default. Use "Unpin" or "Pin on top" in the window header to toggle it.
 When the countdown ends, a resonant singing-bowl chime plays as a gold “七九” seal lands with expanding ripples. The seal then fades into an ink watermark behind a kissing illustration and an encouragement message. The dial and completion animations are simplified when your system's reduced-motion setting is enabled.
-Click "Exit Seclusion", stop early, or close the window to return the pets to their previous visibility and walking state.
+When the countdown completes, the pets automatically return to their previous visibility and walking state, and clicking "Exit Seclusion" closes the completion window; stopping early or closing the window also restores the pets right away.
 
 ========================================
 🎨 Skins & Display
@@ -82,7 +82,7 @@ Clicking "🎨 Choose Skin…" in the tray menu opens a dedicated visual skin ga
 
 Skin Actions & Fallback:
 Skins replace standing, walking, hungry, sleeping, feeding, cultivating, care, kiss, hug, and share-food visuals together.
-Missing optional action assets use default assets where possible. If a required standing image or walking frame fails to load during a switch, the app restores the last successfully loaded skin. "Confirm" then shows an error and refuses to save; you can choose another skin or cancel.
+Missing Pomodoro or gallery preview assets fall back to the default skin, while missing optional desktop action sprites degrade to emoji. If a required standing image or walking frame fails to load during a switch, the app restores the last successfully loaded skin. "Confirm" then shows an error and refuses to save; you can choose another skin or cancel.
 
 When pets move between displays with different scale factors, the character sprites, right-click menu, and Qi effects scale with the current display to keep their visual size consistent.
 
@@ -108,7 +108,7 @@ If the current system does not support it, the setting displays an unavailable n
 ========================================
 
 Pets will automatically transition into morning (from 05:00), daytime (from 11:00), dusk (from 17:00), evening (from 20:00), or late night (from 00:00) based on your local time.
-During late night (00:00 - 04:59), they become quieter, more prone to sleeping, move less, and may refuse interactions. In this sleepy state, they may occasionally talk in their sleep, and if both pets are on screen with high affection, they might trigger a sweet linked dream dialogue.
+During late night (00:00 - 04:59), they become quieter, more prone to sleeping, move less, and may refuse interactions. In this sleepy state, they may occasionally talk in their sleep (with more affectionate lines at high affection), and when both pets are on screen, they might trigger a sweet linked dream dialogue.
 
 If you want them to sense real-world weather, turn on "Weather Sync" and save your city name under "⚙️ Settings… -> Companion" (you can also enter and validate your city before enabling Weather Sync).
 When it rains, snows, gets windy, thunders, or becomes hot (≥33°C), lightweight local particle or glow effects appear near the pets. Thunderstorms render rain with brief lightning flashes, windy weather adds slanted airflow wisps, and hot weather creates pulsing heatwave glows with rising shimmering heat particles at the characters' feet. Characters may also trigger weather-specific dialogue.
@@ -129,9 +129,9 @@ Locking the screen, suspending the computer, or stepping away long enough resets
 ========================================
 
 After the system has been idle longer than the configured wait time, the screensaver starts:
-- Yueqi and Shenjiu play a CP combo at the center of the screen: share food -> hug -> kiss.
+- Yue Qi and Shen Jiu play a CP combo at the center of the screen: share food -> hug -> kiss.
 - The combo loops until input is detected or it is silently canceled by a lock, fullscreen app, or similar interruption.
-- When they detect that you are back, each pet shows a dialogue bubble above its head (each picks one of three lines at random, e.g. Yueqi: "So shy... 😳"; Shenjiu: "Busted! ❗️") and then runs back to its original spot.
+- When they detect that you are back, each pet shows a dialogue bubble above its head (each picks one of three lines at random, e.g. Yue Qi: "So shy... 😳"; Shen Jiu: "Busted! ❗️") and then runs back to its original spot.
 
 In the tray under "⚙️ Settings… -> Companion", you can:
 - Toggle the "Sweet Screensaver" switch.
@@ -149,7 +149,7 @@ Windows 11 defaults to about 5 minutes when plugged in; if you want a wait of 5 
 Meeting Auto-Hide automatically hides the pets when meeting activity is detected, so they do not cover a meeting window, appear in screen sharing, or distract from a call.
 
 - The current MVP is mainly calibrated against Windows Teams; Zoom, Webex, Slack, and Discord (on Windows and macOS) are detected with the same rule, but their thresholds have not been measured individually.
-- After the meeting ends, pets usually reappear within about 15 seconds.
+- After the meeting ends and stays below the detection threshold for at least 15 seconds (typically about 15–20 seconds), pets reappear automatically.
 - If you manually hid the pets before the meeting, they will not be shown automatically afterward.
 - If you manually show the pets while they were hidden by meeting detection, that clears the current auto-hide state.
 - The detector only uses meeting app process names and UDP endpoint counts. It does not read meeting titles, window titles, browser URLs, audio/video content, or screen contents.
@@ -249,7 +249,7 @@ Ways to improve it:
 
 You can also judge their status visually without keeping the status panel open:
 
-- Green glow: cultivating, Qi will recover.
+- Purple glow (Yue Qi) or green glow (Shen Jiu): cultivating, Qi will recover.
 - Orange glow: Satiety is below 25, feed them soon.
 - Semi-transparent body: Mood is below 25, they need company, food, or care.
 

@@ -55,3 +55,6 @@ Accepted
 
 ### 2026-12-16：番茄钟长驻呼吸动画对齐静态 `drop-shadow` 约束
 `src/pomodoro.css` 中无限循环的 `@keyframes pomodoroMeditationBreath` 移除了 `50%` 关键帧里动态变更 `filter: drop-shadow(...)` 的声明，仅在 `.pomodoro-dial-emblem` 上保留静态 `drop-shadow`，循环动画只驱动 `transform` 与 `opacity`，避免长达数十分钟至数小时的静修期间持续触发光栅重绘（回归测试见 `test/subWindowCssRegression.test.js`）。
+
+### 2026-12-16：状态数值字体迁至 `--font-numeric` 古典等宽数字（v0.12.2）
+「Decision」第 4 条原约定状态条数值强制采用 `'JetBrains Mono', monospace`；v0.12.2 已按 [ADR-016](./ADR-016-frontend-visual-redesign.md) 修订将 `src/stat-bar.css` 中的 `.stat-value` 改为 `font-family: var(--font-numeric)`（首选随包 `Cormorant Garamond`）配合 `font-variant-numeric: tabular-nums lining-nums`，在保持数值跳动零横向抖动的同时统一全应用仙侠排版。原正文保留为历史记录，以本条为准。

@@ -8,11 +8,11 @@ This security review audited the runtime application code of **DeskPet (`qijiu-d
 
 The codebase demonstrates a strong security posture and defense-in-depth across its primary trust boundaries:
 
-- **Process Sandboxing & Isolation**: All 6 `BrowserWindow` instances (`src/main/windows/PetWindow.js:265-267`, `src/main/windows/PomodoroWindow.js:118-120`, `src/main/windows/SettingsWindow.js:115-117`, `src/main/windows/SkinSelectorWindow.js:75-77`, `src/main/windows/StatusWindow.js:131-133`, `src/main/windows/UpdateProgressWindow.js:62-64`) enforce `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`. The unified settings window (`SettingsWindow.js`, [ADR-050](decisions/ADR-050-unified-settings-window.md)) replaces the former city-setting and pet-scale windows, which no longer exist.
+- **Process Sandboxing & Isolation**: All 6 `BrowserWindow` instances (`src/main/windows/PetWindow.js:266-268`, `src/main/windows/PomodoroWindow.js:118-120`, `src/main/windows/SettingsWindow.js:115-117`, `src/main/windows/SkinSelectorWindow.js:75-77`, `src/main/windows/StatusWindow.js:131-133`, `src/main/windows/UpdateProgressWindow.js:84-86`) enforce `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`. The unified settings window (`SettingsWindow.js`, [ADR-050](decisions/ADR-050-unified-settings-window.md)) replaces the former city-setting and pet-scale windows, which no longer exist.
 - **Navigation & Window Creation Lockdown**: Every window blocks popup creation via `setWindowOpenHandler(() => ({ action: 'deny' }))` and blocks navigation via `will-navigate` `event.preventDefault()`. The default session denies both permission requests and synchronous permission checks (`src/main/AppLifecycle.js:79-82`).
 - **DOM XSS & Code Execution Sinks**: Renderer scripts (`src/**/*.js`) exclusively construct DOM nodes using `document.createElement`, `textContent`, and `replaceChildren`. Zero occurrences of `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, or `new Function` exist in runtime code.
 - **IPC Authorization & Input Normalization**: Main-process IPC handlers validate sender identity via `src/main/services/IpcSenderAuthorization.js` (`isSenderWindow`, `isSenderMainWindow`, `isSenderAnyWindow`) and normalize untrusted arguments through `ipcContracts.js`.
-- **Custom Protocol Hardening (`pet-asset://`)**: `protectedAssetProtocol.js:70-73,88-116` (along with the sync helper at `:47-50`) and `protectedAssetLoader.js:9,190-205` enforce a strict asset ID allowlist regex (`^skin\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.webp$`), `path.relative` traversal checks, AES-256-GCM authentication tag verification, and SHA-256 plaintext integrity checks.
+- **Custom Protocol Hardening (`pet-asset://`)**: `protectedAssetProtocol.js:73-76,91-119` (along with the sync helper at `:50-53`) and `protectedAssetLoader.js:9,190-205` enforce a strict asset ID allowlist regex (`^skin\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.webp$`), `path.relative` traversal checks, AES-256-GCM authentication tag verification, and SHA-256 plaintext integrity checks.
 
 ### Summary of Findings
 
@@ -21,8 +21,8 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 | **SBP-001** | **Medium (Resolved)** | Electron Process Isolation | `src/main/AppLifecycle.js:49-52` | `disable-site-isolation-trials` command-line switch removed to restore Chromium Site Isolation |
 | **SBP-002** | **Low** | IPC Boundary / Input Validation (`TH-05`) | `src/main/services/StorageIpc.js:33-61`, `src/main/windows/StatusWindow.js:31-44` | `save-data` writes narrowed to `petState` (`ALLOWED_SAVE_STORE_KEYS`), while `petState` nested schema/byte ceiling and status window payload normalization remain partial |
 | **SBP-003** | **Low (Partially Mitigated)** | Content Security Policy & Trusted Types (`JS-CSP-001`, `JS-TT-001`) | `src/index.html:9` (and 5 sub-window HTML files) | All 6 HTML entrypoints now enforce `style-src 'self'`; `require-trusted-types-for 'script'` remains open |
-| **SBP-004** | **Low (Resolved)** | Network Response Resource Bounds | `weatherSyncService.js:75-140`, `weatherSyncService.js:142-178` | Unbounded response body accumulation in `requestJsonWithElectronNet` and `requestJsonWithHttps` |
-| **SBP-005** | **Informational** | OS Subprocess Binary Path Consistency (`TH-03`) | `activeWindowProvider.js:582-586` | `pmset` invoked by bare binary name rather than resolved system path `/usr/bin/pmset` |
+| **SBP-004** | **Low (Resolved)** | Network Response Resource Bounds | `weatherSyncService.js:75-141`, `weatherSyncService.js:143-179` | Unbounded response body accumulation in `requestJsonWithElectronNet` and `requestJsonWithHttps` |
+| **SBP-005** | **Informational** | OS Subprocess Binary Path Consistency (`TH-03`) | `activeWindowProvider.js:579-583` | `pmset` invoked by bare binary name rather than resolved system path `/usr/bin/pmset` |
 | **SBP-006** | **Informational** | Documented Project Overrides / Design Trade-offs | `protectedAssetLoader.js:6-8`, `main.js:5-12` | Embedded asset obfuscation key (`deskpet-protected-skin-assets-v1`) and QA `DESKTOP_PET_USER_DATA_DIR` override |
 
 ---
@@ -69,7 +69,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 - **Location**:
   - `src/main/services/StorageIpc.js:33-61` (`init` -> `ipc.handle('save-data', ...)`)
   - `src/main/windows/StatusWindow.js:31-44` (`show-status-window`, `update-status-window`)
-  - `src/statusWindow.js:41-52` (`renderPetStats`, `pet.image` branch)
+  - `src/statusWindow.js:42-53` (`renderPetStats`, `pet.image` branch)
 - **Evidence**:
 
   ```javascript
@@ -113,7 +113,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
   });
   ```
 
-- **Impact**: Although `StorageIpc.js` verifies `isSenderMainWindow`, restricts `save-data` writes exclusively to `ALLOWED_SAVE_STORE_KEYS` (`['petState']`, while preserving `ALLOWED_STORE_KEYS` for read-only `load-data`), rejects `petState` values that are not non-array objects, and overrides `petState.skinId` with the main-process `confirmedSkinId`, it does not validate the nested fields or byte size of `petState` before writing to `electron-store`. A compromised or malfunctioning main renderer could persist arbitrarily large objects or malformed state types to `config.json`, causing startup deserialization failures or disk amplification. Similarly, `StatusWindow.js` relays `data` from `mainWindow` to `statusWindow` without normalizing fields such as `pet.image` (consumed by `icon.src = pet.image` in `src/statusWindow.js:51`, mitigated by `src/status.html:7` CSP `img-src 'self' data: pet-asset:`).
+- **Impact**: Although `StorageIpc.js` verifies `isSenderMainWindow`, restricts `save-data` writes exclusively to `ALLOWED_SAVE_STORE_KEYS` (`['petState']`, while preserving `ALLOWED_STORE_KEYS` for read-only `load-data`), rejects `petState` values that are not non-array objects, and overrides `petState.skinId` with the main-process `confirmedSkinId`, it does not validate the nested fields or byte size of `petState` before writing to `electron-store`. A compromised or malfunctioning main renderer could persist arbitrarily large objects or malformed state types to `config.json`, causing startup deserialization failures or disk amplification. Similarly, `StatusWindow.js` relays `data` from `mainWindow` to `statusWindow` without normalizing fields such as `pet.image` (consumed by `icon.src = pet.image` in `src/statusWindow.js:52`, mitigated by `src/status.html:7` CSP `img-src 'self' data: pet-asset:`).
 - **Fix**: Add lightweight nested field validators and a serialized JSON byte ceiling (such as 64 KB) for `petState` in `ipcContracts.js` before calling `store.set(key, value)`. Normalize `status-window-data` payloads in `ipcContracts.js` before forwarding to `statusWindow`.
 - **False-Positive / Override Notes**: Exploiting this requires prior code execution inside `mainWindow` (`isSenderMainWindow`), and `petState.skinId` privilege escalation is already blocked at `src/main/services/StorageIpc.js:43-54`.
 - **Status / Resolution**: Partially mitigated. `save-data` now restricts writable keys exclusively to `ALLOWED_SAVE_STORE_KEYS` (`['petState']`, protecting `autoLaunch`, `locale`, `breakReminderSettings`, and `lastPomodoroMinutes` from renderer overwrite) and rejects `petState` values that are not non-array objects (`src/main/services/StorageIpc.js:33-45`). Nested field validation for `petState`, a byte size ceiling, and normalization of status window payloads remain open.
@@ -148,7 +148,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 
 - **Rule ID**: Network Resource Bounds / Main Process Memory Protection (`TH-02`)
 - **Severity**: Low
-- **Location**: `weatherSyncService.js:75-140` (`requestJsonWithElectronNet`), `weatherSyncService.js:142-178` (`requestJsonWithHttps`)
+- **Location**: `weatherSyncService.js:75-141` (`requestJsonWithElectronNet`), `weatherSyncService.js:143-179` (`requestJsonWithHttps`)
 - **Evidence**:
 
   ```javascript
@@ -179,7 +179,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
   });
   ```
 
-- **Impact**: Both HTTP client implementations enforce request timeouts (10s/30s) and strict finite-number/string schema parsing after `JSON.parse`, and only connect to hardcoded `https://*.open-meteo.com` endpoints (`weatherSyncService.js:206` and `:249`). However, neither enforces a maximum response body byte limit while streaming `data` chunks. Because the main/V8 heap budget is capped (`--max-old-space-size=128` in `src/main/AppLifecycle.js:50`), a compromised upstream server, captive portal, or TLS-intercepting proxy streaming a multi-megabyte payload within the timeout window could trigger main-process memory exhaustion.
+- **Impact**: Both HTTP client implementations enforce request timeouts (10s/30s) and strict finite-number/string schema parsing after `JSON.parse`, and only connect to hardcoded `https://*.open-meteo.com` endpoints (`weatherSyncService.js:207` and `:250`). However, neither enforces a maximum response body byte limit while streaming `data` chunks. Because the main/V8 heap budget is capped (`--max-old-space-size=128` in `src/main/AppLifecycle.js:50`), a compromised upstream server, captive portal, or TLS-intercepting proxy streaming a multi-megabyte payload within the timeout window could trigger main-process memory exhaustion.
 - **Fix**: Enforce a response size ceiling (e.g., `MAX_RESPONSE_BYTES = 256 * 1024`) inside the `res.on('data', ...)` handlers in both `requestJsonWithElectronNet` and `requestJsonWithHttps`, aborting the request and rejecting if exceeded:
 
   ```javascript
@@ -210,11 +210,11 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
 
 - **Rule ID**: OS Subprocess Execution Hardening (`archive/qijiu-desktop-pet-threat-model.md` `TH-03`)
 - **Severity**: Informational
-- **Location**: `activeWindowProvider.js:582-586` (`createMacActiveWindowProvider`)
+- **Location**: `activeWindowProvider.js:579-583` (`createMacActiveWindowProvider`)
 - **Evidence**:
 
   ```javascript
-  // activeWindowProvider.js:582-586
+  // activeWindowProvider.js:579-583
   execFileImpl(
     'pmset',
     ['-g', 'assertions'],
@@ -222,7 +222,7 @@ The codebase demonstrates a strong security posture and defense-in-depth across 
     (error, stdout, stderr) => {
   ```
 
-- **Impact**: `getSafeChildProcessEnv()` (`meetingDetector.js:83-100`) already pins `PATH` to `/usr/bin:/bin:/usr/sbin` on non-Windows platforms (`meetingDetector.js:97`), mitigating `PATH` hijacking (`TH-03`). However, whereas `meetingDetector.js:61-70` resolves `/usr/bin/pgrep` and `/usr/sbin/lsof` via `getSystemBinaryPath()`, `activeWindowProvider.js:583` passes bare `'pmset'`.
+- **Impact**: `getSafeChildProcessEnv()` (`meetingDetector.js:83-100`) already pins `PATH` to `/usr/bin:/bin:/usr/sbin` on non-Windows platforms (`meetingDetector.js:97`), mitigating `PATH` hijacking (`TH-03`). However, whereas `meetingDetector.js:61-70` resolves `/usr/bin/pgrep` and `/usr/sbin/lsof` via `getSystemBinaryPath()`, `activeWindowProvider.js:580` passes bare `'pmset'`.
 - **Fix**: Add a `pmset` branch to `getSystemBinaryPath()` in `meetingDetector.js` that resolves `/usr/bin/pmset`, the same way it already handles `pgrep` and `lsof` (`meetingDetector.js:61-70`), and call `pmset` through the resolved path in `createMacActiveWindowProvider`. Update any test that asserts the bare `'pmset'` command.
 
 ---

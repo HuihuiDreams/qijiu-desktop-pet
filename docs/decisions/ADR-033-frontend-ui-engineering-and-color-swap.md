@@ -38,7 +38,7 @@ Accepted
 在拆分 CSS 的同时，顺带清理了 `app.js` 中关于时间跳跃、离线结算的三处重复逻辑，将其统一提取为 `handleOfflineReturn(offlineMs)` 方法，进一步降低了 UI/交互逻辑的耦合度。
 
 ### 5. 跨窗口样式解耦与基类复用 (Cross-Window CSS Decoupling)
-在后续迭代新增多窗口（`statusWindow`、`pomodoroWindow`、`citySettingWindow`）过程中，我们在 `index.css` 中进一步抽象了 `.xianxia-panel` 基础装饰类，消除了各窗口样式表中重复编写的边框纹理伪元素 (`::before`/`::after`)；同时将所有样式拆分严格与自动化测试挂钩，为每个样式模块建立专属的自动化测试文件（如 `statBarCss.test.js`、`indexCss.test.js`），巩固了前端架构的严谨性与健壮性。
+在后续迭代新增多窗口（`statusWindow`、`pomodoroWindow`、`citySettingWindow`，其中 `citySettingWindow` 后续已由 [ADR-050](./ADR-050-unified-settings-window.md) 整合至统一设置窗 `settingsWindow`）过程中，我们在 `index.css` 中进一步抽象了 `.xianxia-panel` 基础装饰类，消除了各窗口样式表中重复编写的边框纹理伪元素 (`::before`/`::after`)；同时将所有样式拆分严格与自动化测试挂钩，为每个样式模块建立专属的自动化测试文件（如 `statBarCss.test.js`、`indexCss.test.js`），巩固了前端架构的严谨性与健壮性。
 
 ## Alternatives Considered
 ### 仅在 CSS 中交换颜色值而不改变量名

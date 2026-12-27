@@ -49,4 +49,7 @@ Accepted
 ## Amendments
 
 ### 2026-11-27：实际实现与「集中化 Mock 对象」的差异
-`test/helpers/mockElectron.js` 并未定义集中的 `MockApp`、`MockTray` 或 `MockWebContents`。它只导出 `setupElectronMock(mockObj)`：临时改写 `Module.prototype.require`，让 `require('electron')` 返回调用方传入的对象，并返回用于恢复的函数，应在 require 被测模块后立即调用。各测试文件按需自建 Electron 替身；目前 `test/` 下 9 个测试文件使用 `setupElectronMock`，另有 15 个直接改写 `Module._load`（如 `test/appLifecycle.behavior.test.js` 与 `test/integration/` 下的 3 个集成测试）。「Consequences」中关于清理钩子与 require 顺序的约束对两种写法同样适用。
+`test/helpers/mockElectron.js` 并未定义集中的 `MockApp`、`MockTray` 或 `MockWebContents`。它只导出 `setupElectronMock(mockObj)`：临时改写 `Module.prototype.require`，让 `require('electron')` 返回调用方传入的对象，并返回用于恢复的函数，应在 require 被测模块后立即调用。各测试文件按需自建 Electron 替身；当时（2026-11-27 快照）`test/` 下 9 个测试文件使用 `setupElectronMock`，另有 15 个直接改写 `Module._load`（如 `test/appLifecycle.behavior.test.js` 与 `test/integration/` 下的 3 个集成测试）。「Consequences」中关于清理钩子与 require 顺序的约束对两种写法同样适用。
+
+### 2026-12-27：测试文件打桩方式分布更新
+截至 2026-12-27 快照，`test/` 下仍为 9 个测试文件使用 `setupElectronMock`，直接改写 `Module._load` 的测试文件已增至 22 个（含 `test/integration/` 下的 3 个集成测试；其中 18 个用于拦截 `'electron'`，另有 4 个仅拦截 `child_process`、`meetingDetector`、`protectedAssetLoader` 等其他模块，且 `test/skinService.test.js` 同时使用了两种方式）。具体数量会随新增测试自然变动，后续不再依赖静态文件计数，两种写法统一遵循上述清理钩子与 require 顺序约束。

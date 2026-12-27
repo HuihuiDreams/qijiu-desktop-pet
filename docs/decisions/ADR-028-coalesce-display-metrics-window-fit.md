@@ -73,8 +73,8 @@ Accepted
 
 ### 验证
 
-- `npm test -- test/displayFit.test.js`
-- `npm test`
+- `node --test test/displayFit.test.js`（单文件测试；`npm test` 经由 `scripts/run-tests.js` 执行全量套件且忽略 CLI 过滤参数）
+- `npm test`（全量回归）
 - `node --check main.js`
 - `node --check displayFit.js`
 - `node --check test/displayFit.test.js`

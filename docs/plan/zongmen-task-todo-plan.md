@@ -215,7 +215,7 @@ How Might We: 如何让用户在照顾桌宠的同时，把真实世界的小任
 ## Architecture Decisions
 
 - 新增 `src/systems/TaskSystem.js`，保持任务逻辑可单元测试。
-- `TimeSystem` 扩展存档字段，或新增独立 `taskState` 存储键；MVP 推荐独立 `taskState`，降低对宠物状态存档的耦合。
+- `taskState` 建议作为独立存储键以降低对 `petState` 存档的耦合；需注意 `src/main/services/StorageIpc.js` 现仅允许渲染进程通过 `save-data` 写入 `petState`（`ALLOWED_SAVE_STORE_KEYS = ['petState']`），因此实现时应按 [ADR-014](../decisions/ADR-014-electron-security-hardening.md) 与 [ADR-042](../decisions/ADR-042-main-and-renderer-module-decomposition.md) 在主进程新增受权任务服务/专用 IPC（由 `StoreManager` 托管 `taskState`，并经 `IpcSenderAuthorization` 鉴权），而非放宽渲染进程通用写白名单。
 - `StatusBar.createSnapshot()` 增加任务与经济快照，传给 `statusWindow.js` 渲染。
 - 状态窗口负责任务 UI，渲染进程 `app.js` 负责处理任务动作和奖励发放。
 - 任务动作通过现有主窗口与状态窗口数据同步路径完成，不让状态窗口直接改宠物对象。
@@ -239,7 +239,7 @@ How Might We: 如何让用户在照顾桌宠的同时，把真实世界的小任
 **Verification:**
 - [ ] 新增 `test/taskSystem.test.js`
 - [ ] 覆盖添加、完成、重复完成、删除、旧数据 fallback
-- [ ] `npm test -- --test-name-pattern "TaskSystem"` 通过
+- [ ] `node --test --test-name-pattern "TaskSystem" test/taskSystem.test.js` 通过
 
 **Dependencies:** None
 
@@ -283,22 +283,26 @@ How Might We: 如何让用户在照顾桌宠的同时，把真实世界的小任
 
 #### Task 3: 持久化任务状态
 
-**Description:** 使用 `electron-store` 保存 `taskState`，并在应用启动时恢复任务和灵石余额。
+**Description:** 在主进程通过 `StoreManager` 托管 `taskState`（基于 `electron-store`）并提供经 `IpcSenderAuthorization` 鉴权的专用任务服务/IPC，在应用启动时恢复任务和灵石余额。因 `src/main/services/StorageIpc.js` 仅允许渲染进程通过 `save-data` 写入 `petState`，实现须遵循 [ADR-014](../decisions/ADR-014-electron-security-hardening.md) 与 [ADR-042](../decisions/ADR-042-main-and-renderer-module-decomposition.md)，不得放宽 `ALLOWED_SAVE_STORE_KEYS` 通用写白名单。
 
 **Acceptance criteria:**
+- [ ] 主进程新增受权任务服务与专用 IPC（由 `StoreManager` 读写 `taskState`，经 `IpcSenderAuthorization` 校验 sender），不放宽 `StorageIpc.js` 的通用写白名单
 - [ ] 启动时加载任务列表和灵石余额
 - [ ] 添加、完成、删除任务后自动保存
 - [ ] 旧用户没有 `taskState` 时使用空任务和 0 灵石
 - [ ] 存档损坏或字段缺失时安全 fallback
 
 **Verification:**
-- [ ] 新增或扩展 TimeSystem 相关测试
+- [ ] 新增或扩展主进程任务持久化/鉴权及 TimeSystem 相关测试
 - [ ] 手动重启应用后任务仍存在
 - [ ] `npm test` 通过
 
 **Dependencies:** Task 1
 
 **Files likely touched:**
+- `src/main/services/TaskService.js`（或同职责主进程受权任务服务）
+- `src/main/AppLifecycle.js`
+- `preload.js`
 - `src/systems/TimeSystem.js`
 - `src/app.js`
 - `test/timeSystem.test.js`

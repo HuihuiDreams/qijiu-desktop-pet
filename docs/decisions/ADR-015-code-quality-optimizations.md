@@ -22,3 +22,9 @@ Accepted
 ## Consequences
 - **移动速度完全公平**：解决了跨设备刷新率导致的行为差异问题。
 - **CPU 利用率大幅下降**：去除了所有在主循环中不必要的 DOM 查找和读取，使得每帧的 JavaScript 执行时间极大缩短，实现了真正的“无状态变更则零 DOM 操作”。
+
+## Amendments
+
+### 后续演进注记
+
+- Decision 第 2 条中的 `PetAnimations.js` 已由 [ADR-017](./ADR-017-migrate-to-spriteview.md) 移除，并由 `src/pet/SpriteView.js` 接管多帧精灵渲染与脏标记缓存。

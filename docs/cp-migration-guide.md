@@ -102,7 +102,7 @@ Remove-Item Env:DESKTOP_PET_USER_DATA_DIR
 | [`src/systems/AmbientDialogueSystem.js`](../src/systems/AmbientDialogueSystem.js) | 时段问候、低状态提醒、夜间梦话、角色联动及兜底文案 |
 | [`src/systems/InteractionSystem.js`](../src/systems/InteractionSystem.js)、[`src/debug.js`](../src/debug.js) | 吃撑互动与调试工具里的旧角色台词 |
 | [`src/index.html`](../src/index.html)、[`src/settings.html`](../src/settings.html) 及其他子窗口 HTML | 页面标题、静态初始文字和 `data-i18n` 对应文案 |
-| [`src/index.css`](../src/index.css)、[`src/status.css`](../src/status.css)、[`src/stat-bar.css`](../src/stat-bar.css)、[`src/pomodoro.css`](../src/pomodoro.css)、[`src/settings.css`](../src/settings.css)、[`src/settings-calligraphy.css`](../src/settings-calligraphy.css)、[`src/effects.css`](../src/effects.css) | 角色配色、占位图、光晕、修仙装饰；其中统一设置窗口需同步检查下角竖排书法底纹（`calligraphy-yqy.webp` / `calligraphy-sqq.webp`）及标题印章装饰（`calligraphy-qj.webp`），按新主题需要调整 |
+| [`src/index.css`](../src/index.css)、[`src/context-menu.css`](../src/context-menu.css)、[`src/status.css`](../src/status.css)、[`src/stat-bar.css`](../src/stat-bar.css)、[`src/pomodoro.css`](../src/pomodoro.css)、[`src/settings.css`](../src/settings.css)、[`src/settings-calligraphy.css`](../src/settings-calligraphy.css)、[`src/effects.css`](../src/effects.css) | 角色配色、占位图、光晕、修仙装饰；同步检查右键菜单、状态窗、番茄钟与统一设置窗口中的书法底纹/姓名图（`calligraphy-yqy.webp`、`calligraphy-sqq.webp`、`calligraphy-yq.webp`、`calligraphy-sj.webp`）及标题/印章装饰（`calligraphy-qj.webp`），按新主题需要调整 |
 | [`src/pet/SpriteView.js`](../src/pet/SpriteView.js) | 两名角色的状态图片和 `emojiMap`，避免缺图时出现原角色的标志性 emoji |
 
 **只改 config 里的名字不够。** 独立状态窗口 [`src/statusWindow.js`](../src/statusWindow.js) 会按角色 ID 拼出 `nameYueqi` / `nicknameYueqi` 等翻译键，优先使用字典的姓名。保留 ID 时，要把这些旧键的值改成新角色姓名；完整重命名时，要同步提供新 ID 对应的键。
@@ -242,7 +242,7 @@ npm run verify:package
 
 行为发生变化时更新相关现有单测，补充必要的回归场景；不要只为让测试通过而删除关键断言。独立品牌迁移也要同步 `test/e2e/startup.spec.js` 和 `tools/playwright-electron-smoke.js` 等标题断言。
 
-`verify:package` 当前检查的是包内禁止出现的内部文件，不能证明旧 CP 素材已清空；仍要单独检查 `protected-assets/manifest.json` 和安装包中的资源。启用 Windows 签名的发行包还需运行 `npm run verify:signatures`；macOS 构建和验证需在 macOS 上完成。
+`verify:package` 检查的是 `app.asar` 中禁止出现的内部目录/文件、皮肤子目录明文 WebP/PNG、敏感/证书与临时文件，以及必需的 `protected-assets/manifest.json` 是否存在，但不会验证 `manifest.json` 里是否还残留旧 CP 皮肤名或旧素材；仍要单独检查 `protected-assets/manifest.json` 和安装包中的资源。启用 Windows 签名的发行包还需运行 `npm run verify:signatures`；macOS 构建和验证需在 macOS 上完成。
 
 ### 8.2 人工验收清单
 
@@ -259,7 +259,7 @@ npm run verify:package
 迁移前后可用以下命令盘点残留。命中结果要人工分类：选择保留内部 ID 时，旧 ID 属于预期；用户可见旧姓名、旧默认素材和错误更新源仍须处理。
 
 ```powershell
-rg -n -i '岳七|岳清源|沈九|沈清秋|小九|七哥|七九|苍穹|清秋|QiJiu|Yue.?Qi|Shen.?Jiu|qijiu-desktop-pet' src main.js skinGallery.js protectedAssetLoader.js updateManager.js package.json build scripts tools test .github README.md readme_zh.txt readme_en.txt readme_ja.txt
+rg -n -i '岳七|岳清源|沈九|沈清秋|小九|七哥|七九|苍穹|清秋|QiJiu|Yue.?Qi|Shen.?Jiu|qijiu-desktop-pet|calligraphy-' src main.js skinGallery.js protectedAssetLoader.js updateManager.js package.json build scripts tools test .github README.md readme_zh.txt readme_en.txt readme_ja.txt
 rg -n -i 'yueqi|shenjiu' src skinGallery.js protectedAssetLoader.js scripts tools test
 ```
 

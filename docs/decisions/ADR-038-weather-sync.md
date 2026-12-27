@@ -77,3 +77,7 @@ Accepted
 
 ### 2026-12：本地时段扩展为五段与 10 秒节流
 `WeatherAwarenessSystem` 实际将本地时段划分为五个阶段（`morning` / `day` / `dusk` / `evening` / `night`，与 `CONFIG.TIME_PHASES` 一致，其中 `evening` 自 20:00 起），且 `updateLocalTimePhase()` 在渲染循环中采用 `10000ms` 节流检测分钟变化（系统时间回拨时立即穿透节流重算），替代「Decision」第 2 条初稿中的四段 1 分钟描述。
+
+### 2026-12-25：离线缓存 TTL 重验与 Electron `net` 响应 `aborted` 快失败
+1. `WeatherSyncController.startWeatherSync()` 的 `doFetch()` 在收到 `fallback: true` 且内存中持有 `cachedPayload` 时，不再无限期沿用旧缓存，而是重新调用 `getStoredWeatherPayload(settings)` 按 `WEATHER_SYNC_LAST_PAYLOAD_TTL_MS`（2 小时）重验；缓存过期后清空 `cachedPayload` 并向渲染进程下发 `fallback` 载荷，避免长时间离线时持续展示过时天气。
+2. `weatherSyncService.js` 的 `requestJsonWithElectronNet()` 为响应对象注册 `res.on('aborted', ...)` 监听，在底层连接中断时立即以 `Response aborted` reject，避免请求悬空直至超时计时器触发。

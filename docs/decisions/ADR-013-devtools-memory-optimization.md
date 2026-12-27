@@ -56,3 +56,8 @@ Accepted
 - 更可能带来明显内存下降的方向是“小窗口跟随宠物”或“动态缩小透明窗口范围”。这需要重新验证拖动、点击穿透、多屏边界、气泡、互动覆盖层和闪烁问题。
 - 不建议恢复“只持有 idle 一张图，其余状态按需加载”的策略。该策略可能降低图片引用数量，但会增加状态切换时的解码/加载风险，历史上已经担心过视觉闪烁；当前图片总解码量已经很小，收益不足以抵消体验风险。
 - 开发模式下的资源管理器数据不能直接代表安装包表现。做下一轮判断时，应同时比较 dev启动和 packaged 启动的进程内存。
+
+### 后续演进注记
+
+- **默认皮肤资源数量**：2026-12-25 清理 `src/assets/default/{shenjiu,yueqi}` 下 8 张已弃用的无方向行走帧（`walk01-04.webp`）后，`src/assets/default/` 运行时 WebP 总数现为 **33 张**（上文“41 张”为 2026-05-22 复盘当时的统计值）。
+- **主窗口模块与多屏范围**：主进程窗口创建与多屏几何已按 [ADR-042](./ADR-042-main-and-renderer-module-decomposition.md) 从 `main.js` 拆分为 `src/main/windows/PetWindow.js` 与 `src/main/DisplayService.js`；且按 [ADR-022](./ADR-022-multi-display-support-boundary.md) 的后续更新，Windows 仍覆盖完整虚拟桌面，macOS 主窗口已改为仅覆盖当前宠物所在屏幕。

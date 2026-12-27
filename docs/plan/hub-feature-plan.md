@@ -132,7 +132,7 @@
 ## Risks and Mitigations
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| 困难任务强制互动可能会打断现有的游戏状态机 | Med | 优先复用原有的 `forceInteraction` 逻辑，确保交互结束后能正常恢复 `IdleState`。 |
+| 困难任务强制互动可能会打断现有的游戏状态机 | Med | 优先复用 `InteractionSystem` 的互动调度/打断接口（如 `applyInteraction` / `interrupt`），确保交互结束后两只 `Pet` 都能正常恢复 `'idle'` 状态。 |
 | 上游 API 密钥被提取或滥用 | High | 不将 Key 分发给客户端；仅在已认证的代理服务中保存，并实施服务端配额、限流、撤销与异常使用监控。代理不可用时禁用 AI 日记，不回退到内置共享 Key。 |
 | 恶意或被篡改的 Hub renderer 滥用 IPC | Med | 主进程校验 sender、schema 和频率；奖励从已持久化的任务状态推导，并使用固定事件 allowlist。 |
 | 日志条目过多导致大模型上下文溢出 | Low | 只记录一天内有意义的聚合事件（如“喂食3次”，而不是3条独立记录）。 |

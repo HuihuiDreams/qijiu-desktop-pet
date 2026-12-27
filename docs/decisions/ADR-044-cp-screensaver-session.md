@@ -42,8 +42,8 @@ Controller 使用专用设置、IPC 通道和 `ScreensaverEligibilityGuard`，�
 会话资格的再校验遵循「触发前严格、活跃中宽容」的分层语义：
 
 - **待机触发前**（`evaluateTrigger`）：必须使用新鲜、可信数据才能放行。`stale_cache`、`unknown-state`、`provider-error`、`display-query-failed` 与界面感知禁用等瞬态原因一律拒绝触发。
-- **已 active 期间的连续再校验**：只对确凿不适合信号作出反应。中途若主窗口销毁、宠物隐藏/暂停、或守卫返回 `fullscreen` / `presentation`，Controller 立即取消会话。
-- **活跃期瞬态原因**：`stale_cache` / `provider-error` / `unknown-state` / `display-query-failed` / `unsupported_platform` 仅反映活动窗口缓存的采样间隙（PowerShell 调用起始时间被用作 `sampledAt`，采样间隔为 2 秒、freshness 窗口为 4 秒，采样耗时变长时缓存仍可能越界；freshness 窗口为 2 秒时，1 秒活跃轮询周期内缓存极易越界），Controller 视为暂不可判断，延后至下一轮轮询再判，不打断 active 会话。
+- **已 active 期间的连续再校验**：只对确凿不适合信号作出反应。中途若主窗口销毁、宠物隐藏/暂停、或守卫返回 `fullscreen` / `fullscreen-rdp` / `presentation`（`fullscreen-rdp` 于 2026-11-26 Windows 全屏 RDP 改造中纳入，见 [ADR-018](./ADR-018-always-on-top-reliability.md)），Controller 立即取消会话。
+- **活跃期瞬态原因**：`stale_cache` / `provider-error` / `unknown-state` / `display-query-failed` / `unsupported_platform` 仅反映活动窗口缓存的采样间隙（历史实现曾以 PowerShell 调用起始时间作为 `sampledAt`，见文末「2026-12-25」修订——现已改为在响应到达/结算时生成 `sampledAt`；但在 2 秒采样间隔与 4 秒 freshness 窗口下，采样耗时变长、超时或失败仍可能带来瞬态缓存间隙，历史 freshness 窗口为 2 秒时 1 秒活跃轮询周期内更极易越界），Controller 视为暂不可判断，延后至下一轮轮询再判，不打断 active 会话。
 
 ### 3. 与久坐提醒的仲裁
 
@@ -150,12 +150,12 @@ renderer 重载一律取消而不回放。
 引入「触发前严格、活跃中宽容」的分层资格语义：
 
 - `evaluateTrigger`（待机触发前）路径仍一律要求新鲜、可信数据才能放行，瞬态原因照常拒绝。
-- `active` 期间的连续再校验路径只在守卫返回 `fullscreen` / `presentation` 这类确凿不适合信号时取消会话。
+- `active` 期间的连续再校验路径只在守卫返回 `fullscreen` / `presentation` 这类确凿不适合信号时取消会话（2026-11-26 Windows 全屏 RDP 改造起同步纳入 `fullscreen-rdp`，见 [ADR-018](./ADR-018-always-on-top-reliability.md)）。
 - `stale_cache` / `provider-error` / `unknown-state` / `display-query-failed` / `unsupported_platform` 视为暂不可判断，延后到下一轮轮询再判，避免因采样间隙撕毁一个本就验证过、用户也未操作的演出。
 
 **实现要点**
 
-- 新增 `DEFINITIVE_ELIGIBILITY_LOSS_REASONS = new Set(['fullscreen', 'presentation'])`。
+- 新增 `DEFINITIVE_ELIGIBILITY_LOSS_REASONS = new Set(['fullscreen', 'presentation'])`（2026-11-26 Windows 全屏 RDP 改造起已扩展为 `new Set(['fullscreen', 'fullscreen-rdp', 'presentation'])`）。
 - 新增回归测试 `transient eligibility loss mid-session (stale_cache) does not cancel an active session`（已验证修复前 fail、修复后 pass；当时全套测试 804 tests / 803 pass / 0 fail）。
 - `Decision` 段落中对 active 分支「中途失效立即取消」与瞬态原因「语义保持不变」的描述已同步更新。
 

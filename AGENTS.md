@@ -19,12 +19,11 @@ in this project.
    actual test runs before agreeing or acting—never assume a report is free of
    stale items or false positives. Distinguish intentional CP theme overrides
    (e.g. `src/index.css` `--color-qi` `#7c3aad` on `main` vs `#c59b27` on
-   `cp/crowley-aziraphale`) from real hardcoded mismatches (such as
-   `#71339f`/`#9655c7` in `src/stat-bar.css` or hardcoded gradients in
-   `src/effects.css`), and anticipate `sync:cp` conflicts on CP-diverged
-   files (`src/settings.css`, `src/index.css`, `src/pomodoroWindow.js`) by
-   splitting universal logic from branch-specific edits or marking `main`-only
-   commits `[skip-cp]`.
+   `cp/crowley-aziraphale`) from real hardcoded mismatches (such as hardcoded
+   gradients in `src/effects.css`), and anticipate `sync:cp` conflicts on
+   CP-diverged files (`src/settings.css`, `src/index.css`,
+   `src/pomodoroWindow.js`) by splitting universal logic from branch-specific
+   edits or marking `main`-only commits `[skip-cp]`.
 2. Use skills first: Before performing tasks like UI engineering, writing
    documentation, or debugging, you MUST proactively review the available agent
    skills in your context and load the relevant `SKILL.md` via `read_file`
@@ -50,11 +49,16 @@ in this project.
 
 1. Main process: `main.js` is only the entry point (QA user-data path,
    single-instance lock, `AppLifecycle.init`). `src/main/AppLifecycle.js`
-   composes the main process; native windows live in `src/main/windows/`, IPC
-   handlers, persistence (`StoreManager` / `electron-store`) and system services
-   in `src/main/services/`, display handling in `src/main/DisplayService.js`, and
-   the tray in `src/main/TrayManager.js`.
-2. Preload (`preload.js` and the per-window preloads): expose safe APIs through `window.electronAPI`.
+   composes the main process; native windows live in `src/main/windows/`,
+   persistence (`StoreManager` / `electron-store`) and system services in
+   `src/main/services/`, display handling in `src/main/DisplayService.js`, and
+   the tray in `src/main/TrayManager.js`. Domain IPC handlers are registered
+   alongside their owning modules across `src/main/services/`,
+   `src/main/windows/`, and `src/main/DisplayService.js`.
+2. Preload (`preload.js` and the per-window preloads): expose safe APIs through
+   `window.electronAPI` (plus `window.skinSelectorAPI` in
+   `skinSelectorPreload.js` and `window.updateProgressAPI` in
+   `updateProgressPreload.js`).
 3. Renderer (`src/`): owns the game loop, systems, and UI rendering. Do not use
    direct Node APIs in renderer code.
 4. IPC Security Boundary: All sensitive operations (skin selection changes, protected asset loading, file system access) must be strictly validated and authorized within main process IPC handlers.
@@ -70,7 +74,7 @@ in this project.
    - Keep Electron `screen` event coalescing and min/max constraint bridging together.
    - Send renderer `screen-info` only after the main transparent window has settled to the intended virtual desktop bounds.
    - Apply `scaleRatio` to `PetRenderer`, `ContextMenu`, and effects so physical sizing stays consistent across screens.
-3. macOS vs Windows Window Management & Sub-Window UI: When modifying window states (such as `alwaysOnTop` or visibility during fullscreen/space transitions in `src/main/windows/`, including sub-windows like settings, skin selector, or pomodoro clock), account for macOS space isolation, `skipTransformProcessType: true` on `setVisibleOnAllWorkspaces`, guarded `app.focus({ steal: true })`, `alwaysOnTop` overlay stacking, and fullscreen window rearrangement to prevent windows from being trapped, hidden, or flickering. For sub-window UI or layout changes, verify zero unintended scroll overflow/clipping across `zh`/`en`/`ja` in real Electron, not just fake-DOM unit tests. `test/e2e/skinSelector.spec.js` and `test/e2e/settingsWindow.spec.js` (all three tabs) loop over `zh`/`en`/`ja`, and `test/e2e/pomodoroWindow.spec.js` checks the `setup`/`running`/`completed` states in each of the three locales; of these, `npm run test:e2e:ci` includes only `settingsWindow.spec.js`. These specs open windows, so ask the user to run them (e.g. `npx playwright test skinSelector.spec.js`) or measure with Playwright.
+3. macOS vs Windows Window Management & Sub-Window UI: When modifying window states (such as `alwaysOnTop` or visibility during fullscreen/space transitions in `src/main/windows/`, including sub-windows like settings, skin selector, or pomodoro clock), account for macOS space isolation, `skipTransformProcessType: true` on `setVisibleOnAllWorkspaces`, guarded `app.focus({ steal: true })`, `alwaysOnTop` overlay stacking, and fullscreen window rearrangement to prevent windows from being trapped, hidden, or flickering. For sub-window UI or layout changes, verify zero unintended scroll overflow/clipping across `zh`/`en`/`ja` in real Electron, not just fake-DOM unit tests. `test/e2e/skinSelector.spec.js` and `test/e2e/settingsWindow.spec.js` (all three tabs) loop over `zh`/`en`/`ja`, and `test/e2e/pomodoroWindow.spec.js` checks the `setup`/`running`/`completed` states in each of the three locales; of these, `npm run test:e2e:ci` includes only `settingsWindow.spec.js`. Run the affected spec directly (e.g. `npx playwright test settingsWindow.spec.js`, `npx playwright test skinSelector.spec.js`, or `npm run test:e2e:ci`), or explicitly note and ask the user to run it if an interactive display is unavailable.
 4. Input & Drag Behavior:
    - Default to `setIgnoreMouseEvents(true, { forward: true })`.
    - Toggle mouse events to `false` only while hovering interactive elements.

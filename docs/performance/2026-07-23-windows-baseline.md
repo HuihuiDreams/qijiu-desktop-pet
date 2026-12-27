@@ -36,16 +36,16 @@ basic GPU 信息在主窗口创建前采集，因此只作为设备/驱动证据
 运行，避免多个 Electron 实例互相污染 CPU/内存。长时间空闲使用 packaged、默认
 GPU，预热 5 秒后采样 5 分钟，重复 3 次。
 
-原始文件：
+原始文件（原始 JSON 采样文件已按 `.gitignore` 策略未入库，仅保留文件名索引）：
 
-- [`2026-07-23-windows-dev-gpu.json`](raw/2026-07-23-windows-dev-gpu.json)
-- [`2026-07-23-windows-dev-disable-gpu.json`](raw/2026-07-23-windows-dev-disable-gpu.json)
-- [`2026-07-23-windows-packaged-gpu.json`](raw/2026-07-23-windows-packaged-gpu.json)
-- [`2026-07-23-windows-packaged-disable-gpu.json`](raw/2026-07-23-windows-packaged-disable-gpu.json)
-- [`2026-07-23-windows-packaged-gpu-idle-5m.json`](raw/2026-07-23-windows-packaged-gpu-idle-5m.json)
-- [`2026-07-23-windows-dev-startup-probe.json`](raw/2026-07-23-windows-dev-startup-probe.json)
-- [`2026-07-23-windows-packaged-gpu-wind-rerun.json`](raw/2026-07-23-windows-packaged-gpu-wind-rerun.json)
-- [`2026-07-23-windows-packaged-gpu-wind-sequence-rerun.json`](raw/2026-07-23-windows-packaged-gpu-wind-sequence-rerun.json)
+- `raw/2026-07-23-windows-dev-gpu.json`
+- `raw/2026-07-23-windows-dev-disable-gpu.json`
+- `raw/2026-07-23-windows-packaged-gpu.json`
+- `raw/2026-07-23-windows-packaged-disable-gpu.json`
+- `raw/2026-07-23-windows-packaged-gpu-idle-5m.json`
+- `raw/2026-07-23-windows-dev-startup-probe.json`
+- `raw/2026-07-23-windows-packaged-gpu-wind-rerun.json`
+- `raw/2026-07-23-windows-packaged-gpu-wind-sequence-rerun.json`
 
 启动探针使用独立 schema，不适用场景报告的 `validateBaseline.js` /
 `recomputeBaseline.js`。首次强风独立复现只执行 1 次，是用于触发协议修正的诊断
