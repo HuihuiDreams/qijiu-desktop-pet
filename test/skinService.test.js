@@ -252,6 +252,100 @@ test('SkinService - Initialization and IPC Handlers', async (t) => {
     assert.equal(mockStoreData.petState.skinId, 'birds', 'store petState must be committed to birds');
   });
 
+  await t.test('confirm-skin preserves preview state when store.set throws and commits on retry', async () => {
+    const mockStoreData = { petState: { skinId: 'default', score: 10 } };
+    let shouldThrow = true;
+    let onSkinConfirmedCalls = 0;
+    let closeCalls = 0;
+    const sentMessages = [];
+    const origSend = mockMainWindow.webContents.send;
+    const origClose = mockSkinSelectorWindow.closeSkinSelectorWindow;
+
+    mockMainWindow.webContents.send = (channel, data, options) => {
+      mockWindowSent = { channel, data, options };
+      sentMessages.push({ channel, data, options });
+    };
+    mockSkinSelectorWindow.closeSkinSelectorWindow = () => { closeCalls += 1; };
+
+    try {
+      const deps = {
+        ...createMockDeps(),
+        onSkinConfirmed: () => { onSkinConfirmedCalls += 1; },
+        StoreManager: {
+          getStore: () => ({
+            get: (k) => mockStoreData[k],
+            set: (k, v) => {
+              if (shouldThrow) throw new Error('Disk write failed');
+              mockStoreData[k] = v;
+            },
+          }),
+        },
+      };
+      SkinService.init(deps);
+      SkinService.setCurrentSkinId('default');
+      mockSkinSelectorWindow.originalSkinId = 'default';
+
+      const validEvent = { sender: mockSkinSelectorWindow.webContents };
+      const mainEvent = { sender: mockMainWindow.webContents };
+      await mockIpcHandlers['preview-skin'](validEvent, 'birds');
+      await mockIpcHandlers['report-skin-loaded'](mainEvent, 'birds', {
+        success: true,
+        requestId: mockWindowSent.options.requestId,
+      });
+
+      sentMessages.length = 0;
+      mockTrayRefreshed = false;
+      mockPomodoroSent = false;
+
+      // First confirm throws on store.set
+      const firstResult = await mockIpcHandlers['confirm-skin'](validEvent);
+      assert.equal(firstResult.success, false);
+      assert.equal(firstResult.error.code, 'INTERNAL_ERROR');
+      assert.equal(SkinService.getConfirmedSkinId(), 'default');
+      assert.equal(SkinService.getPreviewSkinId(), 'birds');
+      assert.equal(mockStoreData.petState.skinId, 'default');
+      assert.equal(mockSkinSelectorWindow.originalSkinId, 'default');
+      assert.equal(sentMessages.filter((m) => m.channel === 'switch-skin').length, 0);
+      assert.equal(mockTrayRefreshed, false);
+      assert.equal(mockPomodoroSent, false);
+      assert.equal(onSkinConfirmedCalls, 0);
+      assert.equal(closeCalls, 0);
+
+      // Retry confirm while store.set still throws
+      const secondResult = await mockIpcHandlers['confirm-skin'](validEvent);
+      assert.equal(secondResult.success, false);
+      assert.equal(secondResult.error.code, 'INTERNAL_ERROR');
+      assert.equal(SkinService.getConfirmedSkinId(), 'default');
+      assert.equal(SkinService.getPreviewSkinId(), 'birds');
+      assert.equal(mockStoreData.petState.skinId, 'default');
+      assert.equal(sentMessages.filter((m) => m.channel === 'switch-skin').length, 0);
+      assert.equal(mockTrayRefreshed, false);
+      assert.equal(mockPomodoroSent, false);
+      assert.equal(onSkinConfirmedCalls, 0);
+      assert.equal(closeCalls, 0);
+
+      // Restore store.set and retry confirm
+      shouldThrow = false;
+      const thirdResult = await mockIpcHandlers['confirm-skin'](validEvent);
+      assert.equal(thirdResult.success, true);
+      assert.equal(thirdResult.data.skinId, 'birds');
+      assert.equal(SkinService.getConfirmedSkinId(), 'birds');
+      assert.equal(SkinService.getPreviewSkinId(), null);
+      assert.equal(mockStoreData.petState.skinId, 'birds');
+      assert.equal(mockTrayRefreshed, true);
+      assert.equal(mockPomodoroSent, true);
+      assert.equal(onSkinConfirmedCalls, 1);
+      assert.equal(closeCalls, 1);
+      const commitMsgs = sentMessages.filter((m) => m.channel === 'switch-skin');
+      assert.equal(commitMsgs.length, 1);
+      assert.equal(commitMsgs[0].data, 'birds');
+      assert.deepEqual(commitMsgs[0].options, { isPreview: false, persist: true });
+    } finally {
+      mockMainWindow.webContents.send = origSend;
+      mockSkinSelectorWindow.closeSkinSelectorWindow = origClose;
+    }
+  });
+
   await t.test('confirm-skin rejects if preview skin load failed', async () => {
     const deps = createMockDeps();
     SkinService.init(deps);
