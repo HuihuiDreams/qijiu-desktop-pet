@@ -279,3 +279,92 @@ test('StorageIpc works purely via injected deps without Electron or singleton mo
     delete require.cache[modulePath];
   }
 });
+
+test('StorageIpc blocks petState saves after load failure until a subsequent successful load', async () => {
+  const ipcMain = createIpcMain();
+  const mainSender = { isDestroyed: () => false };
+  const foreignSender = { isDestroyed: () => false };
+  const windowManager = {
+    mainWindow: {
+      isDestroyed: () => false,
+      webContents: mainSender,
+    },
+  };
+  const mainEvent = { sender: mainSender };
+  const foreignEvent = { sender: foreignSender };
+
+  const storedValues = new Map([['petState', { affection: 99, skinId: 'default' }]]);
+  let storeAvailable = true;
+  let shouldThrowOnGet = false;
+  let setCalls = 0;
+
+  const store = {
+    get: (key) => {
+      if (shouldThrowOnGet && key === 'petState') {
+        throw new Error('corrupted store');
+      }
+      return storedValues.get(key);
+    },
+    set: (key, value) => {
+      setCalls += 1;
+      storedValues.set(key, value);
+    },
+  };
+
+  const modulePath = require.resolve('../src/main/services/StorageIpc');
+  delete require.cache[modulePath];
+  const StorageIpc = require(modulePath);
+
+  try {
+    StorageIpc.init({
+      ipcMain,
+      windowManager,
+      StoreManager: {
+        initStore: async () => {},
+        getStore: () => (storeAvailable ? store : null),
+      },
+    });
+
+    const loadData = ipcMain.handlers.get('load-data');
+    const saveData = ipcMain.handlers.get('save-data');
+
+    // (d) Foreign-window failed load-data('petState') does NOT block main-window saves
+    shouldThrowOnGet = true;
+    assert.equal(await loadData(foreignEvent, 'petState'), null);
+    shouldThrowOnGet = false;
+    assert.equal(await saveData(mainEvent, 'petState', { affection: 99, skinId: 'default' }), true);
+    assert.equal(setCalls, 1);
+
+    // (a1) store.get('petState') throwing blocks subsequent saves without overwriting affection: 99
+    shouldThrowOnGet = true;
+    assert.equal(await loadData(mainEvent, 'petState'), null);
+    shouldThrowOnGet = false;
+    assert.equal(await saveData(mainEvent, 'petState', { affection: 1, skinId: 'default' }), false);
+    assert.equal(storedValues.get('petState').affection, 99);
+    assert.equal(setCalls, 1);
+
+    // (c) A later successful load-data('petState') clears the latch and allows saving again
+    assert.deepEqual(await loadData(mainEvent, 'petState'), { affection: 99, skinId: 'default' });
+    assert.equal(await saveData(mainEvent, 'petState', { affection: 88, skinId: 'default' }), true);
+    assert.equal(storedValues.get('petState').affection, 88);
+    assert.equal(setCalls, 2);
+
+    // (a2) !store on load-data('petState') also blocks subsequent saves without overwriting disk state
+    storedValues.set('petState', { affection: 99, skinId: 'default' });
+    storeAvailable = false;
+    assert.equal(await loadData(mainEvent, 'petState'), null);
+    storeAvailable = true;
+    assert.equal(await saveData(mainEvent, 'petState', { affection: 2, skinId: 'default' }), false);
+    assert.equal(storedValues.get('petState').affection, 99);
+    assert.equal(setCalls, 2);
+
+    // (b) First-run missing save (store.get returning undefined) returns undefined and allows save-data
+    storedValues.delete('petState');
+    assert.equal(await loadData(mainEvent, 'petState'), undefined);
+    assert.equal(await saveData(mainEvent, 'petState', { affection: 50, skinId: 'default' }), true);
+    assert.deepEqual(storedValues.get('petState'), { affection: 50, skinId: 'default' });
+    assert.equal(setCalls, 3);
+  } finally {
+    delete require.cache[modulePath];
+  }
+});

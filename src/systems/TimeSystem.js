@@ -7,6 +7,7 @@ class TimeSystem {
     this.lastSaveTime = Date.now();
     this.saveInterval = 60000; // 每 60 秒自动保存一次
     this.saveAccumulator = 0;
+    this.loadFailed = false;
   }
 
   _getElectronAPI() {
@@ -77,6 +78,9 @@ class TimeSystem {
    * 保存两只宠物的状态。
    */
   async save(petA, petB, skinId = 'default', lastVisibleTime) {
+    if (this.loadFailed === true) {
+      return false;
+    }
     const data = {
       petA: this.serializePet(petA),
       petB: this.serializePet(petB),
@@ -96,8 +100,26 @@ class TimeSystem {
    * 加载保存的状态。返回 { petAData, petBData, offlineMs } 或者 null。
    */
   async load() {
-    const data = await this._getElectronAPI().loadData('petState');
+    const api = this._getElectronAPI();
+    let data;
+    try {
+      data = await api.loadData('petState');
+    } catch (error) {
+      if (api && typeof api.loadData === 'function') {
+        this.loadFailed = true;
+      }
+      throw error;
+    }
+    if (data === null) {
+      this.loadFailed = true;
+      return null;
+    }
+    if (data === undefined) {
+      this.loadFailed = false;
+      return null;
+    }
     if (!data) return null;
+    this.loadFailed = false;
     return {
       petAData: data.petA,
       petBData: data.petB,

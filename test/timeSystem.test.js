@@ -220,3 +220,73 @@ test('TimeSystem persists and loads via injected deps.electronAPI without global
     global.window = originalWindow;
   }
 });
+
+test('TimeSystem distinguishes load failure (null / rejection) from missing first-run save (undefined)', async () => {
+  // (a) loadData returning null makes load() return null and blocks subsequent save()
+  let saveCalls = 0;
+  const nullApi = {
+    async loadData() {
+      return null;
+    },
+    async saveData() {
+      saveCalls += 1;
+      return true;
+    },
+  };
+  const nullTs = new TimeSystem({ electronAPI: nullApi });
+  nullTs.lastSaveTime = 1234;
+  assert.equal(await nullTs.load(), null);
+  assert.equal(nullTs.loadFailed, true);
+  assert.equal(await nullTs.save(createPet('yueqi'), createPet('shenjiu'), 'default'), false);
+  assert.equal(saveCalls, 0);
+  assert.equal(nullTs.lastSaveTime, 1234);
+
+  // (b) loadData returning undefined clears loadFailed and allows subsequent save()
+  let undefinedSaveCalls = 0;
+  const undefinedApi = {
+    async loadData() {
+      return undefined;
+    },
+    async saveData() {
+      undefinedSaveCalls += 1;
+      return true;
+    },
+  };
+  const undefinedTs = new TimeSystem({ electronAPI: undefinedApi });
+  undefinedTs.loadFailed = true;
+  assert.equal(await undefinedTs.load(), null);
+  assert.equal(undefinedTs.loadFailed, false);
+  assert.equal(await undefinedTs.save(createPet('yueqi'), createPet('shenjiu'), 'default'), true);
+  assert.equal(undefinedSaveCalls, 1);
+
+  // (c) loadData rejecting (non-missing-API error) sets loadFailed and blocks subsequent save()
+  let rejectSaveCalls = 0;
+  const loadError = new Error('IPC read failed');
+  const rejectApi = {
+    async loadData() {
+      throw loadError;
+    },
+    async saveData() {
+      rejectSaveCalls += 1;
+      return true;
+    },
+  };
+  const rejectTs = new TimeSystem({ electronAPI: rejectApi });
+  rejectTs.lastSaveTime = 5678;
+  await assert.rejects(() => rejectTs.load(), (err) => err === loadError);
+  assert.equal(rejectTs.loadFailed, true);
+  assert.equal(await rejectTs.save(createPet('yueqi'), createPet('shenjiu'), 'default'), false);
+  assert.equal(rejectSaveCalls, 0);
+  assert.equal(rejectTs.lastSaveTime, 5678);
+
+  // (d) detached TimeSystem without electronAPI still rejects with TypeError
+  const originalWindow = global.window;
+  delete global.window;
+  try {
+    const detached = new TimeSystem();
+    await assert.rejects(() => detached.load(), TypeError);
+    assert.equal(detached.loadFailed, false);
+  } finally {
+    global.window = originalWindow;
+  }
+});
