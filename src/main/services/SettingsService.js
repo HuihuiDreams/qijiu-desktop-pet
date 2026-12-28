@@ -179,7 +179,13 @@ function init(dependencies = {}) {
         return createIpcFailure('VALIDATION_ERROR', 'Invalid pet scale percent');
       }
       const normalized = percent === undefined ? undefined : normalizePetScalePercent(percent);
-      const finalPercent = deps.PetScaleService.confirm(normalized);
+      let finalPercent;
+      try {
+        finalPercent = deps.PetScaleService.confirm(normalized);
+      } catch (error) {
+        console.error('Failed to persist pet scale:', error);
+        return createIpcFailure('INTERNAL_ERROR', 'Failed to persist pet scale', { snapshot: getSnapshot() });
+      }
       const snapshot = getSnapshot();
       return createIpcSuccess({ percent: finalPercent, snapshot });
     });
@@ -188,7 +194,13 @@ function init(dependencies = {}) {
       if (!isSenderWindow(event, deps.windowManager?.settingsWindow)) {
         return createIpcFailure('FORBIDDEN', 'Settings window access denied');
       }
-      const finalPercent = deps.PetScaleService.confirm(PET_SCALE_DEFAULT_PERCENT);
+      let finalPercent;
+      try {
+        finalPercent = deps.PetScaleService.confirm(PET_SCALE_DEFAULT_PERCENT);
+      } catch (error) {
+        console.error('Failed to persist pet scale:', error);
+        return createIpcFailure('INTERNAL_ERROR', 'Failed to persist pet scale', { snapshot: getSnapshot() });
+      }
       const snapshot = getSnapshot();
       return createIpcSuccess({ percent: finalPercent, snapshot });
     });

@@ -31,11 +31,16 @@ function init(dependencies = {}) {
 async function changeLocale(lang) {
   const { windowManager, skinSelectorWindowModule, trayManager } = deps;
   if (!['zh', 'en', 'ja'].includes(lang)) return { success: false };
-  currentLocale = lang;
   const storeManager = deps.StoreManager || defaultStoreManager;
-  await storeManager.initStore();
-  const store = storeManager.getStore();
-  if (store) store.set(LOCALE_KEY, lang);
+  try {
+    await storeManager.initStore();
+    const store = storeManager.getStore();
+    if (store) store.set(LOCALE_KEY, lang);
+  } catch (error) {
+    console.error('Failed to persist locale:', error);
+    return { success: false };
+  }
+  currentLocale = lang;
   trayManager?.refreshTrayMenu?.();
   windowManager?.sendToWindow('main', 'locale-changed', lang);
   windowManager?.sendToWindow('status', 'locale-changed', lang);

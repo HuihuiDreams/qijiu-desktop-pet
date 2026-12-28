@@ -133,20 +133,20 @@ function createSettingsServiceFixture(overrides = {}) {
         calls.push(['previewPetScale', percent]);
         return percent;
       },
-      confirm: (percent) => {
+      confirm: overrides.confirmPetScale || ((percent) => {
         committedPercent = percent !== undefined ? percent : (previewPercent ?? committedPercent);
         previewPercent = null;
         calls.push(['confirmPetScale', committedPercent]);
         return committedPercent;
-      },
+      }),
     },
     LocaleService: {
       getCurrentLocale: () => currentLocale,
-      changeLocale: async (lang) => {
+      changeLocale: overrides.changeLocale || (async (lang) => {
         currentLocale = lang;
         calls.push(['changeLocale', lang]);
         return { success: true, locale: lang };
-      },
+      }),
     },
     WeatherSyncController: {
       getWeatherSyncSettings: () => ({ ...weatherSettings }),
@@ -749,5 +749,35 @@ test('LocaleService.changeLocale updates settingsWindow alongside other windows'
   } finally {
     Module._load = originalLoad;
     delete require.cache[LOCALE_SERVICE_PATH];
+  }
+});
+
+test('SettingsService returns INTERNAL_ERROR with unchanged snapshot when pet scale or locale persistence fails', async () => {
+  const origError = console.error;
+  console.error = () => {};
+  try {
+    const fixture = createSettingsServiceFixture({
+      committedPercent: 115,
+      locale: 'zh',
+      confirmPetScale: () => { throw new Error('disk full'); },
+      changeLocale: async () => ({ success: false }),
+    });
+
+    const commitRes = await fixture.ipcMain.invoke('settings-commit-pet-scale', fixture.settingsEvent, 140);
+    assert.equal(commitRes.success, false);
+    assert.equal(commitRes.error.code, 'INTERNAL_ERROR');
+    assert.equal(commitRes.error.details.snapshot.petScale.committedPercent, 115);
+
+    const resetRes = await fixture.ipcMain.invoke('settings-reset-pet-scale', fixture.settingsEvent);
+    assert.equal(resetRes.success, false);
+    assert.equal(resetRes.error.code, 'INTERNAL_ERROR');
+    assert.equal(resetRes.error.details.snapshot.petScale.committedPercent, 115);
+
+    const localeRes = await fixture.ipcMain.invoke('settings-set-locale', fixture.settingsEvent, 'en');
+    assert.equal(localeRes.success, false);
+    assert.equal(localeRes.error.code, 'INTERNAL_ERROR');
+    assert.equal(localeRes.error.details.snapshot.locale, 'zh');
+  } finally {
+    console.error = origError;
   }
 });

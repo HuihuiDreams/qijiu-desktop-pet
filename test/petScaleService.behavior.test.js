@@ -143,3 +143,102 @@ test('PetScaleService get-pet-scale IPC handler authorizes sender', () => {
   const rejectedResult = fakeIpc.trigger('get-pet-scale', { sender: otherWindow.webContents });
   assert.equal(rejectedResult, null);
 });
+
+test('PetScaleService.confirm rolls back preview and keeps committed scale when store.set throws', () => {
+  const { createPetScaleService } = require('../src/main/services/PetScaleService');
+  const data = new Map([['petScalePercent', 100]]);
+  let shouldThrow = true;
+  const fakeStore = {
+    get: (key) => data.get(key),
+    set: (key, val) => {
+      if (shouldThrow) throw new Error('disk full');
+      data.set(key, val);
+    },
+  };
+  const fakeWindow = createFakeWindow();
+  const fakeIpc = createFakeIpcMain();
+  const scaleChanges = [];
+
+  const service = createPetScaleService({
+    ipcMain: fakeIpc,
+    windowManager: createWindowManager(fakeWindow),
+    StoreManager: { getStore: () => fakeStore },
+    onScaleChanged: (p) => scaleChanges.push(p),
+  });
+
+  service.preview(125);
+  assert.throws(() => service.confirm(), /disk full/);
+  assert.equal(service.getCommittedPercent(), 100);
+  assert.equal(service.getPreviewPercent(), 100);
+  assert.equal(data.get('petScalePercent'), 100);
+  assert.deepEqual(fakeWindow.sentMessages, [
+    { channel: 'pet-scale-changed', args: [125] },
+    { channel: 'pet-scale-changed', args: [100] },
+  ]);
+  assert.deepEqual(scaleChanges, []);
+
+  // Recovery retry commits cleanly
+  shouldThrow = false;
+  assert.equal(service.confirm(130), 130);
+  assert.equal(service.getCommittedPercent(), 130);
+  assert.equal(data.get('petScalePercent'), 130);
+  assert.deepEqual(scaleChanges, [130]);
+});
+
+test('PetScaleService.confirm without preview does not broadcast on store.set failure', () => {
+  const { createPetScaleService } = require('../src/main/services/PetScaleService');
+  const data = new Map([['petScalePercent', 100]]);
+  const fakeStore = {
+    get: (key) => data.get(key),
+    set: () => { throw new Error('read-only fs'); },
+  };
+  const fakeWindow = createFakeWindow();
+  const scaleChanges = [];
+
+  const service = createPetScaleService({
+    windowManager: createWindowManager(fakeWindow),
+    StoreManager: { getStore: () => fakeStore },
+    onScaleChanged: (p) => scaleChanges.push(p),
+  }, { registerIpc: false });
+
+  assert.throws(() => service.confirm(140), /read-only fs/);
+  assert.equal(service.getCommittedPercent(), 100);
+  assert.equal(service.getPreviewPercent(), 100);
+  assert.equal(data.get('petScalePercent'), 100);
+  assert.deepEqual(fakeWindow.sentMessages, []);
+  assert.deepEqual(scaleChanges, []);
+});
+
+test('PetScaleService.flushPreview swallows store.set failure and reverts live preview', () => {
+  const { createPetScaleService } = require('../src/main/services/PetScaleService');
+  const data = new Map([['petScalePercent', 100]]);
+  const fakeStore = {
+    get: (key) => data.get(key),
+    set: () => { throw new Error('permission denied'); },
+  };
+  const fakeWindow = createFakeWindow();
+  const scaleChanges = [];
+  const origError = console.error;
+  console.error = () => {};
+
+  try {
+    const service = createPetScaleService({
+      windowManager: createWindowManager(fakeWindow),
+      StoreManager: { getStore: () => fakeStore },
+      onScaleChanged: (p) => scaleChanges.push(p),
+    }, { registerIpc: false });
+
+    service.preview(120);
+    assert.equal(service.flushPreview(), 100);
+    assert.equal(service.getCommittedPercent(), 100);
+    assert.equal(service.getPreviewPercent(), 100);
+    assert.equal(data.get('petScalePercent'), 100);
+    assert.deepEqual(fakeWindow.sentMessages, [
+      { channel: 'pet-scale-changed', args: [120] },
+      { channel: 'pet-scale-changed', args: [100] },
+    ]);
+    assert.deepEqual(scaleChanges, []);
+  } finally {
+    console.error = origError;
+  }
+});
