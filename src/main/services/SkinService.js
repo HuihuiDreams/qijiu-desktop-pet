@@ -110,16 +110,16 @@ function init(dependencies) {
           return createIpcFailure('STALE_REQUEST', 'Skin preview changed');
         }
 
-        confirmedSkinId = targetSkinId;
-        previewTargetSkinId = null;
-
         const store = deps.StoreManager?.getStore?.();
         if (store) {
           const petState = store.get('petState');
           if (petState && typeof petState === 'object') {
-            store.set('petState', { ...petState, skinId: confirmedSkinId });
+            store.set('petState', { ...petState, skinId: targetSkinId });
           }
         }
+
+        confirmedSkinId = targetSkinId;
+        previewTargetSkinId = null;
 
         sendPomodoroState();
         trayManager.refreshTrayMenu();
