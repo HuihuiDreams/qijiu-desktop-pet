@@ -29,11 +29,16 @@ function init({
   const ipc = ipcMain || electronIpcMain;
   const storeManager = StoreManager || defaultStoreManager;
   const autoLaunchService = AutoLaunchService || defaultAutoLaunchService;
+  let petStateLoadFailed = false;
 
   ipc.handle('save-data', async (event, key, value) => {
     if (!isSenderMainWindow(event, windowManager?.mainWindow)) return false;
     if (!ALLOWED_SAVE_STORE_KEYS.includes(key)) {
       console.warn(`[Security] 拦截到非法的数据保存请求: ${key}`);
+      return false;
+    }
+    if (key === 'petState' && petStateLoadFailed) {
+      console.warn('[StorageIpc] 跳过 petState 写入：此前读取 petState 失败，避免覆盖现有存档');
       return false;
     }
     try {
@@ -69,8 +74,15 @@ function init({
     try {
       await storeManager.initStore();
       const store = storeManager.getStore();
-      return store ? store.get(key) : null;
+      if (!store) {
+        if (key === 'petState') petStateLoadFailed = true;
+        return null;
+      }
+      const value = store.get(key);
+      if (key === 'petState') petStateLoadFailed = false;
+      return value;
     } catch (error) {
+      if (key === 'petState') petStateLoadFailed = true;
       console.error('Load failed:', error);
       return null;
     }
