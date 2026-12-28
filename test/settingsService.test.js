@@ -165,11 +165,11 @@ function createSettingsServiceFixture(overrides = {}) {
       BREAK_REMINDER_TRAY_INTERVALS: [30, 45, 60, 90, 120],
       getBreakReminderEnabled: () => breakReminderState.enabled,
       getBreakReminderIntervalMinutes: () => breakReminderState.intervalMinutes,
-      updateBreakReminderSettings: (patch) => {
+      updateBreakReminderSettings: overrides.updateBreakReminderSettings || ((patch) => {
         breakReminderState = { ...breakReminderState, ...patch };
         calls.push(['updateBreakReminderSettings', patch]);
         return { success: true, settings: { ...breakReminderState, idleResetMinutes: 5 } };
-      },
+      }),
     },
     WindowAwarenessService: {
       isEnabled: () => windowAwarenessEnabled,
@@ -531,6 +531,94 @@ test('BreakReminderController.updateBreakReminderSettings validates intervals an
     Module._load = originalLoad;
     delete require.cache[controllerPath];
   }
+});
+
+test('BreakReminderController.updateBreakReminderSettings rolls back cleanly when store.set throws', () => {
+  const initialSettings = { enabled: true, intervalMinutes: 60, idleResetMinutes: 14 };
+  const store = createFakeStore({
+    breakReminderSettings: initialSettings,
+  });
+  store.set = () => {
+    throw new Error('disk full');
+  };
+  let trayRefreshes = 0;
+  let settingsChangedCount = 0;
+  let releasedCount = 0;
+  const controllerPath = BREAK_REMINDER_CONTROLLER_PATH;
+  delete require.cache[controllerPath];
+  const originalLoad = Module._load;
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  Module._load = function mockLoader(request, parent, isMain) {
+    if (parent?.filename === controllerPath && request === 'electron') {
+      return {
+        ipcMain: { on: () => {} },
+        powerMonitor: { on: () => {}, getSystemIdleTime: () => 0, getSystemIdleState: () => 'active' },
+        screen: { getAllDisplays: () => [] },
+      };
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+
+  let controller;
+  try {
+    controller = require(controllerPath);
+    controller.init({
+      StoreManager: { getStore: () => store },
+      PetVisibilityService: { isPetCurrentlyHidden: () => false },
+      WindowAwarenessService: { getLastPayload: () => null },
+      windowManager: { mainWindow: createFakeWindow(1) },
+      trayManager: { refreshTrayMenu: () => { trayRefreshes += 1; } },
+      onSettingsChanged: () => { settingsChangedCount += 1; },
+      interruptionCoordinator: {
+        tryAcquire: () => true,
+        release: () => { releasedCount += 1; },
+      },
+    });
+
+    const result = controller.updateBreakReminderSettings({ enabled: false, intervalMinutes: 90 });
+    assert.deepEqual(result, {
+      success: false,
+      errorCode: 'INTERNAL_ERROR',
+      settings: initialSettings,
+    });
+    assert.equal(controller.getBreakReminderEnabled(), true);
+    assert.equal(controller.getBreakReminderIntervalMinutes(), 60);
+    assert.deepEqual(controller.getBreakReminderService().getSettings(), initialSettings);
+    assert.equal(trayRefreshes, 0);
+    assert.equal(settingsChangedCount, 0);
+    assert.equal(releasedCount, 0);
+  } finally {
+    controller?.getBreakReminderService()?.stop?.();
+    console.error = originalConsoleError;
+    Module._load = originalLoad;
+    delete require.cache[controllerPath];
+  }
+});
+
+test('SettingsService settings-set-break-reminder propagates INTERNAL_ERROR with unchanged snapshot', async () => {
+  const fixture = createSettingsServiceFixture({
+    breakReminderState: { enabled: true, intervalMinutes: 60 },
+    updateBreakReminderSettings: () => ({ success: false, errorCode: 'INTERNAL_ERROR' }),
+  });
+
+  const failed = await fixture.ipcMain.invoke('settings-set-break-reminder', fixture.settingsEvent, {
+    enabled: false,
+    intervalMinutes: 90,
+  });
+  assert.equal(failed.success, false);
+  assert.equal(failed.error.code, 'INTERNAL_ERROR');
+  assert.deepEqual(failed.error.details.snapshot.breakReminder, {
+    enabled: true,
+    intervalMinutes: 60,
+    allowedIntervals: [30, 45, 60, 90, 120],
+  });
+
+  const invalid = await fixture.ipcMain.invoke('settings-set-break-reminder', fixture.settingsEvent, {
+    intervalMinutes: 25,
+  });
+  assert.equal(invalid.success, false);
+  assert.equal(invalid.error.code, 'VALIDATION_ERROR');
 });
 
 test('AutoLaunchService exports isLoginItemPendingApproval and getAutoLaunchState()', () => {

@@ -270,7 +270,7 @@ function init(dependencies = {}) {
       });
       const snapshot = getSnapshot();
       if (!result?.success) {
-        return createIpcFailure('VALIDATION_ERROR', 'Failed to update break reminder settings', { snapshot });
+        return createIpcFailure(result?.errorCode || 'VALIDATION_ERROR', 'Failed to update break reminder settings', { snapshot });
       }
       return createIpcSuccess({ breakReminder: snapshot.breakReminder, snapshot });
     });

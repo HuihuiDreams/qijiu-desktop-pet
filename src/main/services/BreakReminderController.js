@@ -167,6 +167,24 @@ function updateBreakReminderSettings(patch = {}) {
     intervalMinutes: nextInterval,
   };
 
+  const store = deps.StoreManager?.getStore?.();
+  if (store && typeof store.set === 'function') {
+    try {
+      store.set(BREAK_REMINDER_STORE_KEY, nextSettings);
+    } catch (error) {
+      console.error('Failed to persist break reminder settings:', error);
+      return {
+        success: false,
+        errorCode: 'INTERNAL_ERROR',
+        settings: {
+          ...currentSettings,
+          enabled: breakReminderEnabled,
+          intervalMinutes: breakReminderIntervalMinutes,
+        },
+      };
+    }
+  }
+
   breakReminderEnabled = nextEnabled;
   breakReminderIntervalMinutes = nextInterval;
 
@@ -175,11 +193,6 @@ function updateBreakReminderSettings(patch = {}) {
   }
   if (!nextEnabled) {
     releaseReminderLease();
-  }
-
-  const store = deps.StoreManager?.getStore?.();
-  if (store && typeof store.set === 'function') {
-    store.set(BREAK_REMINDER_STORE_KEY, nextSettings);
   }
 
   deps.trayManager?.refreshTrayMenu?.();
