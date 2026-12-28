@@ -1203,6 +1203,9 @@ async function syncCommitsToCp({
       { cwd: repoRoot, authToken: env.GITHUB_TOKEN }
     );
   } catch (err) {
+    if (verifyOnly) {
+      throw new Error(`Failed to fetch ${remoteName}/${targetBranch} during --verify: ${err.message}`);
+    }
     console.warn(`Warning fetching ${remoteName}/${targetBranch}: ${err.message}`);
   }
 

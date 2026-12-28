@@ -1549,11 +1549,84 @@ test('Sync Main to Good Omens workflow and script suite', async (t) => {
     const pushPs1 = fs.readFileSync(path.join(repoRoot, 'push.ps1'), 'utf8');
 
     assert.match(pushSh, /npm run sync:cp -- --verify/);
+    assert.match(pushSh, /INPUT_COMMITS=""\s+AFTER_SHA=""\s+BEFORE_SHA=""\s+TARGET_BRANCH=""\s+SYNC_PUSH=false npm run sync:cp -- --verify/);
     assert.match(pushSh, /SYNC_PUSH=false npm run sync:cp -- --verify/);
 
     assert.match(pushPs1, /npm run sync:cp -- --verify/);
     assert.match(pushPs1, /\$env:SYNC_PUSH\s*=\s*"false"/);
     assert.match(pushPs1, /try\s*\{[\s\S]*\$env:SYNC_PUSH\s*=\s*"false"[\s\S]*\}\s*finally\s*\{[\s\S]*\$env:SYNC_PUSH\s*=\s*\$origSyncPush/);
+    for (const [envName, origVar] of [
+      ['INPUT_COMMITS', 'origInputCommits'],
+      ['AFTER_SHA', 'origAfterSha'],
+      ['BEFORE_SHA', 'origBeforeSha'],
+      ['TARGET_BRANCH', 'origTargetBranch'],
+    ]) {
+      assert.match(pushPs1, new RegExp(`\\$${origVar}\\s*=\\s*\\$env:${envName}`));
+      assert.match(pushPs1, new RegExp(`try\\s*\\{[\\s\\S]*\\$env:${envName}\\s*=\\s*""[\\s\\S]*\\}\\s*finally\\s*\\{[\\s\\S]*\\$env:${envName}\\s*=\\s*\\$${origVar}`));
+    }
+  });
+
+  await t.test('syncCommitsToCp fails fast on git fetch error during verifyOnly and warns during dryRun', async () => {
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-fetch-fail-'));
+    const bareRemote = path.join(tmpBase, 'remote.git');
+    const repo = path.join(tmpBase, 'local');
+
+    try {
+      git(tmpBase, ['init', '--bare', bareRemote]);
+      git(tmpBase, ['init', repo]);
+      git(repo, ['remote', 'add', 'origin', bareRemote]);
+
+      fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(repo, 'src', 'app.js'), 'module.exports = 1;\n');
+      git(repo, ['add', '.']);
+      git(repo, ['commit', '-m', 'chore: base']);
+      git(repo, ['branch', '-M', 'main']);
+      git(repo, ['push', '-u', 'origin', 'main']);
+      git(repo, ['push', 'origin', 'main:cp/crowley-aziraphale']);
+      git(repo, ['fetch', 'origin', 'cp/crowley-aziraphale']);
+
+      // Make a new commit on main, then delete the bare remote so git fetch fails while local ref stays stale
+      fs.writeFileSync(path.join(repo, 'src', 'app.js'), 'module.exports = 2;\n');
+      git(repo, ['add', 'src/app.js']);
+      git(repo, ['commit', '-m', 'feat: update app']);
+      const headSha = git(repo, ['rev-parse', 'HEAD']);
+      fs.rmSync(bareRemote, { recursive: true, force: true });
+
+      await assert.rejects(
+        () => syncCommitsToCp({
+          repoRoot: repo,
+          targetBranch: 'cp/crowley-aziraphale',
+          manualCommitsArg: headSha,
+          verifyOnly: true,
+          testRunner: () => {},
+          installRunner: () => {},
+        }),
+        /Failed to fetch origin\/cp\/crowley-aziraphale during --verify/
+      );
+
+      const warnings = [];
+      const origWarn = console.warn;
+      console.warn = (msg) => warnings.push(String(msg));
+      let dryRunResult;
+      try {
+        dryRunResult = await syncCommitsToCp({
+          repoRoot: repo,
+          targetBranch: 'cp/crowley-aziraphale',
+          manualCommitsArg: headSha,
+          dryRun: true,
+          verifyOnly: false,
+          env: {},
+        });
+      } finally {
+        console.warn = origWarn;
+      }
+
+      assert.equal(warnings.some((w) => w.includes('Warning fetching origin/cp/crowley-aziraphale')), true);
+      assert.equal(dryRunResult.results.length, 1);
+      assert.equal(dryRunResult.results[0].status, '🔍 Dry-Run 通过');
+    } finally {
+      fs.rmSync(tmpBase, { recursive: true, force: true });
+    }
   });
 
   await t.test('verifyOnly: true executes cherry-pick and tests in isolated worktree without pushing to remote', async () => {

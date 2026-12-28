@@ -134,6 +134,59 @@ test('push.sh commits tracked changes and explicitly staged new files only', { s
   }
 });
 
+test('push.sh clears sync override env vars and forces SYNC_PUSH=false during --verify', { skip: process.platform === 'win32' }, () => {
+  const repo = createScratchRepo();
+  const stubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'deskpet-push-npm-stub-'));
+  const logFile = path.join(stubDir, 'npm.log');
+  try {
+    fs.writeFileSync(
+      path.join(stubDir, 'npm'),
+      [
+        '#!/bin/sh',
+        'printf \'ARGS=%s\\n\' "$*" > "$NPM_STUB_LOG"',
+        'printf \'SYNC_PUSH=<%s>\\n\' "$SYNC_PUSH" >> "$NPM_STUB_LOG"',
+        'printf \'INPUT_COMMITS=<%s>\\n\' "$INPUT_COMMITS" >> "$NPM_STUB_LOG"',
+        'printf \'AFTER_SHA=<%s>\\n\' "$AFTER_SHA" >> "$NPM_STUB_LOG"',
+        'printf \'BEFORE_SHA=<%s>\\n\' "$BEFORE_SHA" >> "$NPM_STUB_LOG"',
+        'printf \'TARGET_BRANCH=<%s>\\n\' "$TARGET_BRANCH" >> "$NPM_STUB_LOG"',
+        'exit 1',
+      ].join('\n') + '\n',
+      { mode: 0o755 }
+    );
+
+    const env = {
+      ...process.env,
+      PATH: `${stubDir}${path.delimiter}${getEditorStubDir()}${path.delimiter}${process.env.PATH}`,
+      NPM_STUB_LOG: logFile,
+      INPUT_COMMITS: 'abc',
+      AFTER_SHA: 'def',
+      BEFORE_SHA: 'ghi',
+      TARGET_BRANCH: 'other',
+      SYNC_PUSH: 'true',
+    };
+    delete env.SKIP_SYNC_CHECK;
+
+    const result = spawnSync('bash', [path.join(ROOT, 'push.sh'), 'test: verify env'], {
+      cwd: repo,
+      encoding: 'utf8',
+      env,
+    });
+
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    const recorded = fs.readFileSync(logFile, 'utf8');
+    assert.match(recorded, /^ARGS=run sync:cp -- --verify$/m);
+    assert.match(recorded, /^SYNC_PUSH=<false>$/m);
+    assert.match(recorded, /^INPUT_COMMITS=<>$/m);
+    assert.match(recorded, /^AFTER_SHA=<>$/m);
+    assert.match(recorded, /^BEFORE_SHA=<>$/m);
+    assert.match(recorded, /^TARGET_BRANCH=<>$/m);
+    assert.equal(git(repo, ['rev-list', '--count', 'HEAD']).trim(), '1', 'failed preflight should roll back local commit');
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+    fs.rmSync(stubDir, { recursive: true, force: true });
+  }
+});
+
 test('push.ps1 stages tracked changes only and blocks on untracked files', () => {
   const source = fs.readFileSync(path.join(ROOT, 'push.ps1'), 'utf8');
   assert.doesNotMatch(source, /^git add \.$/m);
@@ -141,6 +194,15 @@ test('push.ps1 stages tracked changes only and blocks on untracked files', () =>
   assert.match(source, /\$currentBranch -ne "main"/);
   assert.match(source, /\(\?m\)\^\.\. CHANGELOG\\\.md\$/);
   assert.match(source, /\$OutputEncoding = \[System\.Text\.UTF8Encoding\]::new\(\$false\)\s*\n\$commitMessage \| git commit -F -/);
+  for (const [envName, origVar] of [
+    ['INPUT_COMMITS', 'origInputCommits'],
+    ['AFTER_SHA', 'origAfterSha'],
+    ['BEFORE_SHA', 'origBeforeSha'],
+    ['TARGET_BRANCH', 'origTargetBranch'],
+  ]) {
+    assert.match(source, new RegExp(`\\$${origVar}\\s*=\\s*\\$env:${envName}`));
+    assert.match(source, new RegExp(`try\\s*\\{[\\s\\S]*\\$env:${envName}\\s*=\\s*""[\\s\\S]*\\}\\s*finally\\s*\\{[\\s\\S]*\\$env:${envName}\\s*=\\s*\\$${origVar}`));
+  }
 });
 
 test('push.ps1 keeps Chinese text and quotes in the commit message', { skip: process.platform !== 'win32' }, () => {

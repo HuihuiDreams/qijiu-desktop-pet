@@ -80,11 +80,23 @@ if (-not $env:SKIP_SYNC_CHECK -and $currentBranch -eq "main") {
     Write-Host "Running Good Omens sync preflight (npm run sync:cp -- --verify)..." -ForegroundColor Cyan
     $npmCmd = if (Get-Command "npm.cmd" -ErrorAction SilentlyContinue) { "npm.cmd" } else { "npm" }
     $origSyncPush = $env:SYNC_PUSH
+    $origInputCommits = $env:INPUT_COMMITS
+    $origAfterSha = $env:AFTER_SHA
+    $origBeforeSha = $env:BEFORE_SHA
+    $origTargetBranch = $env:TARGET_BRANCH
     try {
+        $env:INPUT_COMMITS = ""
+        $env:AFTER_SHA = ""
+        $env:BEFORE_SHA = ""
+        $env:TARGET_BRANCH = ""
         $env:SYNC_PUSH = "false"
         & $npmCmd run sync:cp -- --verify
     } finally {
         $env:SYNC_PUSH = $origSyncPush
+        $env:INPUT_COMMITS = $origInputCommits
+        $env:AFTER_SHA = $origAfterSha
+        $env:BEFORE_SHA = $origBeforeSha
+        $env:TARGET_BRANCH = $origTargetBranch
     }
     if ($LASTEXITCODE -ne 0) {
         Write-Host "==========================================" -ForegroundColor Red
