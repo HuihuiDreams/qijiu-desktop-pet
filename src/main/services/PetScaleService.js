@@ -37,11 +37,20 @@ function createPetScaleService(dependencies = {}, options = {}) {
     const target = percent !== undefined
       ? normalizePetScalePercent(percent)
       : (localPreview ?? localCommitted);
+    const hadPreview = localPreview !== null;
+    if (store && typeof store.set === 'function') {
+      try {
+        store.set(PET_SCALE_STORE_KEY, target);
+      } catch (error) {
+        if (hadPreview) {
+          localPreview = null;
+          broadcast(localCommitted);
+        }
+        throw error;
+      }
+    }
     localCommitted = target;
     localPreview = null;
-    if (store && typeof store.set === 'function') {
-      store.set(PET_SCALE_STORE_KEY, localCommitted);
-    }
     broadcast(localCommitted);
     serviceDeps.onScaleChanged?.(localCommitted);
     return localCommitted;
@@ -57,7 +66,15 @@ function createPetScaleService(dependencies = {}, options = {}) {
       return normalized;
     },
     confirm,
-    flushPreview: () => (localPreview !== null ? confirm() : localCommitted),
+    flushPreview: () => {
+      if (localPreview === null) return localCommitted;
+      try {
+        return confirm();
+      } catch (error) {
+        console.error('Failed to flush pet scale preview:', error);
+        return localCommitted;
+      }
+    },
   };
 }
 

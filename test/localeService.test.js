@@ -224,3 +224,68 @@ test('LocaleService detectLocale and loadInitialLocale normalize OS locales and 
     storedInvalid.cleanup();
   }
 });
+
+test('LocaleService.changeLocale keeps previous locale and suppresses notifications when persistence fails', async () => {
+  const fixture = loadLocaleServiceFixture({ initialStore: { [LOCALE_KEY]: 'zh' } });
+  const origError = console.error;
+  console.error = () => {};
+
+  try {
+    fixture.LocaleService.loadInitialLocale();
+    const { ipcMain, store, windows, LocaleService } = fixture;
+    const origSet = store.set;
+    store.set = () => { throw new Error('disk full'); };
+
+    const setRes = await ipcMain.invoke('set-locale', { sender: windows.mainWindow.webContents }, 'en');
+    assert.deepEqual(setRes, { success: false });
+    assert.equal(LocaleService.getCurrentLocale(), 'zh');
+    assert.equal(store.get(LOCALE_KEY), 'zh');
+    assert.equal(fixture.getTrayRefreshes(), 0);
+    assert.deepEqual(fixture.skinSelectorCalls, []);
+    assert.deepEqual(fixture.onLocaleChangedCalls, []);
+    for (const win of [windows.mainWindow, windows.statusWindow, windows.pomodoroWindow, windows.skinSelectorWindow, windows.settingsWindow]) {
+      assert.equal(win.sentMessages.length, 0);
+    }
+
+    // initStore rejection also keeps state intact
+    store.set = origSet;
+    LocaleService.init({
+      ipcMain,
+      app: { getLocale: () => 'zh-CN' },
+      StoreManager: {
+        initStore: async () => { throw new Error('store init failed'); },
+        getStore: () => store,
+      },
+      windowManager: fixture.windowManager,
+      trayManager: { refreshTrayMenu: () => { throw new Error('must not refresh tray'); } },
+      skinSelectorWindowModule: { sendSkinSelectorData: () => { throw new Error('must not notify selector'); } },
+      onLocaleChanged: () => { throw new Error('must not invoke onLocaleChanged'); },
+    });
+    assert.deepEqual(await LocaleService.changeLocale('ja'), { success: false });
+    assert.equal(LocaleService.getCurrentLocale(), 'zh');
+    assert.equal(store.get(LOCALE_KEY), 'zh');
+
+    // Retry succeeds after store recovers
+    LocaleService.init({
+      ipcMain,
+      app: { getLocale: () => 'zh-CN' },
+      StoreManager: {
+        initStore: async () => {},
+        getStore: () => store,
+      },
+      windowManager: fixture.windowManager,
+      trayManager: { refreshTrayMenu: () => {} },
+      skinSelectorWindowModule: { sendSkinSelectorData: (opts) => fixture.skinSelectorCalls.push(opts) },
+      onLocaleChanged: (lang) => fixture.onLocaleChangedCalls.push(lang),
+    });
+    const okRes = await LocaleService.changeLocale('ja');
+    assert.deepEqual(okRes, { success: true, locale: 'ja' });
+    assert.equal(LocaleService.getCurrentLocale(), 'ja');
+    assert.equal(store.get(LOCALE_KEY), 'ja');
+    assert.deepEqual(fixture.skinSelectorCalls, [{ resetSelection: false }]);
+    assert.deepEqual(fixture.onLocaleChangedCalls, ['ja']);
+  } finally {
+    console.error = origError;
+    fixture.cleanup();
+  }
+});
