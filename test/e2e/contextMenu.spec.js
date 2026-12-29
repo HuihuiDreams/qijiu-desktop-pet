@@ -32,12 +32,12 @@ test.describe('context menu', () => {
   });
 
   test('right-clicking a pet shows the context menu', async () => {
+    await appWindow.waitForSelector('#pet-stage .pet', { state: 'attached', timeout: 10000 });
     // Trigger contextmenu on a .pet element directly.
     // The listener in app.js is bound to pet.element (div.pet), not the stage,
     // so we must dispatch on the .pet child — events bubble up, not down.
     await appWindow.evaluate(() => {
       const petEl = document.querySelector('#pet-stage .pet');
-      if (!petEl) return; // pets may not have rendered yet
       const rect = petEl.getBoundingClientRect();
       petEl.dispatchEvent(new MouseEvent('contextmenu', {
         bubbles: true,
@@ -58,9 +58,9 @@ test.describe('context menu', () => {
 
 
   test('context menu contains expected action items', async () => {
+    await appWindow.waitForSelector('#pet-stage .pet', { state: 'attached', timeout: 10000 });
     await appWindow.evaluate(() => {
       const petEl = document.querySelector('#pet-stage .pet');
-      if (!petEl) return;
       const rect = petEl.getBoundingClientRect();
       petEl.dispatchEvent(new MouseEvent('contextmenu', {
         bubbles: true,

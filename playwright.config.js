@@ -6,7 +6,7 @@ module.exports = defineConfig({
   timeout: 40000,
   retries: 0,
   workers: 1, // Electron E2E tests must run serially
-  reporter: [['list']],
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     electronExecutable: electronPath,
   },
