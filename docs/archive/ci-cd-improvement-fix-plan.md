@@ -1,6 +1,6 @@
 # CI/CD 审核分批修复计划
 
-> **状态**：Open — 待按 Batch 逐批执行（完成后勾选下方进度清单，全部收口并验证后归档）
+> **状态**：Done & Archived — Batch 1–9 全部完成并验证，于 2026-12-30 归档至 `docs/archive/ci-cd-improvement-fix-plan.md`
 > **基线**：`main` @ `c26b3a4`（v0.12.2，2026-12-29）
 > **覆盖统计**：原始 9 条（含 4 处子项，共 13 个细项）→ 纳入修复 9 项（`#1` 核心、`#2`、`#3`、`#4`、`#5`、`#6a`、`#6b`、`#7`、`#8`） / 合并去重 0 项 / 已拍板选项与暂缓或排除 4 项（`#1` 延伸选 A、`#6c` 选 A、`#9a` 暂缓、`#9b` 排除）
 > **分级说明**：`[高]/[中]/[低]` 仅用于排优先级与取舍，不作为分组依据。
@@ -16,7 +16,7 @@
 - [x] Batch 6：Playwright CI HTML 报告、Electron 失败窗口截图采集与无托盘 E2E CI 扩面
 - [x] Batch 7：Dependabot 增补 `github-actions` 生态
 - [x] Batch 8：`main` 规范文档、`docs/structure.md` 与 `CHANGELOG.md` 收口
-- [ ] Batch 9：`cp/crowley-aziraphale` 分支工作流最小权限、E2E 脚本与测试加固对齐
+- [x] Batch 9：`cp/crowley-aziraphale` 分支工作流最小权限、E2E 脚本与测试加固对齐
 
 ## 执行总览
 

@@ -463,6 +463,10 @@ test('Sync Main to Good Omens workflow and script suite', async (t) => {
       MAIN_ONLY_WORKING_DOC_FILES.has('docs/plan/ci-cd-improvement-fix-plan.md'),
       true
     );
+    assert.equal(
+      MAIN_ONLY_WORKING_DOC_FILES.has('docs/archive/ci-cd-improvement-fix-plan.md'),
+      true
+    );
     const ciCdPlanOnly = classifyCommitHeuristic({
       subject: 'docs: update CI/CD improvement fix plan',
       body: '',
@@ -470,6 +474,13 @@ test('Sync Main to Good Omens workflow and script suite', async (t) => {
     });
     assert.equal(ciCdPlanOnly.applicable, false);
     assert.equal(ciCdPlanOnly.category, 'sync-infrastructure');
+    const ciCdArchiveOnly = classifyCommitHeuristic({
+      subject: 'docs: archive CI/CD improvement fix plan',
+      body: '',
+      files: ['docs/archive/ci-cd-improvement-fix-plan.md', 'CHANGELOG.md'],
+    });
+    assert.equal(ciCdArchiveOnly.applicable, false);
+    assert.equal(ciCdArchiveOnly.category, 'sync-infrastructure');
   });
 
   await t.test('createSanitizedChildEnv strips sensitive tokens from child process environments', () => {
