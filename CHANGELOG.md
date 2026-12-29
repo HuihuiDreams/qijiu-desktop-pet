@@ -8,6 +8,7 @@
 ### Added
 
 - **2026-12-24 全仓库代码审核分阶段修复计划 (`2026-12-24 Code Review Remediation Plan`)**：新增 [docs/plan/code-review-remediation-2026-12-24-plan.md](docs/plan/code-review-remediation-2026-12-24-plan.md)（Phase 0–3 复核精简版与跨平台实机验证清单），并将其登记入 `scripts/sync-to-cp.js` 的 `MAIN_ONLY_WORKING_DOC_FILES`（补充 `test/syncToCp.test.js` 断言），避免后续按原子提交勾选修复进度时在 `cp/crowley-aziraphale` 产生挑拣冲突（[ADR-049](docs/decisions/ADR-049-main-to-cp-auto-sync.md)）。
+- **CI/CD 审核分批修复计划 (`CI/CD Improvement Fix Plan`)**：新增 [docs/plan/ci-cd-improvement-fix-plan.md](docs/plan/ci-cd-improvement-fix-plan.md)（Batch 1–9 及已确认的 `#1` 选 A、`#6c` 选 A、`#9a` 暂缓、`#9b` 排除决策），并将其登记入 `scripts/sync-to-cp.js` 的 `MAIN_ONLY_WORKING_DOC_FILES`（补充 `test/syncToCp.test.js` 断言），避免后续逐批勾选进度时在 `cp/crowley-aziraphale` 产生挑拣冲突（[ADR-049](docs/decisions/ADR-049-main-to-cp-auto-sync.md)）。
 
 ### Changed
 

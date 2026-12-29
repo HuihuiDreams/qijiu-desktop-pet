@@ -53,6 +53,7 @@ const MAIN_ONLY_WORKING_DOC_FILES = new Set([
   'docs/archive/code-review-remediation-2026-12-plan.md',
   'docs/archive/internal-module-boundaries-plan.md',
   'docs/plan/code-review-remediation-2026-12-24-plan.md',
+  'docs/plan/ci-cd-improvement-fix-plan.md',
 ]);
 
 // Conflicts in maintained Markdown docs and the root agent guidance files (which describe each
