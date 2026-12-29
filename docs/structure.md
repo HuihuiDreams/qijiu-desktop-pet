@@ -116,10 +116,11 @@ qijiu-desktop-pet/
 |-- .agents/skills/desktop-pet-maintenance/SKILL.md  # 项目级维护与验证技能
 |-- .agents/skills/skin-asset-pipeline/SKILL.md      # 皮肤素材处理与图片转换流水线技能
 |-- .agents/skills/release-and-packaging/SKILL.md    # 发布打包与签名合规流水线技能
-|-- .github/dependabot.yml              # Dependabot 依赖更新配置：每周一定时检测 npm 依赖并提 PR，无自动合并
+|-- .github/dependabot.yml              # Dependabot 依赖更新配置：每周一检测 npm 与 github-actions 依赖（按组提 PR，不含 npm 专属 versioning-strategy），无自动合并
 |-- .github/workflows/                 # GitHub Actions 自动化工作流
-|   ├─ build-installer.yml             # Windows NSIS & macOS DMG/ZIP 安装包构建与草稿发布
-|   ├─ release-preflight.yml           # 发布前置检查（单元/集成测试、核心 E2E、audit、包内容与元数据验证）
+|   ├─ build-installer.yml             # Windows NSIS & macOS DMG/ZIP 安装包构建与草稿发布（固定串行组、零 npm ci 元数据校验与自动 Release Notes、tag 解引用防呆、标准 SHA256SUMS）
+|   ├─ ci.yml                          # main 推送与全路径 PR 轻量 CI（check-syntax、check:adrs、npm test、npm audit）
+|   ├─ release-preflight.yml           # 发布前置检查（超时/并发控制、本地 tag 检查、单元/集成测试、7 个无托盘 E2E 与失败 artifact、audit、包内容与元数据验证）
 |   └─ sync-to-cp.yml                  # main → cp/crowley-aziraphale 自动 cherry-pick 同步流水线
 ├─ .gitattributes / .gitignore         # 跨平台 LF 换行约定与本地临时/构建/密钥忽略规则
 ├─ .vscode/settings.json               # VS Code 编辑器工作区配置
@@ -176,7 +177,7 @@ qijiu-desktop-pet/
 ├─ meetingDetector.js                   # 会议自动隐藏检测：已知会议进程 + UDP 端点数量轮询与防抖状态机
 ├─ weatherSyncService.js                # 天气感知与时空同步服务主进程：网络请求、缓存、节流和降级
 ├─ package.json                         # npm 脚本、Electron Builder 配置、依赖声明
-├─ playwright.config.js               # Playwright 配置：E2E 目录 test/e2e，串行运行 Electron 用例
+├─ playwright.config.js               # Playwright 配置：E2E 目录 test/e2e，串行运行 Electron 用例，CI 下附加 html 报告（open: never）
 ├─ package-lock.json                    # npm 锁文件
 ├─ AGENTS.md / .geminirules             # 各 Agent 工具读取的项目指令（Codex、Gemini；本地 CLAUDE.md 被 gitignore，不入库）
 ├─ CHANGELOG.md                         # 版本变更记录
@@ -187,13 +188,16 @@ qijiu-desktop-pet/
 ├─ scripts/                             # 项目自动化脚本：npm 命令、打包发布钩子和维护检查
 │  ├─ afterPack.js                      # Electron Builder 打包后处理
 │  ├─ check_adrs.js                     # ADR 格式检查脚本（`npm run check:adrs`；有 ADR 缺少必需章节时退出码为 1，`test/check_adrs.test.js` 对全部 ADR 做同样的检查）
+│  ├─ check-syntax.js                   # 零依赖全仓 JS 语法预检脚本（扫描根目录及 src/scripts/tools/test 下 .js 并执行 `node --check`，由 `ci.yml` 调用）
 │  ├─ convert_images.js                 # 图片转换维护脚本
 │  ├─ protect-assets.js                 # 皮肤资源加密维护脚本
+│  ├─ release-metadata.js               # 零依赖发布元数据校验（SemVer / package.json / package-lock.json / CHANGELOG，支持 `--tag-prefix`）、Release Notes 提取与标准 `SHA256SUMS` 生成脚本
 │  ├─ run-tests.js                      # 单元、行为与集成测试统一运行入口 (npm test)
 │  ├─ run-integration-tests.js          # 跨模块集成测试独立运行入口 (npm run test:integration)
 │  ├─ sync-to-cp.js                     # 沿 main 第一父提交评估并同步完整合并结果，安装目标锁文件依赖并测试；支持纯锁文件冲突自动重生成，`docs/**/*.md`、`AGENTS.md`、`.geminirules` 冲突保留目标分支版本（若仅余 `CHANGELOG.md` 则整条跳过而不写入日志），其余冲突停止批次并从锚点重试（ADR-049）
 │  ├─ set-win-icon.ps1                  # Windows 图标处理脚本
-│  ├─ verify-package-contents.js        # 打包后扫描 app.asar 是否混入禁止路径（如 .agents、.claude、.kiro、.vscode、.skillopt-sleep、AGENTS.md、backups、dist-update-test、output、security-scans、test-results、__pycache__、.env*、证书/私钥文件）或皮肤目录明文 WebP（`src/assets/<skin>/**/*.webp`），`npm run verify:package` 调用
+│  ├─ verify-macos-executable.js        # 可复用 macOS `.app` 包名、`CFBundleExecutable`、可执行权限与旧执行文件残留校验脚本（支持自定义 `--app-name` / `--legacy-name`）
+│  ├─ verify-package-contents.js        # 打包后扫描 app.asar 是否混入禁止路径（如 .agents、.claude、.kiro、.vscode、.skillopt-sleep、AGENTS.md、backups、dist-update-test、output、playwright-report、security-scans、test-results、__pycache__、.env*、证书/私钥文件）或皮肤目录明文 WebP（`src/assets/<skin>/**/*.webp`），`npm run verify:package` 调用
 │  └─ verify-signatures.ps1             # 签名/可执行文件校验
 ├─ src/
 │  ├─ index.html                        # 主宠物窗口 HTML

@@ -15,7 +15,7 @@
 - [x] Batch 5：`playwright-report/` 打包隔离防线与 `.gitignore` 收口
 - [x] Batch 6：Playwright CI HTML 报告、Electron 失败窗口截图采集与无托盘 E2E CI 扩面
 - [x] Batch 7：Dependabot 增补 `github-actions` 生态
-- [ ] Batch 8：`main` 规范文档、`docs/structure.md` 与 `CHANGELOG.md` 收口
+- [x] Batch 8：`main` 规范文档、`docs/structure.md` 与 `CHANGELOG.md` 收口
 - [ ] Batch 9：`cp/crowley-aziraphale` 分支工作流最小权限、E2E 脚本与测试加固对齐
 
 ## 执行总览

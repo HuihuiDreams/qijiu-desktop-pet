@@ -166,7 +166,9 @@ macOS / Linux / WSL 在 Bash 中运行：
 4. 检查两个平台的产物、安装启动与发布说明，然后手动发布 Release。
 5. 发布后在真实安装包中验证更新路径。
 
-实现依据为 [Release Preflight](../.github/workflows/release-preflight.yml)、[Build Installers](../.github/workflows/build-installer.yml) 与 [package.json](../package.json)。本地提交推送遵循本文前面的流程。
+实现依据为 [CI](../.github/workflows/ci.yml)、[Release Preflight](../.github/workflows/release-preflight.yml)、[Build Installers](../.github/workflows/build-installer.yml) 与 [package.json](../package.json)。本地提交推送遵循本文前面的流程。
+
+日常直推 `main` 及所有针对 `main` 的 PR（不设路径过滤，确保文档断链与 ADR 结构必检）会触发只读轻量工作流 `CI`（`ubuntu-latest`，`timeout-minutes: 10`，PR 并发组可取消而 `main` 推送不取消），依次运行 `npm ci`、`node scripts/check-syntax.js`、`npm run check:adrs`、`npm test` 与 `npm audit --omit=dev --audit-level=high`。
 
 ### 1. 准备版本改动
 
@@ -200,9 +202,9 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --dir --publish nev
 npm run verify:package
 ```
 
-直接调用 `npx electron-builder` 不会执行 npm 的 `prebuild`，因此必须先生成受保护皮肤资源。`verify:package` 在构建后检查 `dist/**/app.asar`，拒绝将内部指引/工作目录、皮肤子目录明文 WebP/PNG 及敏感/证书或临时文件打入应用，并校验 `protected-assets/manifest.json` 存在；它不替代下载完整性或代码签名验证。
+直接调用 `npx electron-builder` 不会执行 npm 的 `prebuild`，因此必须先生成受保护皮肤资源。`verify:package` 在构建后检查 `dist/**/app.asar`，拒绝将内部指引/工作目录、`playwright-report/`、`test-results/`、皮肤子目录明文 WebP/PNG 及敏感/证书或临时文件打入应用，并校验 `protected-assets/manifest.json` 存在；它不替代下载完整性或代码签名验证。
 
-macOS 打包后需要确认 `.app` 包内真实可执行文件名仍是 `DeskPet`，并且 `CFBundleExecutable` 也是 `DeskPet`。CI 会自动做这项检查；本地若改动了 `package.json`、`scripts/afterPack.js` 或 macOS 打包配置，也应手动确认。
+macOS 打包后需要确认 `.app` 包内真实可执行文件名仍是 `DeskPet`，并且 `CFBundleExecutable` 也是 `DeskPet`。CI 通过 `node scripts/verify-macos-executable.js` 自动做这项检查；本地若改动了 `package.json`、`scripts/afterPack.js` 或 macOS 打包配置，也应手动确认。
 
 ### 3. 运行 Release Preflight
 
@@ -210,17 +212,17 @@ macOS 打包后需要确认 `.app` 包内真实可执行文件名仍是 `DeskPet
 
 * `version`: 填目标版本，可写 `0.8.4` 或 `v0.8.4`；`sync-version` 与 `Validate release metadata` 都只裁剪首尾空白，含内部空格的输入会被拒绝。
 
-这个 workflow 也会在相关 pull request 上自动运行。手动运行时，它会验证：
+这个 workflow 也会在相关 pull request 上自动运行。手动运行时，它会通过 `scripts/release-metadata.js` 验证：
 
-* 输入版本是否为 `X.Y.Z` 或 `vX.Y.Z`（不接受预发布或构建元数据），以及 `package.json` 是否匹配；不一致时由独立的 `sync-version` 作业同步两个版本文件并推送版本提交，Windows 预检作业随后检出分支最新提交并再次确认版本一致。
-* `CHANGELOG.md` 是否包含目标版本段落。
-* 目标 GitHub tag 是否已经存在。
+* 输入版本是否为 `X.Y.Z` 或 `vX.Y.Z`（不接受预发布或构建元数据），以及 `package.json` 与 `package-lock.json` 是否匹配；不一致时由独立的 `sync-version` 作业同步两个版本文件并推送版本提交，Windows 预检作业随后检出分支最新提交并再次确认版本一致。
+* `CHANGELOG.md` 是否存在对应 `## [X.Y.Z]` 标题且内容非空。
+* 目标 GitHub tag 是否已存在于本地拉取的 tags 中（`preflight` 使用 `fetch-tags: true` + `persist-credentials: false`，经 `git rev-parse -q --verify` 本地校验，不再依赖无凭据 `git ls-remote`）。
 * 根目录三份 `readme*.txt` 是否存在。
 * Windows 签名 secrets 是否存在；缺失时只提示将发布未签名 Windows 安装包。
-* Windows 单元与集成测试（`npm test`）、核心 Electron E2E（`npm run test:e2e:ci`）、生产依赖安全审计、受保护皮肤资源生成、未签名 `--dir` smoke build 和包内容检查。
-* macOS 单元与集成测试（`npm test`）、核心 Electron E2E（`npm run test:e2e:ci`）、生产依赖安全审计、受保护皮肤资源生成、未签名 `--dir` smoke build、包内容检查，以及 `DeskPet` 包内可执行文件元数据检查。
+* Windows 单元与集成测试（`npm test`）、7 个无托盘 Electron E2E（`npm run test:e2e:ci`：含 `startup`、`settingsWindow`、`ipcIsolation`、`font`、`pomodoroWindow`、`contextMenu`、`breakReminder`；失败时自动上传 `test-results/` 与 `playwright-report/` 作为 artifact）、生产依赖安全审计、受保护皮肤资源生成、未签名 `--dir` smoke build 和包内容检查。
+* macOS 单元与集成测试（`npm test`）、同上 7 个无托盘 Electron E2E（失败时自动上传 artifact）、生产依赖安全审计、受保护皮肤资源生成、未签名 `--dir` smoke build、包内容检查，以及通过 `node scripts/verify-macos-executable.js` 检查 `DeskPet` 可执行文件元数据。
 
-工作流默认令牌为只读（`contents: read`），只有仅在手动运行时才会执行的 `sync-version` 作业声明了 `contents: write`，因此 pull request 触发的 `npm ci`、测试和构建脚本拿不到可写令牌。
+工作流默认令牌为只读（`contents: read`），只有仅在手动运行时才会执行的 `sync-version` 作业声明了 `contents: write`，因此 pull request 触发的 `npm ci`、测试和构建脚本拿不到可写令牌。并发组按事件与分支隔离（`pull_request` 允许取消旧运行，`workflow_dispatch` 不取消以防中断 `sync-version` 推送），作业超时设为 `sync-version` 10 分钟、双平台预检各 25 分钟。
 
 版本、日志与 tag 的元数据检查仅在手动运行时执行；两个平台的构建检查也会在匹配路径的 pull request 上运行。若预检生成了新提交，应同步本地与所选分支，并针对同步后的提交重新运行预检，再启动正式构建。`Build Installers` 没有强制依赖预检；两个平台的构建 job 会在打包前自行运行 `npm test`（已涵盖集成测试），但不运行 E2E、安全审计等其余预检项，因此仍需自行确认预检覆盖的是将要发布的源码。
 
@@ -230,20 +232,20 @@ macOS 打包后需要确认 `.app` 包内真实可执行文件名仍是 `DeskPet
 
 * `version`: 填同一个版本，可写 `0.8.4` 或 `v0.8.4`，解析规则与 `Release Preflight` 相同（只裁剪首尾空白，单次剥离 `v` 前缀）。
 
-手动运行时，workflow 会先执行 `create-release-tag`，由其中的 `Resolve release tag` 步骤统一解析版本并以作业输出 `tag` 交给两个平台的构建 job（手动运行只读 `version` 输入，即使在 tag 上运行也不会把 tag 名当作版本；tag 推送触发时同一步骤直接校验推送的 tag 名）：
+手动运行时，workflow 会先执行 `create-release-tag`（仓库级固定串行并发组 `build-installers`，`cancel-in-progress: false`，超时 10 分钟；双平台构建各 35 分钟），由其中的 `Resolve release tag` 步骤统一解析版本并以作业输出 `tag` 交给两个平台的构建 job（手动运行只读 `version` 输入，即使在 tag 上运行也不会把 tag 名当作版本；tag 推送触发时同一步骤直接校验推送的 tag 名）。两种触发方式都会在不执行 `npm ci` 的前提下调用 `node scripts/release-metadata.js --version "${RELEASE_TAG}" --check-lockfile --write-notes "${RUNNER_TEMP}/release-notes.md"`，强制校验 `package.json`、`package-lock.json` 与 `CHANGELOG.md` 一致并提取 Release Notes，然后统一创建草稿 Release（若已存在则保留原状态）：
 
-* 要求输入版本与 `package.json` 的 `version` 对应。
+* 要求输入版本与 `package.json`、`package-lock.json` 的 `version` 及 `CHANGELOG.md` 段落对应。
 * 如果 `vX.Y.Z` tag 不存在，会在当前提交上创建并推送。
-* 如果 tag 已存在，会复用已有 tag，两个平台的构建 job 会检出该 tag；不会将 tag 移到本次所选提交。运行前必须确认 tag 指向预检通过的源码。
+* 如果远端 tag 已存在，会先 `git fetch` 并通过 `^{commit}` 解引用比对 commit SHA；若与当前 `HEAD` 不一致则立即失败退出，避免静默构建旧代码。
 
 随后 workflow 会同时构建：
 
 * Windows NSIS 安装包。
 * macOS DMG 和 ZIP。
 
-直接推送 `v*` tag 也可以触发同一套构建 job。
+直接推送 `v*` tag 也可以触发同一套校验与构建 job。
 
-两个平台都在 `npm ci` 后先运行单元测试与集成测试（任一失败即中止，不产出安装包），再生成受保护皮肤资源，以 `--publish never` 构建，再检查包内容。随后通过 `gh release upload --clobber` 上传资产；Release 不存在时创建草稿，已存在时保留其原状态，同名资产会被覆盖。重新运行已公开版本的构建前，应确认是否确实需要替换资产。
+两个平台都在 `npm ci` 后先运行单元测试与集成测试（任一失败即中止，不产出安装包），再生成受保护皮肤资源，以 `--publish never` 构建，再检查包内容（macOS 额外调用 `node scripts/verify-macos-executable.js`）。构建完成后，双平台各自通过 `node scripts/release-metadata.js --write-sha256` 生成标准 `sha256sum -c` 兼容的 `SHA256SUMS-windows.txt` / `SHA256SUMS-macos.txt`，并通过 `gh release upload --clobber` 上传至 `create-release-tag` 创建的草稿 Release，同时归档入 workflow artifact（macOS artifact 同步包含 `dist/*.blockmap`）。同名资产会被覆盖；重新运行已公开版本的构建前，应确认是否确实需要替换资产。
 
 两个 job 全部成功后，在 GitHub Releases 中检查安装包、更新元数据、三语说明和发布说明。先从草稿下载产物验证安装与启动，再手动发布；工作流没有自动发布草稿的步骤。GitHub Actions 构件仅保留 7 天，正式分发使用 Release 资产。
 
@@ -261,6 +263,7 @@ Windows Release 资产应至少包含：
 * `desktop-pet-setup-<version>.exe`
 * `.blockmap`
 * `latest.yml`
+* `SHA256SUMS-windows.txt`
 * `readme_zh.txt`
 * `readme_en.txt`
 * `readme_ja.txt`
@@ -274,8 +277,9 @@ macOS Release 资产应至少包含：
 
 * `desktop-pet-setup-<version>-x64.dmg`
 * `desktop-pet-setup-<version>-arm64.dmg`
-* 对应架构的 `.zip`
+* 对应架构的 `.zip` 与 `.blockmap`
 * `latest-mac.yml`
+* `SHA256SUMS-macos.txt`
 * `readme_zh.txt`
 * `readme_en.txt`
 * `readme_ja.txt`
