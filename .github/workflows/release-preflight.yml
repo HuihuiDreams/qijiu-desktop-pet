@@ -17,9 +17,7 @@ on:
       - 'build/**'
       - 'scripts/**'
       - 'src/**'
-      - 'main.js'
-      - 'preload.js'
-      - 'updateManager.js'
+      - '*.js'
       - 'test/**'
 
 # 默认只读：pull_request 触发的作业会执行 npm ci / npm test / 构建脚本，
@@ -27,12 +25,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-preflight-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   sync-version:
     name: Sync package version
     # 仅手动触发时执行；pull_request 不进入这个可写作业
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
 
@@ -83,12 +86,15 @@ jobs:
     # pull_request 时 sync-version 会被跳过，仍需继续；它失败时则不再往下跑
     if: always() && (needs.sync-version.result == 'success' || needs.sync-version.result == 'skipped')
     runs-on: windows-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
           # 手动触发时取分支最新提交，以包含 sync-version 刚推送的版本号提交
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || '' }}
 
@@ -117,38 +123,25 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $inputVersion = if ($null -ne $env:INPUT_VERSION) { $env:INPUT_VERSION } else { '' }
-          $version = $inputVersion.Trim()
-          if ($version.StartsWith('go-v')) {
-            $version = $version.Substring(4)
-          } elseif ($version.StartsWith('v')) {
-            $version = $version.Substring(1)
+          node scripts/release-metadata.js --tag-prefix go-v --version "$env:INPUT_VERSION" --check-lockfile
+          if ($LASTEXITCODE -ne 0) {
+            throw "Release metadata validation failed."
           }
 
-          if ($version -notmatch '^\d+\.\d+\.\d+$') {
-            throw "Version must be SemVer without prerelease/build metadata, got '$inputVersion'."
-          }
-
-          # 版本号同步由 sync-version 作业完成并推送；这里确认检出的提交已包含它
-          $packageVersion = node -p "require('./package.json').version"
-          if ($packageVersion -ne $version) {
-            throw "package.json version '$packageVersion' does not match the requested version '$version' after sync-version."
-          }
-          Write-Host "Package versions match $version."
-
-          $changelog = Get-Content -LiteralPath CHANGELOG.md -Raw -Encoding UTF8
-          $expectedHeading = "## [go-v$version]"
-          $legacyHeading = "## [$version]"
-          if (-not ($changelog.Contains($expectedHeading) -or $changelog.Contains($legacyHeading))) {
-            throw "CHANGELOG.md is missing a '$expectedHeading' or '$legacyHeading' release section."
+          $version = node -e "process.stdout.write(require('./scripts/release-metadata').normalizeReleaseVersion(process.env.INPUT_VERSION, { tagPrefix: 'go-v' }))"
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($version)) {
+            throw "Failed to normalize release version '$env:INPUT_VERSION'."
           }
 
           $tag = "go-v$version"
-          $remoteTag = git ls-remote --tags origin "refs/tags/$tag"
-          if ([string]::IsNullOrWhiteSpace($remoteTag)) {
-            Write-Host "Tag $tag does not exist yet. Build Windows Installer will create it."
+          $existingTag = git tag --list "$tag"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to inspect local git tags for $tag."
+          }
+          if (-not [string]::IsNullOrWhiteSpace($existingTag)) {
+            Write-Host "Tag $tag already exists locally and can be reused by the release workflow."
           } else {
-            Write-Host "Tag $tag already exists and can be reused by the release workflow."
+            Write-Host "Tag $tag does not exist yet. Build Installers will create it."
           }
 
       - name: Detect signing mode
@@ -169,8 +162,19 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Run integration tests
-        run: npm run test:integration
+      - name: Run core Electron E2E tests
+        run: npm run test:e2e:ci
+
+      - name: Upload Windows E2E artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: preflight-e2e-artifacts-windows
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Security audit
         run: npm audit --omit=dev --audit-level=high
@@ -192,11 +196,13 @@ jobs:
     # 与 Windows 预检相同：pull_request 时 sync-version 被跳过仍需继续；它失败时则不再往下跑
     if: always() && (needs.sync-version.result == 'success' || needs.sync-version.result == 'skipped')
     runs-on: macos-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
+          persist-credentials: false
           # 手动触发时取分支最新提交，以包含 sync-version 刚推送的版本号提交
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || '' }}
 
@@ -212,8 +218,19 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Run integration tests
-        run: npm run test:integration
+      - name: Run core Electron E2E tests
+        run: npm run test:e2e:ci
+
+      - name: Upload macOS E2E artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: preflight-e2e-artifacts-macos
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Security audit
         run: npm audit --omit=dev --audit-level=high
@@ -230,44 +247,4 @@ jobs:
         run: npm run verify:package
 
       - name: Validate macOS executable metadata
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-
-          expected_app_name="GoodOmensDeskPet.app"
-          expected_executable="DeskPet"
-          legacy_executable_name="GoodOmensDeskPet"
-
-          apps=(dist/mac*/"$expected_app_name")
-          if [ "${#apps[@]}" -eq 0 ]; then
-            echo "Expected packaged macOS app named $expected_app_name under dist/mac*/."
-            find dist -maxdepth 2 -name '*.app' -print || true
-            exit 1
-          fi
-
-          for app in "${apps[@]}"; do
-            app_name="$(basename "$app")"
-            if [ "$app_name" != "$expected_app_name" ]; then
-              echo "Expected outer macOS app name to be $expected_app_name, got: $app_name"
-              exit 1
-            fi
-
-            executable="$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")"
-            if [ "$executable" != "$expected_executable" ]; then
-              echo "Expected CFBundleExecutable to be $expected_executable, got: $executable"
-              exit 1
-            fi
-
-            if [ ! -x "$app/Contents/MacOS/$expected_executable" ]; then
-              echo "Missing executable: $app/Contents/MacOS/$expected_executable"
-              exit 1
-            fi
-
-            if [ -e "$app/Contents/MacOS/$legacy_executable_name" ]; then
-              echo "Unexpected product-named executable remains in package."
-              exit 1
-            fi
-
-            echo "Validated macOS executable metadata for $app"
-          done
+        run: node scripts/verify-macos-executable.js --app-name GoodOmensDeskPet.app --legacy-name GoodOmensDeskPet

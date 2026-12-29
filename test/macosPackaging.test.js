@@ -17,6 +17,9 @@ test('macOS packaging rewrites the internal executable to an ASCII name', () => 
 });
 
 test('macOS release workflows enforce English wrapper app and ASCII executable names', () => {
+  const { DEFAULT_OPTIONS } = require('../scripts/verify-macos-executable');
+  assert.equal(DEFAULT_OPTIONS.expectedExecutable, 'DeskPet');
+
   const workflowFiles = [
     '.github/workflows/build-installer.yml',
     '.github/workflows/release-preflight.yml',
@@ -25,9 +28,10 @@ test('macOS release workflows enforce English wrapper app and ASCII executable n
   for (const workflowFile of workflowFiles) {
     const workflowSource = fs.readFileSync(path.join(ROOT, workflowFile), 'utf8');
 
-    assert.ok(workflowSource.includes('expected_app_name="GoodOmensDeskPet.app"'), workflowFile);
-    assert.ok(workflowSource.includes('expected_executable="DeskPet"'), workflowFile);
-    assert.ok(workflowSource.includes('legacy_executable_name="GoodOmensDeskPet"'), workflowFile);
+    assert.ok(
+      workflowSource.includes('node scripts/verify-macos-executable.js --app-name GoodOmensDeskPet.app --legacy-name GoodOmensDeskPet'),
+      workflowFile,
+    );
   }
 });
 
