@@ -17,6 +17,13 @@ test('macOS packaging rewrites the internal executable to an ASCII name', () => 
 });
 
 test('macOS release workflows enforce Chinese wrapper app and ASCII executable names', () => {
+  const { DEFAULT_OPTIONS } = require('../scripts/verify-macos-executable');
+  assert.deepEqual(DEFAULT_OPTIONS, {
+    appName: '七九爱宠.app',
+    expectedExecutable: 'DeskPet',
+    legacyExecutableName: '七九爱宠',
+  });
+
   const workflowFiles = [
     '.github/workflows/build-installer.yml',
     '.github/workflows/release-preflight.yml',
@@ -24,10 +31,15 @@ test('macOS release workflows enforce Chinese wrapper app and ASCII executable n
 
   for (const workflowFile of workflowFiles) {
     const workflowSource = fs.readFileSync(path.join(ROOT, workflowFile), 'utf8');
+    const usesSharedScript = workflowSource.includes('node scripts/verify-macos-executable.js');
+    const usesInlineLegacy = workflowSource.includes('expected_app_name="七九爱宠.app"')
+      && workflowSource.includes('expected_executable="DeskPet"')
+      && workflowSource.includes('legacy_executable_name="七九爱宠"');
 
-    assert.ok(workflowSource.includes('expected_app_name="七九爱宠.app"'), workflowFile);
-    assert.ok(workflowSource.includes('expected_executable="DeskPet"'), workflowFile);
-    assert.ok(workflowSource.includes('legacy_executable_name="七九爱宠"'), workflowFile);
+    assert.ok(
+      usesSharedScript || usesInlineLegacy,
+      `${workflowFile} must call node scripts/verify-macos-executable.js or enforce legacy macOS executable vars`,
+    );
   }
 });
 

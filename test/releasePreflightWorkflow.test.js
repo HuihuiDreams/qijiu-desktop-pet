@@ -1,14 +1,31 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
+const { normalizeReleaseVersion } = require('../scripts/release-metadata');
 const {
-  VALID_VERSION_INPUTS,
-  INVALID_VERSION_INPUTS,
   loadWorkflow,
   extractStepRunBlock,
   buildBashEnv,
   bashForwardsEnv,
 } = require('./helpers/workflowScripts');
+
+const DEFAULT_VALID_VERSIONS = [
+  ['1.0.0', '1.0.0'],
+  ['v1.0.0', '1.0.0'],
+  ['  v1.2.3  ', '1.2.3'],
+  ['\t 1.2.3\t ', '1.2.3'],
+];
+
+const DEFAULT_INVALID_VERSIONS = [
+  'vv1.0.0',
+  'v 1.0.0',
+  '1. 0.0',
+  'v1.0.0-beta.1',
+  'v1.0.0+build.1',
+  'go-v1.0.0',
+  '   ',
+  '',
+];
 
 // loadWorkflow 会去掉注释行：注释里会提到 contents: write，断言只看实际配置
 const { header, jobs } = loadWorkflow('release-preflight.yml');
@@ -18,10 +35,27 @@ test('release preflight defaults to a read-only token so pull_request jobs canno
   assert.doesNotMatch(header, /contents:\s*write/);
 });
 
+test('release preflight configures event-aware concurrency and job timeouts', () => {
+  assert.match(
+    header,
+    /^concurrency:\n {2}group: release-preflight-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/m,
+  );
+  assert.match(jobs['sync-version'], /timeout-minutes:\s*10/);
+  assert.match(jobs.preflight, /timeout-minutes:\s*25/);
+  assert.match(jobs['preflight-mac'], /timeout-minutes:\s*25/);
+});
+
 test('only the workflow_dispatch version sync job can write repository contents', () => {
   const writers = Object.entries(jobs).filter(([, body]) => /contents:\s*write/.test(body)).map(([name]) => name);
   assert.deepEqual(writers, ['sync-version']);
   assert.match(jobs['sync-version'], /if: github\.event_name == 'workflow_dispatch'/);
+  assert.doesNotMatch(jobs['sync-version'], /persist-credentials:\s*false/, 'sync-version needs credentials to push');
+});
+
+test('preflight isolates checkout credentials and fetches tags for local tag verification', () => {
+  assert.match(jobs.preflight, /uses:\s*actions\/checkout@v6[\s\S]*?fetch-tags:\s*true/);
+  assert.match(jobs.preflight, /uses:\s*actions\/checkout@v6[\s\S]*?persist-credentials:\s*false/);
+  assert.match(jobs['preflight-mac'], /uses:\s*actions\/checkout@v6[\s\S]*?persist-credentials:\s*false/);
 });
 
 test('git push happens only in the sync-version job', () => {
@@ -60,35 +94,34 @@ test('the Windows and macOS preflight jobs both run npm test (which includes int
   assert.equal(jobs['preflight-mac'].includes('npm run test:integration'), false);
 });
 
-test('the Windows and macOS preflight jobs both run the core Electron E2E suite', () => {
-  assert.match(jobs.preflight, /run: npm run test:e2e:ci/);
-  assert.match(jobs['preflight-mac'], /run: npm run test:e2e:ci/);
+test('the Windows and macOS preflight jobs both run the core Electron E2E suite and upload failure artifacts', () => {
+  for (const [name, expectedArtifact] of [
+    ['preflight', 'preflight-e2e-artifacts-windows'],
+    ['preflight-mac', 'preflight-e2e-artifacts-macos'],
+  ]) {
+    const job = jobs[name];
+    assert.match(job, /run: npm run test:e2e:ci/);
+    assert.match(job, new RegExp(`if: failure\\(\\)[\\s\\S]*?uses: actions/upload-artifact@v6[\\s\\S]*?name: ${expectedArtifact}`));
+    assert.match(job, /test-results\//);
+    assert.match(job, /playwright-report\//);
+    assert.match(job, /if-no-files-found:\s*ignore/);
+    assert.match(job, /retention-days:\s*7/);
+  }
+});
+
+test('preflight delegates release metadata and macOS executable validation to shared scripts', () => {
+  const metaScript = extractStepRunBlock(jobs.preflight, 'Validate release metadata');
+  assert.match(metaScript, /node scripts\/release-metadata\.js --version "\$env:INPUT_VERSION" --check-lockfile/);
+  assert.match(metaScript, /git rev-parse -q --verify "refs\/tags\/\$tag"/);
+  assert.equal(metaScript.includes('git ls-remote'), false, 'preflight must check fetched local tags after persist-credentials: false');
+  assert.match(jobs['preflight-mac'], /run: node scripts\/verify-macos-executable\.js/);
 });
 
 test('pull_request path filters cover all root-level JavaScript modules', () => {
   assert.match(header, /^\s+- '\*\.js'$/m);
 });
 
-function encodePowerShellCommand(script) {
-  return Buffer.from(script, 'utf16le').toString('base64');
-}
-
-function findPowerShellExecutable() {
-  const candidates = process.platform === 'win32' ? ['pwsh', 'powershell.exe'] : ['pwsh'];
-  const probe = encodePowerShellCommand('[Console]::Write($env:INPUT_VERSION)');
-  for (const exe of candidates) {
-    const res = spawnSync(exe, ['-NoProfile', '-NonInteractive', '-EncodedCommand', probe], {
-      env: { ...process.env, INPUT_VERSION: 'probe' },
-      encoding: 'utf8',
-    });
-    if (!res.error && res.status === 0 && res.stdout === 'probe') {
-      return exe;
-    }
-  }
-  return null;
-}
-
-test('sync-version bash snippet trims only surrounding whitespace before SemVer validation', (t) => {
+test('sync-version bash snippet matches release-metadata normalizeReleaseVersion rules', (t) => {
   const syncScript = extractStepRunBlock(jobs['sync-version'], 'Sync package versions with the requested release');
   const cutoff = syncScript.indexOf('\nPACKAGE_VERSION=');
   assert.ok(cutoff > 0, 'sync-version script must validate the input before reading package.json');
@@ -99,7 +132,8 @@ test('sync-version bash snippet trims only surrounding whitespace before SemVer 
     return;
   }
 
-  for (const [input, expected] of VALID_VERSION_INPUTS) {
+  for (const [input, expected] of DEFAULT_VALID_VERSIONS) {
+    assert.equal(normalizeReleaseVersion(input), expected);
     const res = spawnSync('bash', ['-c', snippet], {
       env: buildBashEnv({ INPUT_VERSION: input }),
       encoding: 'utf8',
@@ -108,71 +142,12 @@ test('sync-version bash snippet trims only surrounding whitespace before SemVer 
     assert.equal(res.stdout, expected);
   }
 
-  for (const invalidInput of INVALID_VERSION_INPUTS) {
+  for (const invalidInput of DEFAULT_INVALID_VERSIONS) {
+    assert.throws(() => normalizeReleaseVersion(invalidInput), /SemVer/);
     const res = spawnSync('bash', ['-c', snippet], {
       env: buildBashEnv({ INPUT_VERSION: invalidInput }),
       encoding: 'utf8',
     });
     assert.notEqual(res.status, 0, `Expected '${invalidInput}' to be rejected`);
   }
-});
-
-/**
- * Runs a PowerShell snippet once per input inside a single process and reports
- * whether it completed and what `$version` ended up as. Starting pwsh takes about
- * half a second, so one process per input made this the slowest unit test.
- * A `throw` in the snippet counts as a rejection, the same as in the workflow step.
- * @returns {{ ok: boolean, value: string | null }[]}
- */
-function runPowerShellSnippetForInputs(psExe, snippet, inputs) {
-  const runner = [
-    "$ErrorActionPreference = 'Stop'",
-    '$snippet = [ScriptBlock]::Create($env:WORKFLOW_SNIPPET)',
-    '$results = foreach ($case in (ConvertFrom-Json $env:VERSION_CASES)) {',
-    '  $env:INPUT_VERSION = $case',
-    '  $version = $null',
-    '  try {',
-    '    . $snippet',
-    '    [pscustomobject]@{ ok = $true; value = $version }',
-    '  } catch {',
-    '    [pscustomobject]@{ ok = $false; value = $_.Exception.Message }',
-    '  }',
-    '}',
-    '[Console]::Write((ConvertTo-Json -InputObject @($results) -Compress))',
-  ].join('\n');
-  const res = spawnSync(psExe, ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodePowerShellCommand(runner)], {
-    env: { ...process.env, WORKFLOW_SNIPPET: snippet, VERSION_CASES: JSON.stringify(inputs) },
-    encoding: 'utf8',
-  });
-  assert.equal(res.status, 0, `PowerShell runner failed: ${res.stderr}`);
-  const results = JSON.parse(res.stdout);
-  assert.equal(results.length, inputs.length, 'PowerShell runner must report every input');
-  return results;
-}
-
-test('Validate release metadata PowerShell snippet matches sync-version normalization rules', (t) => {
-  const metaScript = extractStepRunBlock(jobs.preflight, 'Validate release metadata');
-  const cutoff = metaScript.indexOf('\n$packageVersion =');
-  assert.ok(cutoff > 0, 'Validate release metadata script must validate the input before reading package.json');
-  const snippet = metaScript.slice(0, cutoff);
-
-  const psExe = findPowerShellExecutable();
-  if (!psExe) {
-    t.skip('PowerShell (pwsh / powershell.exe) is not available on this host');
-    return;
-  }
-
-  const validInputs = VALID_VERSION_INPUTS.map(([input]) => input);
-  const results = runPowerShellSnippetForInputs(psExe, snippet, [...validInputs, ...INVALID_VERSION_INPUTS]);
-
-  VALID_VERSION_INPUTS.forEach(([input, expected], index) => {
-    const result = results[index];
-    assert.equal(result.ok, true, `Expected '${input}' to succeed, got: ${result.value}`);
-    assert.equal(result.value, expected);
-  });
-
-  INVALID_VERSION_INPUTS.forEach((invalidInput, index) => {
-    const result = results[validInputs.length + index];
-    assert.equal(result.ok, false, `Expected '${invalidInput}' to be rejected, got '${result.value}'`);
-  });
 });
