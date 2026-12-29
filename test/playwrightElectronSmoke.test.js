@@ -37,7 +37,7 @@ test('font E2E uses the isolated launcher and the real locale API', () => {
   assert.match(fontSpecSource, /await launchApp\(\)/);
   assert.match(fontSpecSource, /await closeApp\(electronApp, userDataDir\)/);
   assert.match(fontSpecSource, /await window\.electronAPI\.setLocale\('ja'\)/);
-  assert.match(fontSpecSource, /finally\s*{/);
+  assert.match(fontSpecSource, /test\.afterEach\(/);
   assert.doesNotMatch(fontSpecSource, /setSetting\(/);
   assert.doesNotMatch(fontSpecSource, /document\.documentElement\.lang\s*=/);
   assert.doesNotMatch(fontSpecSource, /waitForTimeout\(/);
