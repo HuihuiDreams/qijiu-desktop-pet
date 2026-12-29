@@ -119,7 +119,7 @@ Synchronize version metadata and release notes before running Release Preflight.
   ```
 
 ### Preflight 自动执行的校验
-1. **版本与元数据**：通过 `scripts/release-metadata.js --check-lockfile` 验证 SemVer 格式、`package.json` / `package-lock.json` 版本一致以及 `CHANGELOG.md` 是否存在非空的 `## [0.11.3]` 小节；若 `package.json` 版本不一致，由独立的只在手动触发时运行的 `sync-version` 作业（唯一持有 `contents: write` 的作业，超时 10 分钟）提交并推回仓库，Windows 预检作业随后检出最新提交（`fetch-tags: true` + `persist-credentials: false`）复验元数据并用 `git rev-parse` 做本地 tag 存在性检查。
+1. **版本与元数据**：通过 `scripts/release-metadata.js --check-lockfile` 验证 SemVer 格式、`package.json` / `package-lock.json` 版本一致以及 `CHANGELOG.md` 是否存在非空的 `## [0.11.3]` 小节；若 `package.json` 版本不一致，由独立的只在手动触发时运行的 `sync-version` 作业（唯一持有 `contents: write` 的作业，超时 10 分钟）提交并推回仓库，Windows 预检作业随后检出最新提交（`fetch-tags: true` + `persist-credentials: false`）复验元数据并用 `git tag --list` 做本地 tag 存在性检查。
 2. **签名机密探测**：检测 `WIN_CSC_LINK` 与 `WIN_CSC_KEY_PASSWORD`，确认是否具备已签名构建条件。
 3. **Windows 虚拟机 (`windows-latest`，超时 25 分钟)**：执行 `npm ci`、`npm test`（已包含 `test/integration/`）、`npm run test:e2e:ci`（7 个无托盘核心 Electron E2E；失败时自动上传 `preflight-e2e-artifacts-windows`）、`npm audit --omit=dev --audit-level=high`、`npm run protect:assets`、构建 Windows smoke package 并运行 `npm run verify:package`。
 4. **macOS 虚拟机 (`macos-latest`，超时 25 分钟)**：执行 `npm ci`、`npm test`（已包含 `test/integration/`）、`npm run test:e2e:ci`（同上 7 个无托盘 E2E；失败时自动上传 `preflight-e2e-artifacts-macos`）、`npm audit --omit=dev --audit-level=high`、`npm run protect:assets`、构建 macOS smoke package、运行 `npm run verify:package`，并通过 `node scripts/verify-macos-executable.js` 严格核验 `七九爱宠.app` 内的 `DeskPet` 可执行文件名与 plist 元数据。
@@ -141,7 +141,7 @@ Synchronize version metadata and release notes before running Release Preflight.
   ```
 
 ### 产物与交付
-1. **串行并发、元数据校验、Tag 解引用与草稿创建**：全工作流归入固定串行并发组 `build-installers`（`cancel-in-progress: false`）；`create-release-tag`（超时 10 分钟，不执行 `npm ci`）在手动触发和 `v*` tag 推送两种事件下均通过 `scripts/release-metadata.js` 校验 `package.json`、`package-lock.json` 与 `CHANGELOG.md` 并提取 Release Notes；手动复用远端既有 tag 前先 `git fetch` 并用 `^{commit}` 解引用核对等于 `HEAD`，最后统一创建草稿 Release（`--notes-file`）。
+1. **串行并发、元数据校验、Tag 解引用与草稿创建**：全工作流归入固定串行并发组 `build-installers`（`cancel-in-progress: false`）；`create-release-tag`（超时 10 分钟，不执行 `npm ci`）在手动触发和 `v*` tag 推送两种事件下均通过 `scripts/release-metadata.js` 校验 `package.json`、`package-lock.json` 与 `CHANGELOG.md` 并提取 Release Notes；手动复用远端既有 tag 前先 `git fetch` 并用 `FETCH_HEAD^{commit}` 解引用核对等于 `HEAD`，最后统一创建草稿 Release（`--notes-file`）。
 2. **打包前测试门禁**：Windows 与 macOS 安装包作业（超时各 35 分钟）在 `npm ci` 之后、`electron-builder` 打包之前，都会执行 `npm test`（已包含 `test/integration/`），失败即中止构建。
 3. **Windows 交付物**：
    - `desktop-pet-setup-0.11.3.exe` (NSIS 安装程序，含对应 `.blockmap`)

@@ -216,7 +216,7 @@ macOS 打包后需要确认 `.app` 包内真实可执行文件名仍是 `DeskPet
 
 * 输入版本是否为 `X.Y.Z` 或 `vX.Y.Z`（不接受预发布或构建元数据），以及 `package.json` 与 `package-lock.json` 是否匹配；不一致时由独立的 `sync-version` 作业同步两个版本文件并推送版本提交，Windows 预检作业随后检出分支最新提交并再次确认版本一致。
 * `CHANGELOG.md` 是否存在对应 `## [X.Y.Z]` 标题且内容非空。
-* 目标 GitHub tag 是否已存在于本地拉取的 tags 中（`preflight` 使用 `fetch-tags: true` + `persist-credentials: false`，经 `git rev-parse -q --verify` 本地校验，不再依赖无凭据 `git ls-remote`）。
+* 目标 GitHub tag 是否已存在于本地拉取的 tags 中（`preflight` 使用 `fetch-tags: true` + `persist-credentials: false`，经 `git tag --list "$tag"` 本地校验并检查 `$LASTEXITCODE`，避免 `git rev-parse` 在新 tag 不存在时留下退出码 1）。
 * 根目录三份 `readme*.txt` 是否存在。
 * Windows 签名 secrets 是否存在；缺失时只提示将发布未签名 Windows 安装包。
 * Windows 单元与集成测试（`npm test`）、7 个无托盘 Electron E2E（`npm run test:e2e:ci`：含 `startup`、`settingsWindow`、`ipcIsolation`、`font`、`pomodoroWindow`、`contextMenu`、`breakReminder`；失败时自动上传 `test-results/` 与 `playwright-report/` 作为 artifact）、生产依赖安全审计、受保护皮肤资源生成、未签名 `--dir` smoke build 和包内容检查。
@@ -236,7 +236,7 @@ macOS 打包后需要确认 `.app` 包内真实可执行文件名仍是 `DeskPet
 
 * 要求输入版本与 `package.json`、`package-lock.json` 的 `version` 及 `CHANGELOG.md` 段落对应。
 * 如果 `vX.Y.Z` tag 不存在，会在当前提交上创建并推送。
-* 如果远端 tag 已存在，会先 `git fetch` 并通过 `^{commit}` 解引用比对 commit SHA；若与当前 `HEAD` 不一致则立即失败退出，避免静默构建旧代码。
+* 如果远端 tag 已存在，会先 `git fetch origin "refs/tags/${TAG}"` 并通过 `FETCH_HEAD^{commit}` 解引用比对 commit SHA；若与当前 `HEAD` 不一致则立即失败退出，避免静默构建旧代码。
 
 随后 workflow 会同时构建：
 

@@ -167,10 +167,13 @@
 - **问题与风险**：macOS 元数据校验在两份 workflow 重复维护 45 行 bash，且 `Validate release metadata` 未校验 `package-lock.json` 版本一致；另外 `test/macosPackaging.test.js` 硬编码扫描 workflow 内联变量名，直接替换脚本会导致 `npm test` 失败。
 - **明确修改方向**：
   - 在 `Validate release metadata` 中调用 `node scripts/release-metadata.js --version "$env:INPUT_VERSION" --check-lockfile`（失败时 `if ($LASTEXITCODE -ne 0) { throw "Release metadata validation failed." }`），校验 `package.json`、`package-lock.json` 与 `CHANGELOG.md`。
-  - **废除**无凭据会失败的 `git ls-remote --tags origin "refs/tags/$tag"`，改用本地已拉取 tag 校验（示意）：
+  - **废除**无凭据会失败的 `git ls-remote --tags origin "refs/tags/$tag"`，改用本地已拉取 tag 校验（**注意**：勿用 `git rev-parse` 直接探测不存在的 tag，否则 `$LASTEXITCODE=1` 会导致 `shell: pwsh` 步骤失败）：
     ```powershell
-    git rev-parse -q --verify "refs/tags/$tag" | Out-Null
-    if ($LASTEXITCODE -eq 0) {
+    $existingTag = git tag --list "$tag"
+    if ($LASTEXITCODE -ne 0) {
+      throw "Failed to inspect local git tags for $tag."
+    }
+    if (-not [string]::IsNullOrWhiteSpace($existingTag)) {
       Write-Host "Tag $tag already exists locally and can be reused by the release workflow."
     } else {
       Write-Host "Tag $tag does not exist yet. Build Installers will create it."
@@ -217,8 +220,8 @@
     强制校验 `package.json`、`package-lock.json` 与 `CHANGELOG.md` 均匹配目标版本。
   - 在 `Create and push tag`（仅 `workflow_dispatch`）中，当 `git ls-remote --tags origin "refs/tags/${TAG}"` 非空时，**必须先拉取 tag 再解引用比对 commit**（无通配符的 `ls-remote` 不会返回 `^{}` 行）：
     ```bash
-    git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}"
-    REMOTE_COMMIT_SHA="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+    git fetch origin "refs/tags/${TAG}"
+    REMOTE_COMMIT_SHA="$(git rev-parse "FETCH_HEAD^{commit}")"
     if [ "${REMOTE_COMMIT_SHA}" != "${HEAD_SHA}" ]; then
       echo "Remote tag ${TAG} points to ${REMOTE_COMMIT_SHA}, but HEAD is ${HEAD_SHA}."
       exit 1
@@ -388,10 +391,10 @@
   - `build-installer.yml`：
     - **最小权限边界**：顶层权限收窄为 `permissions: contents: read`，**仅 `create-release-tag` 声明 `permissions: contents: write`**（用于向源仓推送 `go-v*` tag）；`build-windows-installer` 与 `build-macos-installer` 通过 `secrets.RELEASES_TOKEN` 向外部发布仓上传资产，**保持只读 `contents: read`**（不要照搬 `main` 给构建 job 加 `contents: write`）。
     - 顶层加固定串行 `concurrency: { group: build-installers, cancel-in-progress: false }`，3 个 job 补齐 `timeout-minutes`（10 / 35 / 35）。
-    - `create-release-tag` 两种触发均检出代码并用 Node 22（**禁止 `npm ci`**）运行 `node scripts/release-metadata.js --tag-prefix go-v --version "${RELEASE_TAG}" --check-lockfile --write-notes "${RUNNER_TEMP}/release-notes.md"`，补齐远端旧 tag `git fetch` + `^{commit}` 解引用防呆，并将 CP 分支**已有的** `Ensure draft GitHub Release exists` 步骤的 `--notes "Release $TAG"` 改为 `--notes-file "${RUNNER_TEMP}/release-notes.md"`。
-    - 双平台 checkout 改为 `ref: ${{ needs.create-release-tag.outputs.tag }}` + `persist-credentials: false`，构建前补 `npm test`，构建后生成并上传标准 `dist/SHA256SUMS-windows.txt` / `dist/SHA256SUMS-macos.txt`，macOS 改调 `node scripts/verify-macos-executable.js --app-name GoodOmensDeskPet.app --legacy-name GoodOmensDeskPet` 且 artifact 补齐 `dist/*.blockmap`。
+    - `create-release-tag` 两种触发均检出代码并用 Node 22（**禁止 `npm ci`**）运行 `node scripts/release-metadata.js --tag-prefix go-v --version "${RELEASE_TAG}" --check-lockfile --write-notes "${RUNNER_TEMP}/release-notes.md"`，补齐远端旧 tag `git fetch origin "refs/tags/${TAG}"` + `FETCH_HEAD^{commit}` 解引用防呆，并将 CP 分支**已有的** `Ensure draft GitHub Release exists` 步骤的 `--notes "Release $TAG"` 改为 `--notes-file "${RUNNER_TEMP}/release-notes.md"`。
+    - 双平台 checkout 改为 `ref: ${{ needs.create-release-tag.outputs.tag }}` + `persist-credentials: false`，构建前补 `npm test`，构建后生成并上传标准 `dist/SHA256SUMS-windows.txt` / `dist/SHA256SUMS-macos.txt`（macOS 上传前先判空再追加校验和），macOS 改调 `node scripts/verify-macos-executable.js --app-name GoodOmensDeskPet.app --legacy-name GoodOmensDeskPet` 且 artifact 补齐 `dist/*.blockmap`。
   - `package.json`：补齐与 `main` 一致的 7 个无托盘 spec `scripts["test:e2e:ci"]`（并确认 `"!playwright-report/**"` 已存在）。
-  - `release-preflight.yml`：`pull_request.paths` 改为 `'*.js'`，补齐 `concurrency`、`timeout-minutes`、`preflight` `fetch-tags: true` + `persist-credentials: false` 与本地 tag 检查（移除裸 `git ls-remote`），移除重复 `npm run test:integration`，接入 `npm run test:e2e:ci` 与失败 artifact 上传，复用 `node scripts/release-metadata.js --tag-prefix go-v --version "$env:INPUT_VERSION" --check-lockfile` 与 `node scripts/verify-macos-executable.js --app-name GoodOmensDeskPet.app --legacy-name GoodOmensDeskPet`。
+  - `release-preflight.yml`：`pull_request.paths` 改为 `'*.js'`，补齐 `concurrency`、`timeout-minutes`、`preflight` `fetch-tags: true` + `persist-credentials: false` 与本地 `git tag --list "$tag"` 检查（检查 `$LASTEXITCODE -ne 0` 并移除裸 `git ls-remote` 与会残留非零退出码的 `git rev-parse`），移除重复 `npm run test:integration`，接入 `npm run test:e2e:ci` 与失败 artifact 上传，复用 `node scripts/release-metadata.js --tag-prefix go-v --version "$env:INPUT_VERSION" --check-lockfile` 与 `node scripts/verify-macos-executable.js --app-name GoodOmensDeskPet.app --legacy-name GoodOmensDeskPet`。
   - 同步更新 `test/macosPackaging.test.js`、`test/releasePreflightWorkflow.test.js` 与 `test/buildInstallerWorkflow.test.js`（断言仅 `create-release-tag` 持有源仓 `contents: write`、构建 job 为只读、`--tag-prefix go-v` 与 `GoodOmensDeskPet.app` 均受检）。
 - **关联影响与验证**：在 `cp/crowley-aziraphale` 分支运行 `npm test`，并核对 `git diff` 确认所有 CP 专属标识无误后按该分支常规 `git commit` 提交。
 
