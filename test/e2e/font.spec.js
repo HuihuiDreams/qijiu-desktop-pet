@@ -1,11 +1,17 @@
 const { test, expect } = require('@playwright/test');
 const { launchApp, closeApp } = require('./helpers/electron');
 
-test('Japanese locale applies the bundled display and body fonts', async () => {
+test.describe('bundled fonts', () => {
   let electronApp;
   let userDataDir;
 
-  try {
+  test.afterEach(async () => {
+    await closeApp(electronApp, userDataDir);
+    electronApp = null;
+    userDataDir = null;
+  });
+
+  test('Japanese locale applies the bundled display and body fonts', async () => {
     ({ electronApp, userDataDir } = await launchApp());
     const window = await electronApp.firstWindow();
     await window.waitForLoadState('domcontentloaded');
@@ -44,16 +50,9 @@ test('Japanese locale applies the bundled display and body fonts', async () => {
 
     expect(fonts.display).toContain('Yuji Syuku');
     expect(fonts.body).toContain('Shippori Mincho');
-  } finally {
-    await closeApp(electronApp, userDataDir);
-  }
-});
+  });
 
-test('English locale applies bundled Charm display and Cormorant Garamond numeric fonts', async () => {
-  let electronApp;
-  let userDataDir;
-
-  try {
+  test('English locale applies bundled Charm display and Cormorant Garamond numeric fonts', async () => {
     ({ electronApp, userDataDir } = await launchApp());
     const window = await electronApp.firstWindow();
     await window.waitForLoadState('domcontentloaded');
@@ -100,7 +99,5 @@ test('English locale applies bundled Charm display and Cormorant Garamond numeri
     expect(fonts.numeric).toContain('Cormorant Garamond');
     expect(fonts.charmLoadedCount).toBeGreaterThan(0);
     expect(fonts.cormorantLoadedCount).toBeGreaterThan(0);
-  } finally {
-    await closeApp(electronApp, userDataDir);
-  }
+  });
 });
