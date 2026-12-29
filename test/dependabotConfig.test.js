@@ -60,6 +60,32 @@ test('Dependabot configuration for npm dependencies', async (t) => {
     );
   });
 
+  await t.test('configures weekly grouped github-actions updates without npm-only versioning-strategy', () => {
+    const content = fs.readFileSync(dependabotPath, 'utf8')
+      .replace(/\r\n/g, '\n')
+      .replace(/^\s*#.*$/gm, '');
+    const blocks = content.split(/\n\s*-\s+package-ecosystem:\s*/).slice(1);
+    const actionsBlock = blocks.find((block) => /^["']?github-actions["']?(?:\s|$)/.test(block));
+
+    assert.ok(actionsBlock, '.github/dependabot.yml must configure github-actions package ecosystem');
+    assert.match(actionsBlock, /directory:\s*["']?\/["']?/);
+    assert.match(actionsBlock, /interval:\s*["']?weekly["']?/);
+    assert.match(actionsBlock, /day:\s*["']?monday["']?/);
+    assert.match(actionsBlock, /time:\s*["']?09:00["']?/);
+    assert.match(actionsBlock, /timezone:\s*["']?Asia\/Shanghai["']?/);
+    assert.match(actionsBlock, /open-pull-requests-limit:\s*5\b/);
+    assert.match(actionsBlock, /commit-message:\s*\n\s+prefix:\s*["']?chore\(ci\)["']?/);
+    assert.match(
+      actionsBlock,
+      /groups:\s*\n\s+actions:\s*\n\s+patterns:\s*\n\s+-\s*["']?\*["']?/,
+    );
+    assert.doesNotMatch(
+      actionsBlock,
+      /versioning-strategy/,
+      'github-actions ecosystem does not support npm-only versioning-strategy',
+    );
+  });
+
   // 注意：此测试是针对代码仓库内 GitHub Actions 工作流定义的低成本静态防回归哨兵，
   // 仅能验证工作流文本中未引入针对 Dependabot 的自动合并（auto-merge）或自动批准步骤。
   // 它无法校验 GitHub 平台仓库级的 "Allow auto-merge" 设置、Branch Rulesets 或环境审批保护；
