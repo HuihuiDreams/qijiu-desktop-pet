@@ -1,5 +1,8 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const test = require('node:test');
 const { normalizeReleaseVersion } = require('../scripts/release-metadata');
 const {
@@ -112,9 +115,71 @@ test('the Windows and macOS preflight jobs both run the core Electron E2E suite 
 test('preflight delegates release metadata and macOS executable validation to shared scripts', () => {
   const metaScript = extractStepRunBlock(jobs.preflight, 'Validate release metadata');
   assert.match(metaScript, /node scripts\/release-metadata\.js --version "\$env:INPUT_VERSION" --check-lockfile/);
-  assert.match(metaScript, /git rev-parse -q --verify "refs\/tags\/\$tag"/);
+  assert.match(metaScript, /\$existingTag = git tag --list "\$tag"/);
+  assert.match(metaScript, /if \(\$LASTEXITCODE -ne 0\)/);
+  assert.match(metaScript, /\[string\]::IsNullOrWhiteSpace\(\$existingTag\)/);
   assert.equal(metaScript.includes('git ls-remote'), false, 'preflight must check fetched local tags after persist-credentials: false');
+  assert.equal(metaScript.includes('git rev-parse'), false, 'git rev-parse leaves LASTEXITCODE=1 when a new tag does not exist yet');
   assert.match(jobs['preflight-mac'], /run: node scripts\/verify-macos-executable\.js/);
+});
+
+function encodePowerShellCommand(script) {
+  return Buffer.from(script, 'utf16le').toString('base64');
+}
+
+function findPowerShellExecutable() {
+  const candidates = process.platform === 'win32' ? ['pwsh', 'powershell.exe'] : ['pwsh'];
+  const probe = encodePowerShellCommand('[Console]::Write("ok")');
+  for (const exe of candidates) {
+    const res = spawnSync(exe, ['-NoProfile', '-NonInteractive', '-EncodedCommand', probe], {
+      encoding: 'utf8',
+    });
+    if (!res.error && res.status === 0 && res.stdout === 'ok') {
+      return exe;
+    }
+  }
+  return null;
+}
+
+test('Validate release metadata tag-check snippet exits 0 for both missing and existing tags under Actions pwsh semantics', (t) => {
+  const psExe = findPowerShellExecutable();
+  if (!psExe) {
+    t.skip('PowerShell (pwsh / powershell.exe) is not available on this host');
+    return;
+  }
+
+  const metaScript = extractStepRunBlock(jobs.preflight, 'Validate release metadata');
+  const start = metaScript.indexOf('$tag = "v$version"');
+  assert.ok(start >= 0, 'tag-check snippet must start at $tag = "v$version"');
+  const snippet = metaScript.slice(start);
+
+  const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'deskpet-preflight-tag-'));
+  t.after(() => fs.rmSync(repoDir, { recursive: true, force: true }));
+  const runGit = (args) => {
+    const res = spawnSync('git', args, { cwd: repoDir, encoding: 'utf8' });
+    assert.equal(res.status, 0, `git ${args.join(' ')} failed: ${res.stderr}`);
+  };
+  runGit(['init']);
+  runGit(['config', 'user.email', 'test@example.com']);
+  runGit(['config', 'user.name', 'Test User']);
+  fs.writeFileSync(path.join(repoDir, 'README.md'), 'test\n', 'utf8');
+  runGit(['add', 'README.md']);
+  runGit(['commit', '-m', 'init']);
+  runGit(['tag', 'v1.0.0']);
+
+  const actionsTrailer = 'if ((Test-Path -LiteralPath variable:\\LASTEXITCODE)) { exit $LASTEXITCODE }';
+  for (const [version, expectedPattern] of [
+    ['9.9.9', /does not exist yet/],
+    ['1.0.0', /already exists locally/],
+  ]) {
+    const fullScript = `$ErrorActionPreference = 'Stop'\n$version = '${version}'\n${snippet}\n${actionsTrailer}`;
+    const res = spawnSync(psExe, ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodePowerShellCommand(fullScript)], {
+      cwd: repoDir,
+      encoding: 'utf8',
+    });
+    assert.equal(res.status, 0, `Expected exit 0 for version ${version}, got ${res.status}: ${res.stderr}`);
+    assert.match(res.stdout, expectedPattern);
+  }
 });
 
 test('pull_request path filters cover all root-level JavaScript modules', () => {

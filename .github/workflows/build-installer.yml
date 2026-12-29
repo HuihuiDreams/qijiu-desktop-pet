@@ -92,8 +92,8 @@ jobs:
 
           REMOTE_SHA="$(git ls-remote --tags origin "refs/tags/${TAG}" | awk '{print $1}')"
           if [ -n "${REMOTE_SHA}" ]; then
-            git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}"
-            REMOTE_COMMIT_SHA="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+            git fetch origin "refs/tags/${TAG}"
+            REMOTE_COMMIT_SHA="$(git rev-parse "FETCH_HEAD^{commit}")"
             if [ "${REMOTE_COMMIT_SHA}" != "${HEAD_SHA}" ]; then
               echo "Remote tag ${TAG} points to ${REMOTE_COMMIT_SHA}, but HEAD is ${HEAD_SHA}."
               exit 1
@@ -338,12 +338,17 @@ jobs:
           if [ -f dist/latest-mac.yml ]; then
             assets+=(dist/latest-mac.yml)
           fi
-          assets+=(dist/SHA256SUMS-macos.txt)
 
           if [ "${#assets[@]}" -eq 0 ]; then
             echo "No macOS release assets found under dist/."
             exit 1
           fi
+
+          if [ ! -f dist/SHA256SUMS-macos.txt ]; then
+            echo "Missing dist/SHA256SUMS-macos.txt."
+            exit 1
+          fi
+          assets+=(dist/SHA256SUMS-macos.txt)
 
           gh release upload "$TAG" "${assets[@]}" --repo "$REPO" --clobber
 

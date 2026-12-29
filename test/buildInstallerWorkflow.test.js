@@ -35,8 +35,8 @@ test('create-release-tag validates metadata on both triggers without npm ci, der
   assert.match(tagJob, /node scripts\/release-metadata\.js[\s\S]*?--version "\$\{RELEASE_TAG\}"[\s\S]*?--check-lockfile[\s\S]*?--write-notes "\$\{RUNNER_TEMP\}\/release-notes\.md"/);
 
   const createTagScript = extractStepRunBlock(tagJob, 'Create and push tag');
-  assert.match(createTagScript, /git fetch origin "refs\/tags\/\$\{TAG\}:refs\/tags\/\$\{TAG\}"/);
-  assert.match(createTagScript, /git rev-parse "refs\/tags\/\$\{TAG\}\^\{commit\}"/);
+  assert.match(createTagScript, /git fetch origin "refs\/tags\/\$\{TAG\}"/);
+  assert.match(createTagScript, /git rev-parse "FETCH_HEAD\^\{commit\}"/);
   assert.match(createTagScript, /if \[ "\$\{REMOTE_COMMIT_SHA\}" != "\$\{HEAD_SHA\}" \]; then[\s\S]*?exit 1/);
 
   const draftScript = extractStepRunBlock(tagJob, 'Ensure draft GitHub Release exists');
@@ -57,7 +57,11 @@ test('Windows and macOS jobs generate, upload, and archive standard SHA256SUMS f
   const macJob = jobs['build-macos-installer'];
   assert.match(macJob, /run: node scripts\/verify-macos-executable\.js/);
   assert.match(macJob, /node scripts\/release-metadata\.js --write-sha256 dist\/SHA256SUMS-macos\.txt "\$\{assets\[@\]\}"/);
-  assert.match(macJob, /assets\+=\(dist\/SHA256SUMS-macos\.txt\)/);
+  const macUploadScript = extractStepRunBlock(macJob, 'Upload validated macOS release assets');
+  const emptyCheckIdx = macUploadScript.indexOf('if [ "${#assets[@]}" -eq 0 ]; then');
+  const shaAppendIdx = macUploadScript.indexOf('assets+=(dist/SHA256SUMS-macos.txt)');
+  assert.ok(emptyCheckIdx >= 0 && shaAppendIdx > emptyCheckIdx, 'macOS asset empty check must run before appending SHA256SUMS-macos.txt');
+  assert.match(macUploadScript, /if \[ ! -f dist\/SHA256SUMS-macos\.txt \]; then[\s\S]*?exit 1/);
   assert.match(macJob, /path: \|[\s\S]*?dist\/\*\.blockmap[\s\S]*?dist\/SHA256SUMS-macos\.txt/);
 });
 

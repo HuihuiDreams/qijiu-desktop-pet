@@ -130,8 +130,11 @@ jobs:
           }
 
           $tag = "v$version"
-          git rev-parse -q --verify "refs/tags/$tag" | Out-Null
-          if ($LASTEXITCODE -eq 0) {
+          $existingTag = git tag --list "$tag"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to inspect local git tags for $tag."
+          }
+          if (-not [string]::IsNullOrWhiteSpace($existingTag)) {
             Write-Host "Tag $tag already exists locally and can be reused by the release workflow."
           } else {
             Write-Host "Tag $tag does not exist yet. Build Installers will create it."
