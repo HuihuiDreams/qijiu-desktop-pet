@@ -63,7 +63,7 @@ async function closeApp(electronApp, userDataDir) {
           try {
             if (win.isClosed()) continue;
             const screenshotPath = testInfo.outputPath(`failure-window-${index}.png`);
-            await win.screenshot({ path: screenshotPath });
+            await win.screenshot({ path: screenshotPath, timeout: 5000 });
             await testInfo.attach(`failure-window-${index}`, {
               path: screenshotPath,
               contentType: 'image/png',
