@@ -270,6 +270,14 @@ test('verifyMacosExecutable validates bundle metadata, permissions, and legacy e
   fs.mkdirSync(path.join(distMissing, 'mac-arm64', 'Wrong.app'), { recursive: true });
   assert.throws(() => verifyMacosExecutable({ distRoot: distMissing }), /Wrong\.app/);
 
+  const distPartial = createTempDir(t, 'verify-mac-partial-');
+  writeFakeMacApp(distPartial, { macDirName: 'mac-arm64' });
+  fs.mkdirSync(path.join(distPartial, 'mac-x64', 'Wrong.app'), { recursive: true });
+  assert.throws(
+    () => verifyMacosExecutable({ distRoot: distPartial }),
+    /missing in:.*mac-x64.*Wrong\.app/,
+  );
+
   const distBadPlist = createTempDir(t, 'verify-mac-plist-');
   writeFakeMacApp(distBadPlist, { plistExecutable: 'WrongExec' });
   assert.throws(() => verifyMacosExecutable({ distRoot: distBadPlist }), /CFBundleExecutable.*WrongExec/);

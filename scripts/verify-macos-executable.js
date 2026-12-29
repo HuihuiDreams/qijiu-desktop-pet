@@ -76,6 +76,7 @@ function verifyMacosExecutable({
   readBundleExecutable = readPlistExecutable,
 } = {}) {
   const matchedApps = [];
+  const missingDirs = [];
   if (fs.existsSync(distRoot)) {
     const macDirs = fs.readdirSync(distRoot, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && entry.name.startsWith('mac'))
@@ -86,13 +87,18 @@ function verifyMacosExecutable({
       const candidate = path.join(macDir, appName);
       if (fs.existsSync(candidate)) {
         matchedApps.push(candidate);
+      } else {
+        missingDirs.push(macDir);
       }
     }
   }
 
-  if (matchedApps.length === 0) {
+  if (matchedApps.length === 0 || missingDirs.length > 0) {
     const discovered = findAppsUpToDepth2(distRoot);
     const hint = discovered.length > 0 ? ` Found: ${discovered.join(', ')}` : '';
+    if (missingDirs.length > 0) {
+      throw new Error(`Expected packaged macOS app named ${appName} in every mac* dir; missing in: ${missingDirs.join(', ')}.${hint}`);
+    }
     throw new Error(`Expected packaged macOS app named ${appName} under ${distRoot}/mac*/.${hint}`);
   }
 
