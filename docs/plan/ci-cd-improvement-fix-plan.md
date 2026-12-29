@@ -13,7 +13,7 @@
 - [x] Batch 3：Release Preflight 超时/并发加固、凭据隔离与本地 Tag 检查、E2E 失败产物与脚本复用
 - [x] Batch 4：Build Installers 固定串行并发保护、Tag 解引用防呆、Draft 收口、自动 Release Notes 与标准校验和
 - [x] Batch 5：`playwright-report/` 打包隔离防线与 `.gitignore` 收口
-- [ ] Batch 6：Playwright CI HTML 报告、Electron 失败窗口截图采集与无托盘 E2E CI 扩面
+- [x] Batch 6：Playwright CI HTML 报告、Electron 失败窗口截图采集与无托盘 E2E CI 扩面
 - [ ] Batch 7：Dependabot 增补 `github-actions` 生态
 - [ ] Batch 8：`main` 规范文档、`docs/structure.md` 与 `CHANGELOG.md` 收口
 - [ ] Batch 9：`cp/crowley-aziraphale` 分支工作流最小权限、E2E 脚本与测试加固对齐
