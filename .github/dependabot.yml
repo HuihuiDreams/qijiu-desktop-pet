@@ -31,3 +31,22 @@ updates:
     # 3. 如需在提 PR 时自动指定 Reviewer，可取消下方注释：
     # reviewers:
     #   - "HuihuiDreams"
+
+  # GitHub Actions 依赖检测与 Pull Request 开启（保持主版本标签如 @v6，不锁定 SHA）
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns:
+          - "*"
