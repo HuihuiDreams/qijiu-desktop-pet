@@ -11,7 +11,7 @@
 - [x] Batch 1：底层通用脚本（发布元数据校验、Changelog 提取、标准 `SHA256SUMS` 与 macOS 包校验）
 - [x] Batch 2：主干直推轻量 CI 与零依赖全仓 JS 语法门禁
 - [x] Batch 3：Release Preflight 超时/并发加固、凭据隔离与本地 Tag 检查、E2E 失败产物与脚本复用
-- [ ] Batch 4：Build Installers 固定串行并发保护、Tag 解引用防呆、Draft 收口、自动 Release Notes 与标准校验和
+- [x] Batch 4：Build Installers 固定串行并发保护、Tag 解引用防呆、Draft 收口、自动 Release Notes 与标准校验和
 - [ ] Batch 5：`playwright-report/` 打包隔离防线与 `.gitignore` 收口
 - [ ] Batch 6：Playwright CI HTML 报告、Electron 失败窗口截图采集与无托盘 E2E CI 扩面
 - [ ] Batch 7：Dependabot 增补 `github-actions` 生态

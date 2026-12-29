@@ -14,10 +14,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-installers
+  cancel-in-progress: false
+
 jobs:
   create-release-tag:
     name: Create release tag
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     outputs:
@@ -49,10 +54,24 @@ jobs:
           echo "tag=v${VERSION}" >> "${GITHUB_OUTPUT}"
 
       - name: Checkout repository
-        if: github.event_name == 'workflow_dispatch'
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Validate release metadata and extract release notes
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.resolve-tag.outputs.tag }}
+        run: |
+          node scripts/release-metadata.js \
+            --version "${RELEASE_TAG}" \
+            --check-lockfile \
+            --write-notes "${RUNNER_TEMP}/release-notes.md"
 
       - name: Create and push tag
         if: github.event_name == 'workflow_dispatch'
@@ -73,7 +92,13 @@ jobs:
 
           REMOTE_SHA="$(git ls-remote --tags origin "refs/tags/${TAG}" | awk '{print $1}')"
           if [ -n "${REMOTE_SHA}" ]; then
-            echo "Tag ${TAG} already exists on origin at ${REMOTE_SHA}. Continuing with the existing tag."
+            git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}"
+            REMOTE_COMMIT_SHA="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+            if [ "${REMOTE_COMMIT_SHA}" != "${HEAD_SHA}" ]; then
+              echo "Remote tag ${TAG} points to ${REMOTE_COMMIT_SHA}, but HEAD is ${HEAD_SHA}."
+              exit 1
+            fi
+            echo "Tag ${TAG} already exists on origin at HEAD (${REMOTE_COMMIT_SHA}). Continuing with the existing tag."
             exit 0
           fi
 
@@ -82,11 +107,26 @@ jobs:
           git tag "${TAG}"
           git push origin "${TAG}"
 
+      - name: Ensure draft GitHub Release exists
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.resolve-tag.outputs.tag }}
+          REPO_NAME: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${RELEASE_TAG}"
+          REPO="${REPO_NAME}"
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --repo "$REPO" --title "$TAG" --notes-file "${RUNNER_TEMP}/release-notes.md"
+          fi
+
   build-windows-installer:
     name: Build NSIS installer
     needs: create-release-tag
     if: needs.create-release-tag.result == 'success'
     runs-on: windows-latest
+    timeout-minutes: 35
     permissions:
       contents: write
     env:
@@ -162,6 +202,19 @@ jobs:
         run: |
           "This release was built without Windows Authenticode signing because WIN_CSC_* secrets were not configured." | Out-File -FilePath dist\UNSIGNED-RELEASE.txt -Encoding utf8
 
+      - name: Generate Windows SHA256SUMS
+        shell: pwsh
+        run: |
+          $assets = Get-ChildItem -Path dist -File | Where-Object { $_.Name -like '*.exe' -or $_.Name -like '*.blockmap' -or $_.Name -eq 'latest.yml' -or $_.Name -eq 'UNSIGNED-RELEASE.txt' } | Select-Object -ExpandProperty FullName
+          if (-not $assets) {
+            throw "No Windows release assets found under dist/ for SHA256SUMS generation."
+          }
+
+          node scripts/release-metadata.js --write-sha256 dist/SHA256SUMS-windows.txt @assets
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to generate dist/SHA256SUMS-windows.txt."
+          }
+
       - name: Upload Windows release assets
         shell: pwsh
         env:
@@ -171,19 +224,7 @@ jobs:
           $tag = $env:RELEASE_TAG
           $repo = $env:REPO_NAME
 
-          $viewResult = gh release view $tag --repo $repo 2>&1
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --draft --repo $repo --title $tag --notes "Release $tag"
-            if ($LASTEXITCODE -ne 0) {
-              # macOS 作业会在同一时刻创建同一个 draft release；create 失败时确认它已存在再继续
-              $viewResult = gh release view $tag --repo $repo 2>&1
-              if ($LASTEXITCODE -ne 0) {
-                throw "Failed to create or find release $tag."
-              }
-            }
-          }
-
-          $assets = Get-ChildItem -Path dist -File | Where-Object { $_.Name -like '*.exe' -or $_.Name -like '*.blockmap' -or $_.Name -eq 'latest.yml' -or $_.Name -eq 'UNSIGNED-RELEASE.txt' } | Select-Object -ExpandProperty FullName
+          $assets = Get-ChildItem -Path dist -File | Where-Object { $_.Name -like '*.exe' -or $_.Name -like '*.blockmap' -or $_.Name -eq 'latest.yml' -or $_.Name -eq 'UNSIGNED-RELEASE.txt' -or $_.Name -eq 'SHA256SUMS-windows.txt' } | Select-Object -ExpandProperty FullName
           if (-not $assets) {
             Write-Error "No Windows release assets found under dist/."
             exit 1
@@ -211,6 +252,7 @@ jobs:
             dist/*.blockmap
             dist/latest.yml
             dist/UNSIGNED-RELEASE.txt
+            dist/SHA256SUMS-windows.txt
             readme_zh.txt
             readme_en.txt
             readme_ja.txt
@@ -222,6 +264,7 @@ jobs:
     needs: create-release-tag
     if: needs.create-release-tag.result == 'success'
     runs-on: macos-latest
+    timeout-minutes: 35
     permissions:
       contents: write
     env:
@@ -259,47 +302,25 @@ jobs:
         run: npm run verify:package
 
       - name: Validate macOS executable metadata
+        run: node scripts/verify-macos-executable.js
+
+      - name: Generate macOS SHA256SUMS
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
 
-          expected_app_name="七九爱宠.app"
-          expected_executable="DeskPet"
-          legacy_executable_name="七九爱宠"
+          assets=(dist/*.dmg dist/*.zip dist/*.blockmap)
+          if [ -f dist/latest-mac.yml ]; then
+            assets+=(dist/latest-mac.yml)
+          fi
 
-          apps=(dist/mac*/"$expected_app_name")
-          if [ "${#apps[@]}" -eq 0 ]; then
-            echo "Expected packaged macOS app named $expected_app_name under dist/mac*/."
-            find dist -maxdepth 2 -name '*.app' -print || true
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "No macOS release assets found under dist/ for SHA256SUMS generation."
             exit 1
           fi
 
-          for app in "${apps[@]}"; do
-            app_name="$(basename "$app")"
-            if [ "$app_name" != "$expected_app_name" ]; then
-              echo "Expected outer macOS app name to be $expected_app_name, got: $app_name"
-              exit 1
-            fi
-
-            executable="$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")"
-            if [ "$executable" != "$expected_executable" ]; then
-              echo "Expected CFBundleExecutable to be $expected_executable, got: $executable"
-              exit 1
-            fi
-
-            if [ ! -x "$app/Contents/MacOS/$expected_executable" ]; then
-              echo "Missing executable: $app/Contents/MacOS/$expected_executable"
-              exit 1
-            fi
-
-            if [ -e "$app/Contents/MacOS/$legacy_executable_name" ]; then
-              echo "Unexpected non-ASCII macOS executable remains in package."
-              exit 1
-            fi
-
-            echo "Validated macOS executable metadata for $app"
-          done
+          node scripts/release-metadata.js --write-sha256 dist/SHA256SUMS-macos.txt "${assets[@]}"
 
       - name: Upload validated macOS release assets
         shell: bash
@@ -313,15 +334,11 @@ jobs:
           TAG="${RELEASE_TAG}"
           REPO="${REPO_NAME}"
 
-          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft --repo "$REPO" --title "$TAG" --notes "Release $TAG" \
-              || gh release view "$TAG" --repo "$REPO" >/dev/null
-          fi
-
           assets=(dist/*.dmg dist/*.zip dist/*.blockmap)
           if [ -f dist/latest-mac.yml ]; then
             assets+=(dist/latest-mac.yml)
           fi
+          assets+=(dist/SHA256SUMS-macos.txt)
 
           if [ "${#assets[@]}" -eq 0 ]; then
             echo "No macOS release assets found under dist/."
@@ -337,7 +354,9 @@ jobs:
           path: |
             dist/*.dmg
             dist/*.zip
+            dist/*.blockmap
             dist/latest-mac.yml
+            dist/SHA256SUMS-macos.txt
             readme_zh.txt
             readme_en.txt
             readme_ja.txt

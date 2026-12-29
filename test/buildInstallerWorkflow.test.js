@@ -17,26 +17,48 @@ const source = fs.readFileSync(
   path.join(__dirname, '..', '.github', 'workflows', 'build-installer.yml'),
   'utf8',
 ).replace(/\r\n/g, '\n');
-const { jobs } = loadWorkflow('build-installer.yml');
+const { header, jobs } = loadWorkflow('build-installer.yml');
 const resolveScript = extractStepRunBlock(jobs['create-release-tag'], 'Resolve release tag');
 
-test('Windows and macOS jobs both tolerate the other platform creating the draft release first', () => {
-  // 两个平台作业在 tag push 时并行运行，都会尝试创建同一个 draft release。
-  const windowsStart = source.indexOf('- name: Upload Windows release assets');
-  const windowsEnd = source.indexOf('- name: Upload readme files to GitHub Release');
-  const windowsStep = source.slice(windowsStart, windowsEnd);
+test('build-installer.yml serializes releases with fixed concurrency and job timeouts', () => {
+  assert.match(header, /^concurrency:\n {2}group: build-installers\n {2}cancel-in-progress: false$/m);
+  assert.match(jobs['create-release-tag'], /timeout-minutes:\s*10/);
+  assert.match(jobs['build-windows-installer'], /timeout-minutes:\s*35/);
+  assert.match(jobs['build-macos-installer'], /timeout-minutes:\s*35/);
+});
 
-  assert.ok(windowsStart >= 0 && windowsEnd > windowsStart, 'Windows upload step must exist');
-  assert.match(windowsStep, /gh release create \$tag --draft/);
-  assert.match(
-    windowsStep,
-    /gh release create[^\n]*\n\s+if \(\$LASTEXITCODE -ne 0\) \{[\s\S]*?gh release view \$tag[\s\S]*?throw "Failed to create or find release \$tag\."/,
-    'a failed create must be followed by a view, and only throw when the release still does not exist',
-  );
+test('create-release-tag validates metadata on both triggers without npm ci, dereferences existing tags, and creates the draft release once', () => {
+  const tagJob = jobs['create-release-tag'];
+  assert.match(tagJob, /- name: Checkout repository\n {8}uses: actions\/checkout@v6\n {8}with:\n {10}fetch-depth: 0/);
+  assert.equal(tagJob.includes('npm ci'), false, 'create-release-tag holds contents: write and must not run npm ci');
+  assert.match(tagJob, /uses:\s*actions\/setup-node@v6[\s\S]*?node-version:\s*22/);
+  assert.match(tagJob, /node scripts\/release-metadata\.js[\s\S]*?--version "\$\{RELEASE_TAG\}"[\s\S]*?--check-lockfile[\s\S]*?--write-notes "\$\{RUNNER_TEMP\}\/release-notes\.md"/);
 
-  const macStart = source.indexOf('gh release create "$TAG" --draft');
-  assert.ok(macStart >= 0, 'macOS draft release creation must exist');
-  assert.match(source.slice(macStart, macStart + 200), /\|\| gh release view "\$TAG"/);
+  const createTagScript = extractStepRunBlock(tagJob, 'Create and push tag');
+  assert.match(createTagScript, /git fetch origin "refs\/tags\/\$\{TAG\}:refs\/tags\/\$\{TAG\}"/);
+  assert.match(createTagScript, /git rev-parse "refs\/tags\/\$\{TAG\}\^\{commit\}"/);
+  assert.match(createTagScript, /if \[ "\$\{REMOTE_COMMIT_SHA\}" != "\$\{HEAD_SHA\}" \]; then[\s\S]*?exit 1/);
+
+  const draftScript = extractStepRunBlock(tagJob, 'Ensure draft GitHub Release exists');
+  assert.match(draftScript, /gh release create "\$TAG" --draft --repo "\$REPO" --title "\$TAG" --notes-file "\$\{RUNNER_TEMP\}\/release-notes\.md"/);
+
+  for (const name of ['build-windows-installer', 'build-macos-installer']) {
+    assert.equal(jobs[name].includes('gh release create'), false, `${name} must only upload to the draft release created upstream`);
+    assert.match(jobs[name], /gh release upload/);
+  }
+});
+
+test('Windows and macOS jobs generate, upload, and archive standard SHA256SUMS files and reuse macOS verification script', () => {
+  const winJob = jobs['build-windows-installer'];
+  assert.match(winJob, /node scripts\/release-metadata\.js --write-sha256 dist\/SHA256SUMS-windows\.txt @assets/);
+  assert.match(winJob, /\$_\.Name -eq 'SHA256SUMS-windows\.txt'/);
+  assert.match(winJob, /path: \|[\s\S]*?dist\/SHA256SUMS-windows\.txt/);
+
+  const macJob = jobs['build-macos-installer'];
+  assert.match(macJob, /run: node scripts\/verify-macos-executable\.js/);
+  assert.match(macJob, /node scripts\/release-metadata\.js --write-sha256 dist\/SHA256SUMS-macos\.txt "\$\{assets\[@\]\}"/);
+  assert.match(macJob, /assets\+=\(dist\/SHA256SUMS-macos\.txt\)/);
+  assert.match(macJob, /path: \|[\s\S]*?dist\/\*\.blockmap[\s\S]*?dist\/SHA256SUMS-macos\.txt/);
 });
 
 test('Windows and macOS installer jobs run unit tests (which include integration tests) before electron-builder', () => {
