@@ -58,6 +58,7 @@
       "!playwright.config.js",
       "!security-scans/**",
       "!test-results/**",
+      "!playwright-report/**",
       "!tools/**",
       "!scripts/**",
       "!backups/**",
