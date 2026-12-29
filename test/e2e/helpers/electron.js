@@ -48,6 +48,35 @@ async function launchApp() {
  */
 async function closeApp(electronApp, userDataDir) {
   if (electronApp) {
+    let testInfo = null;
+    try {
+      testInfo = require('@playwright/test').test.info();
+    } catch {
+      testInfo = null;
+    }
+
+    if (testInfo && testInfo.status !== testInfo.expectedStatus) {
+      try {
+        const windows = electronApp.windows();
+        for (let index = 0; index < windows.length; index += 1) {
+          const win = windows[index];
+          try {
+            if (win.isClosed()) continue;
+            const screenshotPath = testInfo.outputPath(`failure-window-${index}.png`);
+            await win.screenshot({ path: screenshotPath });
+            await testInfo.attach(`failure-window-${index}`, {
+              path: screenshotPath,
+              contentType: 'image/png',
+            });
+          } catch {
+            // Ignore per-window capture failures so app shutdown and cleanup always run
+          }
+        }
+      } catch {
+        // Ignore window enumeration errors if the app already exited
+      }
+    }
+
     try {
       // Gracefully quit to avoid macOS "unexpected exit" crash reporter dialogs
       await electronApp.evaluate(({ app }) => {
