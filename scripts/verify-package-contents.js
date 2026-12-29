@@ -16,6 +16,7 @@ const FORBIDDEN_TOP_LEVEL_PATHS = [
   'dist-update-test',
   'output',
   'playwright.config.js',
+  'playwright-report',
   'security-scans',
   'test-results',
 ];

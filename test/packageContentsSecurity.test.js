@@ -26,6 +26,7 @@ const REQUIRED_PACKAGE_EXCLUSIONS = [
   '!.vscode/**',
   '!security-scans/**',
   '!test-results/**',
+  '!playwright-report/**',
   // 本机环境变量、签名证书/私钥、日志与临时产物同样被 .gitignore 忽略但不能进入安装包
   '!**/.env',
   '!**/.env.*',
@@ -68,6 +69,7 @@ test('package content verifier recognizes internal paths on every platform', () 
       '\\.vscode\\settings.json',
       '/security-scans/threat_model.md',
       '/test-results/.last-run.json',
+      '/playwright-report/index.html',
       '/.env',
       '/.env.local',
       '/config/.env.production',
@@ -105,6 +107,7 @@ test('package content verifier recognizes internal paths on every platform', () 
       '.vscode/settings.json',
       'security-scans/threat_model.md',
       'test-results/.last-run.json',
+      'playwright-report/index.html',
       '.env',
       '.env.local',
       'config/.env.production',
