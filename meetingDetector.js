@@ -150,20 +150,6 @@ function parseTasklistCsv(output) {
     .filter((processInfo) => processInfo.processName && /^\d+$/.test(processInfo.pid));
 }
 
-function parsePowerShellProcessCsv(output) {
-  return String(output || '')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map(parseCsvLine)
-    .filter((row) => row[0] !== 'ImageName' || row[1] !== 'PID')
-    .map((row) => ({
-      processName: row[0],
-      pid: row[1],
-    }))
-    .filter((processInfo) => processInfo.processName && /^\d+$/.test(processInfo.pid));
-}
-
 function parseWindowsUdpEndpoints(output) {
   return String(output || '')
     .split(/\r?\n/)
@@ -229,7 +215,7 @@ async function collectWindowsProcesses(options) {
         ['-NoProfile', '-NonInteractive', '-Command', script],
         commandTimeoutMs,
       );
-      return { processes: parsePowerShellProcessCsv(stdout), isUnknown: false };
+      return { processes: parseTasklistCsv(stdout), isUnknown: false };
     } catch {
       return { processes: [], isUnknown: true };
     }
