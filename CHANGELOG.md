@@ -55,6 +55,7 @@
 - **删除已失效的 `measureStartupCache.js` 并内联 `probeUtils.js` (`Remove Broken measureStartupCache.js & Inline probeUtils.js`)**：删除导入不存在符号 `assertCompleteProbe` 的历史 A/B 探针脚本 `tools/performance/measureStartupCache.js`，将其唯一共享辅助函数 `waitForCompleteProbe()` 内联回 `tools/performance/measureStartup.js`（保留导出，移除未使用的 `allowMissingClearCacheMs` 分支）并删除 `tools/performance/probeUtils.js`；同步更新 `docs/performance/README.md` 与 `docs/structure.md`。
 - **删除遗留的手工字体测试页 `test/test_font.html` (`Remove Obsolete Manual test_font.html`)**：删除零引用、已被 `test/e2e/font.spec.js` 与 `test/japaneseFont.test.js` 覆盖的静态页面，并同步更新 `docs/structure.md`。
 - **移除未使用的同步函数 `loadDevelopmentSourceAsset` (`Remove Unused Sync loadDevelopmentSourceAsset`)**：删除 `protectedAssetProtocol.js` 中生产零调用的同步读取版本（运行时仅使用 `loadDevelopmentSourceAssetAsync`），并将 `test/protectedAssetProtocol.test.js` 中对应有效文件读取测试迁移至异步版本。
+- **移除死 IPC `set-auto-launch` / `get-auto-launch` 与 `getAutoLaunchPreference()` (`Remove Dead Auto-Launch IPC`)**：统一设置窗已改用 `settings-set-auto-launch`，渲染层零调用旧主窗接口；从 `src/main/services/StorageIpc.js`、`src/main/services/AutoLaunchService.js` 与 `preload.js` 中删除旧通道与桥接方法，收窄主窗 preload 暴露面，并同步更新 `test/ipcPermissionMatrix.test.js`、`test/storageIpcAuthorization.test.js`、`docs/structure.md` 与 [ADR-032](docs/decisions/ADR-032-ipc-result-shape.md)。
 
 ### Security
 

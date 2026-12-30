@@ -1,6 +1,5 @@
 const { ipcMain: electronIpcMain } = require('electron');
 const defaultStoreManager = require('./StoreManager');
-const defaultAutoLaunchService = require('./AutoLaunchService');
 const { LOCALE_KEY, BREAK_REMINDER_STORE_KEY, POMODORO_LAST_MINUTES_KEY } = require('../constants');
 const { isSenderMainWindow } = require('./IpcSenderAuthorization');
 
@@ -24,11 +23,9 @@ function init({
   getConfirmedSkinId,
   ipcMain,
   StoreManager,
-  AutoLaunchService,
 } = {}) {
   const ipc = ipcMain || electronIpcMain;
   const storeManager = StoreManager || defaultStoreManager;
-  const autoLaunchService = AutoLaunchService || defaultAutoLaunchService;
   let petStateLoadFailed = false;
 
   ipc.handle('save-data', async (event, key, value) => {
@@ -86,20 +83,6 @@ function init({
       console.error('Load failed:', error);
       return null;
     }
-  });
-
-  ipc.handle('set-auto-launch', async (event, enabled) => {
-    if (!isSenderMainWindow(event, windowManager?.mainWindow)) {
-      return { success: false, preference: false, loginItem: { openAtLogin: false } };
-    }
-    return autoLaunchService.setAutoLaunchPreference(enabled);
-  });
-
-  ipc.handle('get-auto-launch', async (event) => {
-    if (!isSenderMainWindow(event, windowManager?.mainWindow)) {
-      return { success: false, preference: false, loginItem: { openAtLogin: false } };
-    }
-    return autoLaunchService.getAutoLaunchPreference();
   });
 }
 

@@ -135,15 +135,6 @@ async function setAutoLaunchPreference(enabled) {
   return { success: false, preference: previousPreference, loginItem };
 }
 
-async function getAutoLaunchPreference() {
-  const store = getStore();
-  return {
-    success: Boolean(store),
-    preference: getStoredAutoLaunchPreference(),
-    loginItem: getLoginItemStatus(),
-  };
-}
-
 function isAutoLaunchEnabled() {
   return autoLaunchEnabled;
 }
@@ -177,7 +168,6 @@ module.exports = {
   applyAutoLaunchSetting,
   syncAutoLaunchPreference,
   setAutoLaunchPreference,
-  getAutoLaunchPreference,
   getAutoLaunchState,
   isAutoLaunchEnabled,
 };

@@ -82,5 +82,5 @@ Accepted
    - 禁止在 `{ success: false, error }` 的顶层拼接非标准字段（如原先的 `{ ...createIpcFailure(...), snapshot }`）。
 
 2. **命令写入型 vs. 只读查询型 IPC 契约分层**：
-   - **命令写入型（`set-*` / `preview-*` / `confirm-*` / `cancel-*` / `close-*` / `settings-set-*` 等）**：默认统一使用 `createIpcSuccess(data)` / `createIpcFailure(code, message, details?)`。既有宽接口 `save-data`、`set-auto-launch` 与 `set-locale` 继续维持向后兼容：`set-locale` 保持返回 `{ success, locale }` 以兼容 `test/e2e/font.spec.js` 及 `SettingsService` 对 `LocaleService.changeLocale()` 的直接消费。
+   - **命令写入型（`set-*` / `preview-*` / `confirm-*` / `cancel-*` / `close-*` / `settings-set-*` 等）**：默认统一使用 `createIpcSuccess(data)` / `createIpcFailure(code, message, details?)`。既有宽接口 `save-data` 与 `set-locale` 继续维持向后兼容：`set-locale` 保持返回 `{ success, locale }` 以兼容 `test/e2e/font.spec.js` 及 `SettingsService` 对 `LocaleService.changeLocale()` 的直接消费。
    - **只读查询型（`get-*` / `load-data` / `settings-get-snapshot` 等）**：成功直接返回裸值（字符串、对象、数组或布尔值），未授权或不可用时返回 `null` 或 `[]`。同时登记现存特例：`SkinService.js` 的 `get-skin-gallery-items` 成功时返回裸数组、未授权时返回 `createIpcFailure('FORBIDDEN', ...)`。
