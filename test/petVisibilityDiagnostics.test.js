@@ -30,5 +30,5 @@ test('preload exposes pet visibility diagnostics through safe IPC', () => {
 test('renderer stores pet visibility diagnostics for Playwright QA', () => {
   assert.match(appSource, /window\.__DEBUG_VISIBILITY/);
   assert.match(appSource, /getPetVisibilityState\(\)/);
-  assert.match(appSource, /visible \? '' : 'none'/);
+  assert.match(appSource, /isVisible \? '' : 'none'/);
 });
