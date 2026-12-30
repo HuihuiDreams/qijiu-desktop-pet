@@ -5,7 +5,7 @@
 启动器会隔离 userData，并移除宿主环境中的 `ELECTRON_RUN_AS_NODE`，确保 Electron
 以桌面应用模式运行。为与冒烟检查保持一致，`tools/performance/electronRunner.js`
 在场景采样启动 Playwright 子进程时还会传入 `--disable-dev-shm-usage` 与
-`--no-sandbox`（启动探针 `measureStartup.js` 与 `measureStartupCache.js` 未传这两个参数）；
+`--no-sandbox`（启动探针 `measureStartup.js` 未传这两个参数）；
 这些参数不会进入正式发布应用。
 
 ## 快速验证
@@ -71,14 +71,6 @@ node tools/performance/recomputeBaseline.js <json> [json...]
 
 ```powershell
 node tools/performance/measureStartup.js --repetitions 5 --power-mode <label> --output <json>
-```
-
-如需在模拟打包模式（`DESKTOP_PET_SIMULATE_PACKAGED=1`）下对照强制 `--clear-cache` 与
-热启动跳过清缓存的耗时差异，可运行同目录的热启动缓存对照脚本
-`tools/performance/measureStartupCache.js`：
-
-```powershell
-node tools/performance/measureStartupCache.js
 ```
 
 当前 Windows 基线与分流报告见

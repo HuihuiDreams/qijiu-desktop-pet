@@ -50,6 +50,7 @@
 
 - **移除冗余的 `glob` 直接开发依赖 (`Replace Direct glob Dependency With Node fs.globSync`)**：将 `scripts/verify-package-contents.js` 与 `test/cspHardening.test.js` 的两处 `glob` 调用迁移为 Node 22 原生 `fs.globSync`（`verifyPackageContents` 通过 `withFileTypes: true` 与 `isFile()` 过滤目录并 `path.resolve` 输出绝对路径），卸载 `package.json` 中的直接依赖 `glob` 并更新 `package-lock.json`；补充 `test/packageContentsSecurity.test.js` 对嵌套 `app.asar` 文件与同名目录过滤的行为测试。
 - **删除过时的 `tools/crop_sprite.py` 脚本 (`Remove Obsolete crop_sprite.py`)**：删除硬编码已不存在路径（`tools/sprite_sheet.png`、`src/assets/shenjiu/walk01.png`）且零引用的早期精灵裁切脚本，并同步更新 `docs/structure.md`。
+- **删除已失效的 `measureStartupCache.js` 并内联 `probeUtils.js` (`Remove Broken measureStartupCache.js & Inline probeUtils.js`)**：删除导入不存在符号 `assertCompleteProbe` 的历史 A/B 探针脚本 `tools/performance/measureStartupCache.js`，将其唯一共享辅助函数 `waitForCompleteProbe()` 内联回 `tools/performance/measureStartup.js`（保留导出，移除未使用的 `allowMissingClearCacheMs` 分支）并删除 `tools/performance/probeUtils.js`；同步更新 `docs/performance/README.md` 与 `docs/structure.md`。
 
 ### Security
 
