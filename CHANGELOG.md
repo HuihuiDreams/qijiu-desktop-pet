@@ -26,6 +26,7 @@
 - **合并 `tools/trim_sprites.py` 到 `tools/run_trim.py` 并清理死代码 (`Fold trim_sprites.py Into run_trim.py`)**：将 `trim_and_normalize()` 内联进 `tools/run_trim.py`（移除未使用的 `remove_white_bg()`、`BG_THRESHOLD` 与已过期的 `QiJiu Desktop (updated)/SQQ` 默认分组路径，延迟至函数内导入 `PIL.Image` 以支持无 Pillow 环境参数校验，并补充 `if __name__ == "__main__":` 保护），删除 `tools/trim_sprites.py`；将 `test/skinAssetPipeline.test.js` 改为真实执行 `run_trim.py` 的 CLI 目录校验与模块导入行为测试，同步更新 `docs/skin-pipeline-guide.md` 与 `docs/structure.md`。
 - **移除 `meetingDetector.js` 重复的 `parsePowerShellProcessCsv()` (`Reuse parseTasklistCsv for PowerShell Process CSV`)**：删除与 `parseTasklistCsv()` 等价的 `parsePowerShellProcessCsv()`（表头行已由 `/^\d+$/.test(processInfo.pid)` 过滤），PowerShell 分支直接复用 `parseTasklistCsv(stdout)`（既有 `test/meetingDetector.test.js` 已覆盖 `"ImageName","PID"` 表头输入）。
 - **合并 `src/app.js` 启动态与实时推送的桌宠显隐逻辑 (`Unify Pet Visibility Application in app.js`)**：抽取共享辅助函数 `applyPetVisibility(visible, state, { onlyOnChange })` 统一舞台显隐、暂停态、`weatherParticleLayer.clear()`、`cancelAnimationFrame` 与帧恢复调度（并将 `weatherParticleLayer` 声明前置以避免启动期 TDZ），同步更新 `test/petVisibilityRendererIntegration.test.js` 直接切片执行该真实辅助函数。
+- **精简 `ScreensaverController.js` 重复的系统事件处理与解绑 (`Deduplicate ScreensaverController Pause/Wake & Listener Teardown`)**：将 `lock()`/`suspend()` 合并为 `handleSystemPause(reason)`、将 `unlock()`/`resume()` 合并为 `handleSystemWake()`，并以循环统一 `powerMonitor` 的 `removeListener`/`off` 解绑（保留全部现有导出与 `MIN_IDLE_MINUTES`/`MAX_IDLE_MINUTES`）。
 
 ### Fixed
 
