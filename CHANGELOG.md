@@ -54,6 +54,7 @@
 - **删除过时的 `tools/crop_sprite.py` 脚本 (`Remove Obsolete crop_sprite.py`)**：删除硬编码已不存在路径（`tools/sprite_sheet.png`、`src/assets/shenjiu/walk01.png`）且零引用的早期精灵裁切脚本，并同步更新 `docs/structure.md`。
 - **删除已失效的 `measureStartupCache.js` 并内联 `probeUtils.js` (`Remove Broken measureStartupCache.js & Inline probeUtils.js`)**：删除导入不存在符号 `assertCompleteProbe` 的历史 A/B 探针脚本 `tools/performance/measureStartupCache.js`，将其唯一共享辅助函数 `waitForCompleteProbe()` 内联回 `tools/performance/measureStartup.js`（保留导出，移除未使用的 `allowMissingClearCacheMs` 分支）并删除 `tools/performance/probeUtils.js`；同步更新 `docs/performance/README.md` 与 `docs/structure.md`。
 - **删除遗留的手工字体测试页 `test/test_font.html` (`Remove Obsolete Manual test_font.html`)**：删除零引用、已被 `test/e2e/font.spec.js` 与 `test/japaneseFont.test.js` 覆盖的静态页面，并同步更新 `docs/structure.md`。
+- **移除未使用的同步函数 `loadDevelopmentSourceAsset` (`Remove Unused Sync loadDevelopmentSourceAsset`)**：删除 `protectedAssetProtocol.js` 中生产零调用的同步读取版本（运行时仅使用 `loadDevelopmentSourceAssetAsync`），并将 `test/protectedAssetProtocol.test.js` 中对应有效文件读取测试迁移至异步版本。
 
 ### Security
 

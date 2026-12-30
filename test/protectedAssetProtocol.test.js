@@ -234,26 +234,25 @@ test('protocol handler creates a zero-copy Uint8Array view for sliced Buffer pay
   }
 });
 
-const { loadDevelopmentSourceAsset, loadDevelopmentSourceAssetAsync } = require('../protectedAssetProtocol');
-
-test('loadDevelopmentSourceAsset throws for invalid paths', () => {
-  assert.throws(() => loadDevelopmentSourceAsset('invalid', {}), /Invalid source asset id/);
-  assert.throws(() => loadDevelopmentSourceAsset('skin/../../escaping', {}), /Invalid source asset id/);
-});
-
-test('loadDevelopmentSourceAsset returns synchronous asset data', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deskpet-dev-asset-'));
-  const sourceDir = path.join(root, 'src', 'assets', 'default');
-  fs.mkdirSync(sourceDir, { recursive: true });
-  fs.writeFileSync(path.join(sourceDir, 'test.webp'), Buffer.from('test-data'));
-
-  const asset = loadDevelopmentSourceAsset('skin/default/test.webp', { appRoot: root });
-  assert.equal(asset.contentType, 'image/webp');
-  assert.equal(asset.size, 9);
-  assert.equal(asset.data.toString(), 'test-data');
-});
+const { loadDevelopmentSourceAssetAsync } = require('../protectedAssetProtocol');
 
 test('loadDevelopmentSourceAssetAsync throws for invalid paths', async () => {
   await assert.rejects(() => loadDevelopmentSourceAssetAsync('invalid', {}), /Invalid source asset id/);
   await assert.rejects(() => loadDevelopmentSourceAssetAsync('skin/../../escaping', {}), /Invalid source asset id/);
+});
+
+test('loadDevelopmentSourceAssetAsync reads valid source asset data', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deskpet-dev-asset-'));
+  try {
+    const sourceDir = path.join(root, 'src', 'assets', 'default');
+    fs.mkdirSync(sourceDir, { recursive: true });
+    fs.writeFileSync(path.join(sourceDir, 'test.webp'), Buffer.from('test-data'));
+
+    const asset = await loadDevelopmentSourceAssetAsync('skin/default/test.webp', { appRoot: root });
+    assert.equal(asset.contentType, 'image/webp');
+    assert.equal(asset.size, 9);
+    assert.equal(asset.data.toString(), 'test-data');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

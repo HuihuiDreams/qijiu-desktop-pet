@@ -37,29 +37,6 @@ function createAssetResponse(asset) {
   });
 }
 
-function loadDevelopmentSourceAsset(assetId, { appRoot } = {}) {
-  const normalized = normalizeAssetId(assetId);
-  if (!normalized) {
-    throw new Error('Invalid source asset id');
-  }
-
-  const root = appRoot || __dirname;
-  const assetsRoot = path.resolve(root, 'src', 'assets');
-  const relativeAssetPath = normalized.replace(/^skin\//, '');
-  const filePath = path.resolve(assetsRoot, ...relativeAssetPath.split('/'));
-  const relativeToAssetsRoot = path.relative(assetsRoot, filePath);
-  if (relativeToAssetsRoot.startsWith('..') || path.isAbsolute(relativeToAssetsRoot)) {
-    throw new Error('Source asset path escaped assets root');
-  }
-
-  const data = fs.readFileSync(filePath);
-  return {
-    data,
-    contentType: 'image/webp',
-    size: data.length,
-  };
-}
-
 async function loadDevelopmentSourceAssetAsync(assetId, { appRoot } = {}) {
   const normalized = normalizeAssetId(assetId);
   if (!normalized) {
@@ -122,7 +99,6 @@ function registerProtectedAssetProtocol({ protocol, app, protectedAssetsDir } = 
 module.exports = {
   PROTOCOL_SCHEME,
   assetIdFromUrl,
-  loadDevelopmentSourceAsset,
   loadDevelopmentSourceAssetAsync,
   registerProtectedAssetProtocol,
 };
