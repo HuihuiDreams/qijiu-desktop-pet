@@ -275,7 +275,6 @@ qijiu-desktop-pet/
 │  │  └─ storage.integration.test.js    # 存储 IPC 白名单、持久化读写与 skinId 强制归一化安全集成测试
 │  ├─ e2e/                              # Playwright Electron E2E（共享隔离 userData 的 `helpers/electron.js`：`launchApp`/`closeApp`）：`startup.spec.js`（启动）、`contextMenu.spec.js`（右键菜单）、`breakReminder.spec.js`（久坐提醒）、`skinSelector.spec.js`（选肤画廊三语）、`pomodoroWindow.spec.js`（静修窗口三语）、`settingsWindow.spec.js`（统一设置窗口三语）、`ipcIsolation.spec.js`（子窗 preload 隔离）及 `font.spec.js`（日/英字体配置与英文字体加载验证，可由 `test:font` 独立运行）
 │  ├─ helpers/                          # 测试辅助：sourceCorpus.js（统一的主进程源码读取入口）、appSource.js（从无法 require 的 `src/app.js` 中取出真实代码块，供行为测试配合假对象运行）、mockElectron.js（拦截 require('electron') 的替身）、workflowScripts.js（按步骤提取 GitHub Actions 脚本并以共用版本输入用例实际执行，Windows 上经 `WSLENV` 透传变量并转换文件路径，供 `releasePreflightWorkflow.test.js` 与 `buildInstallerWorkflow.test.js` 使用）
-│  ├─ test_font.html                    # 手工验证 `html[lang]` 覆盖 CSS 字体变量的静态页面（`07a5927` 引入），不被任何自动化测试引用
 │  └─ 覆盖范围：多屏、移动、养成、皮肤、i18n、更新、状态保存、安全和打包校验
 ├─ tools/                               # 手动运行的本地工具：调试校准和素材处理，不属于打包自动流程
 │  ├─ measure-electron-performance.js   # Electron 性能采样 CLI：参数校验、JSON 输出及 dev/packaged 入口
