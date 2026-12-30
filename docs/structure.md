@@ -272,9 +272,7 @@ GoodOmensDeskPet / good-omens-desktop-pet（DeskPet 好兆头分支）/
 │  ├─ performance/
 │  │  ├─ electronRunner.js              # Playwright Electron 启动、隔离 profile、环境/进程采样和场景汇总
 │  │  ├─ measureStartup.js               # dev 启动探针运行器：隔离重复启动并汇总 clearCache/load 代理指标
-│  │  ├─ measureStartupCache.js          # 启动缓存场景的热启动序列（预热一次后重复 5 次采样）
 │  │  ├─ metrics.js                     # 帧、Long Task 与分进程 CPU/内存的确定性统计函数
-│  │  ├─ probeUtils.js                   # 轮询等待启动探针完成（waitForCompleteProbe）
 │  │  ├─ recomputeBaseline.js            # 从原始 runs 独立复算重复样本与天气 CPU 增量
 │  │  ├─ scenarios.js                    # 空闲/行走/天气场景驱动及 renderer rAF/Long Task 采样
 │  │  ├─ startupProbeMain.js             # 在真实 main.js 前安装无侵入启动计时探针
