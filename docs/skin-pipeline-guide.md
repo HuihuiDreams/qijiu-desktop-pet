@@ -28,7 +28,7 @@
 
 ### 1. 对原图进行分组裁切与画幅归一化
 
-项目提供了专用脚本 `tools/run_trim.py`（依赖 `tools/trim_sprites.py`）。
+项目提供了专用脚本 `tools/run_trim.py`。
 可直接传入目标皮肤目录（脚本会自动按 `left*.png`、`right*.png`、`shenjiu/walk_left*.png`、`shenjiu/walk_right*.png`、`yueqi/walk_left*.png`、`yueqi/walk_right*.png` 分组归一化）：
 
 ```powershell

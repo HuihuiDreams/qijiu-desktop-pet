@@ -54,9 +54,21 @@ test('tools/run_trim.py syntax is valid and rejects non-existent target director
   ]);
   assert.equal(check.status, 0, `Python syntax check failed (${pythonCommand}): ${check.error?.message || check.stderr?.toString()}`);
 
-  const content = fs.readFileSync(trimScriptPath, 'utf8');
-  assert.ok(content.includes('sys.argv[1:]'), 'run_trim.py should support target directory arguments');
-  assert.ok(content.includes('run_groups_and_remaining'), 'run_trim.py should share group and individual file processing');
+  const invalidRun = spawnSync(pythonCommand, ['-B', trimScriptPath, 'src/assets/__non_existent_skin__'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  assert.equal(invalidRun.status, 1, 'Should exit with non-zero code when CLI target directory does not exist');
+  assert.match(invalidRun.stderr, /Target skin directory does not exist/);
+
+  const importCheck = spawnSync(pythonCommand, [
+    '-B',
+    '-c',
+    'import importlib.util, sys; spec = importlib.util.spec_from_file_location("run_trim", sys.argv[1]); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); assert callable(mod.trim_and_normalize); assert callable(mod.run_groups_and_remaining); assert "trim_sprites" not in sys.modules',
+    trimScriptPath,
+  ], { encoding: 'utf8' });
+  assert.equal(importCheck.status, 0, `Module import check failed: ${importCheck.error?.message || importCheck.stderr}`);
+  assert.equal(fs.existsSync(path.join(repoRoot, 'tools', 'trim_sprites.py')), false, 'tools/trim_sprites.py should be removed');
 });
 
 test('image conversion falls back to the platform Python command when ffmpeg is unavailable', () => {
