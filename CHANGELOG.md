@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-31
+
 ### Added
 
 - **2026-12-24 全仓库代码审核分阶段修复计划 (`2026-12-24 Code Review Remediation Plan`)**：新增 [docs/plan/code-review-remediation-2026-12-24-plan.md](docs/plan/code-review-remediation-2026-12-24-plan.md)（Phase 0–3 复核精简版与跨平台实机验证清单），并将其登记入 `scripts/sync-to-cp.js` 的 `MAIN_ONLY_WORKING_DOC_FILES`（补充 `test/syncToCp.test.js` 断言），避免后续按原子提交勾选修复进度时在 `cp/crowley-aziraphale` 产生挑拣冲突（[ADR-049](docs/decisions/ADR-049-main-to-cp-auto-sync.md)）。
@@ -27,6 +29,7 @@
 - **移除 `meetingDetector.js` 重复的 `parsePowerShellProcessCsv()` (`Reuse parseTasklistCsv for PowerShell Process CSV`)**：删除与 `parseTasklistCsv()` 等价的 `parsePowerShellProcessCsv()`（表头行已由 `/^\d+$/.test(processInfo.pid)` 过滤），PowerShell 分支直接复用 `parseTasklistCsv(stdout)`（既有 `test/meetingDetector.test.js` 已覆盖 `"ImageName","PID"` 表头输入）。
 - **合并 `src/app.js` 启动态与实时推送的桌宠显隐逻辑 (`Unify Pet Visibility Application in app.js`)**：抽取共享辅助函数 `applyPetVisibility(visible, state, { onlyOnChange })` 统一舞台显隐、暂停态、`weatherParticleLayer.clear()`、`cancelAnimationFrame` 与帧恢复调度（并将 `weatherParticleLayer` 声明前置以防御后续在初始化间插入 `await` 触发 TDZ），同步更新 `test/petVisibilityRendererIntegration.test.js` 直接切片执行该真实辅助函数。
 - **精简 `ScreensaverController.js` 重复的系统事件处理与解绑 (`Deduplicate ScreensaverController Pause/Wake & Listener Teardown`)**：将 `lock()`/`suspend()` 合并为 `handleSystemPause(reason)`、将 `unlock()`/`resume()` 合并为 `handleSystemWake()`，并以循环统一 `powerMonitor` 的 `removeListener`/`off` 解绑（保留全部现有导出与 `MIN_IDLE_MINUTES`/`MAX_IDLE_MINUTES`）。
+- **依赖版本例行升级 (`Dependabot Dependency Updates for 0.12.3`)**：升级 `@playwright/test`（`^1.66.0 -> ^1.66.1`，#28）、`electron`（`^45.7.0 -> ^45.8.2`，#30）与 `glob`（`^15.0.3 -> ^15.0.8 -> ^15.0.11`，#29 / #31；本版随后已移除 `glob` 直接依赖，改用 Node 22 原生 `fs.globSync`）。
 
 ### Fixed
 
