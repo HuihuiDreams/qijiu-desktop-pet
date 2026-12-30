@@ -5,6 +5,7 @@
 
 (async function main() {
   let weatherAwarenessSystem = null;
+  let weatherParticleLayer = null;
   let latestWeatherPayload = null;
 
   // The main process can publish the initial weather result immediately after
@@ -144,37 +145,48 @@
     };
   };
 
+  const applyPetVisibility = (visible, state, { onlyOnChange = false } = {}) => {
+    setDebugVisibility(visible, state);
+    if (state && typeof state.isPaused === 'boolean') {
+      isUserPaused = state.isPaused;
+    }
+    const nextVisible = Boolean(visible);
+    const changed = isVisible !== nextVisible;
+    isVisible = nextVisible;
+    const petStage = document.getElementById('pet-stage') || stage;
+    if (petStage) {
+      petStage.style.display = isVisible ? '' : 'none';
+    }
+    updateEffectivePause();
+    if (onlyOnChange && !changed) return;
+    if (!isVisible) {
+      weatherParticleLayer?.clear?.();
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else {
+      lastTime = performance.now();
+      if (yueqi && shenjiu) {
+        renderer.update(yueqi);
+        renderer.update(shenjiu);
+        spriteView.update(yueqi, 0);
+        spriteView.update(shenjiu, 0);
+      }
+      scheduleGameLoop();
+    }
+  };
+
   window.electronAPI.getPetVisibilityState()
     .then((state) => {
       if (latestPetVisibilityEvent) return;
+      if (state && typeof state.visible === 'boolean') {
+        applyPetVisibility(state.visible, state, { onlyOnChange: true });
+        return;
+      }
       setDebugVisibility(state?.visible, state);
       if (state && typeof state.isPaused === 'boolean') {
         isUserPaused = state.isPaused;
-      }
-      if (state && typeof state.visible === 'boolean') {
-        const nextVisible = Boolean(state.visible);
-        if (isVisible !== nextVisible) {
-          isVisible = nextVisible;
-          stage.style.display = isVisible ? '' : 'none';
-          if (!isVisible) {
-            if (rafId !== null) {
-              cancelAnimationFrame(rafId);
-              rafId = null;
-            }
-          } else {
-            lastTime = performance.now();
-            if (yueqi && shenjiu) {
-              renderer.update(yueqi);
-              renderer.update(shenjiu);
-              spriteView.update(yueqi, 0);
-              spriteView.update(shenjiu, 0);
-            }
-            scheduleGameLoop();
-          }
-        } else {
-          isVisible = nextVisible;
-          stage.style.display = isVisible ? '' : 'none';
-        }
       }
       updateEffectivePause();
     })
@@ -257,7 +269,7 @@
     t: translateUi,
     electronAPI: window.electronAPI,
   });
-  const weatherParticleLayer = new WeatherParticleLayer(document.body, CONFIG);
+  weatherParticleLayer = new WeatherParticleLayer(document.body, CONFIG);
 
   const skinTargets = {
     petA: yueqi,
@@ -414,30 +426,7 @@
 
   // 隐藏/显示桌宠（来自系统托盘菜单）
   applyPetVisibilityEvent = (visible, state) => {
-    setDebugVisibility(visible, state);
-    const petStage = document.getElementById('pet-stage');
-    petStage.style.display = visible ? '' : 'none';
-    isVisible = Boolean(visible);
-    if (state && typeof state.isPaused === 'boolean') {
-      isUserPaused = state.isPaused;
-    }
-    updateEffectivePause();
-    if (!visible) {
-      weatherParticleLayer.clear();
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-    } else {
-      lastTime = performance.now();
-      if (yueqi && shenjiu) {
-        renderer.update(yueqi);
-        renderer.update(shenjiu);
-        spriteView.update(yueqi, 0);
-        spriteView.update(shenjiu, 0);
-      }
-      scheduleGameLoop();
-    }
+    applyPetVisibility(visible, state);
   };
   if (latestPetVisibilityEvent) {
     applyPetVisibilityEvent(latestPetVisibilityEvent.visible, latestPetVisibilityEvent.state);

@@ -295,9 +295,12 @@ test('startup onTogglePetVisibility push is buffered, replayed, and not overwrit
   assert.ok(bufferStart >= 0 && bufferEnd > bufferStart, 'visibility buffer snippet boundaries must match src/app.js');
   const bufferSnippet = appSource.slice(bufferStart, bufferEnd);
 
+  const helperStart = appSource.indexOf('const applyPetVisibility = (');
   const snapshotStart = appSource.indexOf('window.electronAPI.getPetVisibilityState()');
   const snapshotEnd = appSource.indexOf('// 系统就绪后接管 screen-info 更新');
+  assert.ok(helperStart >= 0 && snapshotStart > helperStart, 'applyPetVisibility helper boundaries must match src/app.js');
   assert.ok(snapshotStart >= 0 && snapshotEnd > snapshotStart, 'initial visibility snapshot boundaries must match src/app.js');
+  const helperSnippet = appSource.slice(helperStart, snapshotStart);
   const snapshotSnippet = appSource.slice(snapshotStart, snapshotEnd);
 
   const handlerStart = appSource.indexOf('applyPetVisibilityEvent = (visible, state) => {');
@@ -330,6 +333,7 @@ test('startup onTogglePetVisibility push is buffered, replayed, and not overwrit
        let shenjiu = null;
        const updateEffectivePause = () => { isPaused = !isVisible || isUserPaused; };
        ${bufferSnippet}
+       ${helperSnippet}
        return {
          fetchInitial() { ${snapshotSnippet} },
          installHandler() { ${handlerSnippet} },
