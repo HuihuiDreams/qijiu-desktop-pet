@@ -18,8 +18,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 数据持久化
   saveData: (key, value) => ipcRenderer.invoke('save-data', key, value),
   loadData: (key) => ipcRenderer.invoke('load-data', key),
-  setAutoLaunch: (enabled) => ipcRenderer.invoke('set-auto-launch', enabled),
-  getAutoLaunch: () => ipcRenderer.invoke('get-auto-launch'),
   showStatusWindow: (data) => ipcRenderer.send('show-status-window', data),
   hideStatusWindow: () => ipcRenderer.send('hide-status-window'),
   updateStatusWindow: (data) => ipcRenderer.send('update-status-window', data),

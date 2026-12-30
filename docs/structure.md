@@ -146,7 +146,7 @@ GoodOmensDeskPet / good-omens-desktop-pet（DeskPet 好兆头分支）/
 ├─ src/main/services/ScreensaverController.js # CP 屏保主进程控制器与会话状态机管理 (inactive -> eligible -> active(sessionId) -> inactive / blocked；渲染进程发出 `screensaver-finished` 时经 finishSession 回到 inactive)、双频轮询、系统 lock/suspend 生命周期、start/stop/dispose 监听器解绑与 1s 轮询中主窗口/可见性/Guard 状态中途校验（Windows 全屏 RDP 隐藏主窗口期间经 `AppLifecycle` 包装的 `eligibilityGuard` 返回 `fullscreen-rdp` 拦截触发并纳入 `DEFINITIVE_ELIGIBILITY_LOSS_REASONS` 中途取消）；触发等待档位由共享 screensaverAllowedMinutes.js 白名单 [1,3,5,10,15,30] 校验，旧持久化值 60 在首次读取时迁移为 30 并回写 store
 ├─ src/main/services/screensaverAllowedMinutes.js # CP 屏保触发等待档位的唯一来源 [1,3,5,10,15,30] 分钟与 60→30 旧值迁移规则，供 ScreensaverController 与 SettingsService 共用
 ├─ src/main/services/StartupCachePolicy.js # 启动缓存清理策略：隔离开发模式、手动强制清理与版本升级判断纯函数（ADR-043）
-├─ src/main/services/StorageIpc.js      # 存储 IPC 模块：electron-store 读写白名单与隔离（save-data 仅允许以普通对象写入 petState 并强制钳制 petState.skinId 为已确认皮肤以防试穿泄漏；load-data 允许按白名单读取配置）、set/get-auto-launch
+├─ src/main/services/StorageIpc.js      # 存储 IPC 模块：electron-store 读写白名单与隔离（save-data 仅允许以普通对象写入 petState 并强制钳制 petState.skinId 为已确认皮肤以防试穿泄漏；load-data 允许按白名单读取配置）
 ├─ src/main/services/AutoLaunchService.js # 开机自启服务：基于 electron.app.setLoginItemSettings 的状态读写（含 macOS 待批准状态 `getAutoLaunchState()`）与统一结果包装；Windows 任务管理器禁用（Run 键存在但 `executableWillLaunchAtLogin` 为假）时以系统选择为准，偏好改为关闭且启动时不再重新登记
 ├─ src/main/services/StoreManager.js    # electron-store 统一初始化与单例管理器
 ├─ src/main/services/IpcSenderAuthorization.js # IPC 调用方安全鉴权：严格校验 event.sender 是否匹配目标 BrowserWindow，防止跨窗口或伪造调用
@@ -506,7 +506,7 @@ src/assets/{skinId}/
 - 主窗口、状态窗口、番茄钟窗口、统一设置窗口和更新进度窗口均启用 renderer `sandbox`，并不直接使用 Node 全局能力；状态窗口配置为永久 `pop-up-menu` 置顶层级并支持跨 Space 展示，聚焦期间的统一设置窗口同样使用 `pop-up-menu` 级，两者均位于 `screen-saver` 级主宠物窗口之下（打开、聚焦及 Windows 下拖动结束/点击时重申主窗置顶），使桌宠与右键菜单始终显示在它们上方；应用级焦点事件即时记录高于宠物的置顶子窗口（番茄钟、选肤脉冲窗）顺序，主窗口 `keepPetWindowOnTop()` 在抬升自身后按最近焦点顺序重新抬升这类可见置顶子窗口（[ADR-018](./decisions/ADR-018-always-on-top-reliability.md)）；番茄钟窗口切换置顶与取消置顶均携带 `skipTransformProcessType: true` 防止 macOS Dock 闪烁。
 - HTML 注入相关逻辑有测试覆盖，更新进度窗口使用本地文件、严格 CSP、最小 preload IPC 和 `textContent` 渲染动态文案。
 - IPC 通道不再集中在单一文件，而是由各 `init(deps)` 服务/窗口模块在自身 `init()` 内就近注册（`ipcMain.handle`/`ipcMain.on`），职责边界清晰、便于按模块审计。
-- 新增或迁移后的 `ipcMain.handle` 优先使用 `ipcContracts.js` 中的 `{ success, data }` / `{ success, error }`（支持可选 `error.details` 承载如失败快照等结构化上下文，禁止在顶层拼接非标准字段）结果 helper；既有广覆盖接口（如 `save-data`、`set-auto-launch`、`set-locale`）在调用方完成兼容迁移前保持原返回形状，只读查询型（`get-*` / `load-data` / `settings-get-snapshot`）返回裸值或 `null`/`[]`（详见 [ADR-032](./decisions/ADR-032-ipc-result-shape.md)）。
+- 新增或迁移后的 `ipcMain.handle` 优先使用 `ipcContracts.js` 中的 `{ success, data }` / `{ success, error }`（支持可选 `error.details` 承载如失败快照等结构化上下文，禁止在顶层拼接非标准字段）结果 helper；既有广覆盖接口（如 `save-data`、`set-locale`）在调用方完成兼容迁移前保持原返回形状，只读查询型（`get-*` / `load-data` / `settings-get-snapshot`）返回裸值或 `null`/`[]`（详见 [ADR-032](./decisions/ADR-032-ipc-result-shape.md)）。
 
 ### 3.16 现代 Web 标准与渲染层技术规范
 

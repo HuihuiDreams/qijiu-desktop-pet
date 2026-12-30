@@ -12,8 +12,6 @@ function read(relativePath) {
 const PROTECTED_CHANNELS = [
   ['src/main/services/StorageIpc.js', 'save-data'],
   ['src/main/services/StorageIpc.js', 'load-data'],
-  ['src/main/services/StorageIpc.js', 'set-auto-launch'],
-  ['src/main/services/StorageIpc.js', 'get-auto-launch'],
   ['src/main/services/LocaleService.js', 'get-locale'],
   ['src/main/services/LocaleService.js', 'set-locale'],
   ['src/main/services/SkinService.js', 'get-available-skins'],
