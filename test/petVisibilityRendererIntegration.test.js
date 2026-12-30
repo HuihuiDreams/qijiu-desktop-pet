@@ -308,11 +308,16 @@ test('startup onTogglePetVisibility push is buffered, replayed, and not overwrit
   assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, 'visibility handler boundaries must match src/app.js');
   const handlerSnippet = appSource.slice(handlerStart, handlerEnd);
 
-  function createVisibilityHarness() {
+  function createVisibilityHarness(options = {}) {
     let listener = null;
     let resolveInitial = null;
     const stage = { style: { display: '' } };
     const debugHistory = [];
+    const counters = { clearCalls: 0, cancelCalls: 0, scheduleCalls: 0 };
+    const weatherParticleLayer = Object.hasOwn(options, 'weatherParticleLayer')
+      ? options.weatherParticleLayer
+      : { clear: () => { counters.clearCalls += 1; } };
+    const initialRafId = Object.hasOwn(options, 'initialRafId') ? options.initialRafId : null;
     const run = new Function(
       'window',
       'document',
@@ -327,7 +332,7 @@ test('startup onTogglePetVisibility push is buffered, replayed, and not overwrit
       `let isUserPaused = false;
        let isVisible = true;
        let isPaused = false;
-       let rafId = null;
+       let rafId = ${JSON.stringify(initialRafId)};
        let lastTime = 0;
        let yueqi = null;
        let shenjiu = null;
@@ -350,18 +355,19 @@ test('startup onTogglePetVisibility push is buffered, replayed, and not overwrit
       { getElementById: () => stage },
       stage,
       (visible, state) => debugHistory.push({ visible, state }),
-      () => {},
+      () => { counters.cancelCalls += 1; },
       { now: () => 100 },
       { update: () => {} },
       { update: () => {} },
-      { clear: () => {} },
-      () => {},
+      weatherParticleLayer,
+      () => { counters.scheduleCalls += 1; },
     );
     return {
       harness,
       emit: (visible, state) => listener(visible, state),
       resolveInitial: (state) => resolveInitial(state),
       debugHistory,
+      counters,
     };
   }
 
@@ -371,6 +377,7 @@ test('startup onTogglePetVisibility push is buffered, replayed, and not overwrit
   early.emit(false, { visible: false, isPaused: true, reason: 'manual' });
   early.harness.installHandler();
   assert.deepEqual(early.harness.getState(), { isVisible: false, isUserPaused: true, isPaused: true, display: 'none' });
+  assert.equal(early.counters.clearCalls, 1, 'hiding must clear weather particles');
 
   early.resolveInitial({ visible: true, isPaused: false, reason: 'visible' });
   await new Promise((resolve) => setImmediate(resolve));
@@ -388,8 +395,30 @@ test('startup onTogglePetVisibility push is buffered, replayed, and not overwrit
   normal.resolveInitial({ visible: false, isPaused: true, reason: 'meeting' });
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(normal.harness.getState(), { isVisible: false, isUserPaused: true, isPaused: true, display: 'none' });
+  assert.equal(normal.counters.clearCalls, 1, 'initial hidden snapshot must clear weather particles');
 
   normal.emit(true, { visible: true, isPaused: false, reason: 'visible' });
   assert.deepEqual(normal.harness.getState(), { isVisible: true, isUserPaused: false, isPaused: false, display: '' });
+  assert.equal(normal.counters.scheduleCalls, 1, 'showing must resume game loop');
+
+  // Case 3: onlyOnChange skips cancel/schedule/clear when visible stays true, while syncing pause state
+  const unchanged = createVisibilityHarness({ initialRafId: 42 });
+  unchanged.harness.fetchInitial();
+  unchanged.harness.installHandler();
+  unchanged.resolveInitial({ visible: true, isPaused: true, reason: 'visible' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(unchanged.harness.getState(), { isVisible: true, isUserPaused: true, isPaused: true, display: '' });
+  assert.equal(unchanged.counters.cancelCalls, 0);
+  assert.equal(unchanged.counters.scheduleCalls, 0);
+  assert.equal(unchanged.counters.clearCalls, 0);
+
+  // Case 4: hiding before weatherParticleLayer is created (null) does not throw
+  const earlyNullLayer = createVisibilityHarness({ weatherParticleLayer: null, initialRafId: 7 });
+  earlyNullLayer.harness.fetchInitial();
+  earlyNullLayer.harness.installHandler();
+  earlyNullLayer.resolveInitial({ visible: false, isPaused: true, reason: 'manual' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(earlyNullLayer.harness.getState(), { isVisible: false, isUserPaused: true, isPaused: true, display: 'none' });
+  assert.equal(earlyNullLayer.counters.cancelCalls, 1);
 });
 
