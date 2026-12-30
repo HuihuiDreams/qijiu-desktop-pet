@@ -278,7 +278,6 @@ qijiu-desktop-pet/
 │  ├─ test_font.html                    # 手工验证 `html[lang]` 覆盖 CSS 字体变量的静态页面（`07a5927` 引入），不被任何自动化测试引用
 │  └─ 覆盖范围：多屏、移动、养成、皮肤、i18n、更新、状态保存、安全和打包校验
 ├─ tools/                               # 手动运行的本地工具：调试校准和素材处理，不属于打包自动流程
-│  ├─ crop_sprite.py                    # 精灵图裁切工具
 │  ├─ measure-electron-performance.js   # Electron 性能采样 CLI：参数校验、JSON 输出及 dev/packaged 入口
 │  ├─ measure-meeting-udp.js            # 会议应用 UDP 端点观测脚本，用于校准检测阈值
 │  ├─ playwright-electron-smoke.js      # Playwright 启动 Electron 的冒烟检查（隔离临时 userData，`npm run qa:electron:smoke`）
