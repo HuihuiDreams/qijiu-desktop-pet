@@ -1,7 +1,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const asar = require('@electron/asar');
 
 const packageJson = require('../package.json');
 const {
@@ -139,7 +141,7 @@ test('package content verifier recognizes internal paths on every platform', () 
 });
 
 test('package content verifier fails when no app.asar exists', () => {
-  const emptyDist = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'deskpet-empty-dist-'));
+  const emptyDist = fs.mkdtempSync(path.join(os.tmpdir(), 'deskpet-empty-dist-'));
   try {
     assert.throws(
       () => verifyPackageContents(emptyDist),
@@ -147,6 +149,32 @@ test('package content verifier fails when no app.asar exists', () => {
     );
   } finally {
     fs.rmSync(emptyDist, { recursive: true, force: true });
+  }
+});
+
+test('package content verifier ignores app.asar directories and verifies nested app.asar files', async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'deskpet-dist-glob-'));
+  try {
+    const dirOnlyDist = path.join(tmpRoot, 'dir-only');
+    fs.mkdirSync(path.join(dirOnlyDist, 'win-unpacked', 'resources', 'app.asar'), { recursive: true });
+    assert.throws(
+      () => verifyPackageContents(dirOnlyDist),
+      /No app\.asar files found/,
+    );
+
+    const srcDir = path.join(tmpRoot, 'src-app');
+    fs.mkdirSync(path.join(srcDir, 'protected-assets'), { recursive: true });
+    fs.writeFileSync(path.join(srcDir, 'protected-assets', 'manifest.json'), '{}');
+    fs.writeFileSync(path.join(srcDir, 'package.json'), '{"name":"fixture"}');
+
+    const validDist = path.join(tmpRoot, 'valid');
+    const nestedAsar = path.join(validDist, 'mac-arm64', 'App.app', 'Contents', 'Resources', 'app.asar');
+    fs.mkdirSync(path.dirname(nestedAsar), { recursive: true });
+    await asar.createPackage(srcDir, nestedAsar);
+
+    assert.deepEqual(verifyPackageContents(validDist), [path.resolve(nestedAsar)]);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
 
