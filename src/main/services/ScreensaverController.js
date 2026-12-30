@@ -289,17 +289,17 @@ function createScreensaverController(deps = {}) {
   }
 
   function detachListeners() {
-    if (powerMonitor) {
-      if (typeof powerMonitor.removeListener === 'function') {
-        if (onLockHandler) powerMonitor.removeListener('lock-screen', onLockHandler);
-        if (onSuspendHandler) powerMonitor.removeListener('suspend', onSuspendHandler);
-        if (onUnlockHandler) powerMonitor.removeListener('unlock-screen', onUnlockHandler);
-        if (onResumeHandler) powerMonitor.removeListener('resume', onResumeHandler);
-      } else if (typeof powerMonitor.off === 'function') {
-        if (onLockHandler) powerMonitor.off('lock-screen', onLockHandler);
-        if (onSuspendHandler) powerMonitor.off('suspend', onSuspendHandler);
-        if (onUnlockHandler) powerMonitor.off('unlock-screen', onUnlockHandler);
-        if (onResumeHandler) powerMonitor.off('resume', onResumeHandler);
+    const removeListener = typeof powerMonitor?.removeListener === 'function'
+      ? powerMonitor.removeListener
+      : (typeof powerMonitor?.off === 'function' ? powerMonitor.off : null);
+    if (removeListener) {
+      for (const [event, handler] of [
+        ['lock-screen', onLockHandler],
+        ['suspend', onSuspendHandler],
+        ['unlock-screen', onUnlockHandler],
+        ['resume', onResumeHandler],
+      ]) {
+        if (handler) removeListener.call(powerMonitor, event, handler);
       }
     }
     onLockHandler = null;
@@ -320,10 +320,10 @@ function createScreensaverController(deps = {}) {
     }
   }
 
-  function lock() {
+  function handleSystemPause(reason) {
     requiresFreshActiveCycle = true;
     if (state === 'active') {
-      cancelSession('system-lock');
+      cancelSession(reason);
     } else {
       if (interruptionCoordinator && typeof interruptionCoordinator.release === 'function') {
         interruptionCoordinator.release('screensaver');
@@ -332,24 +332,7 @@ function createScreensaverController(deps = {}) {
     }
   }
 
-  function suspend() {
-    requiresFreshActiveCycle = true;
-    if (state === 'active') {
-      cancelSession('system-suspend');
-    } else {
-      if (interruptionCoordinator && typeof interruptionCoordinator.release === 'function') {
-        interruptionCoordinator.release('screensaver');
-      }
-      state = 'inactive';
-    }
-  }
-
-  function unlock() {
-    requiresFreshActiveCycle = true;
-    resetPollTimer(STANDBY_POLL_INTERVAL_MS);
-  }
-
-  function resume() {
+  function handleSystemWake() {
     requiresFreshActiveCycle = true;
     resetPollTimer(STANDBY_POLL_INTERVAL_MS);
   }
@@ -380,10 +363,10 @@ function createScreensaverController(deps = {}) {
     }
 
     if (powerMonitor && typeof powerMonitor.on === 'function') {
-      onLockHandler = () => lock();
-      onSuspendHandler = () => suspend();
-      onUnlockHandler = () => unlock();
-      onResumeHandler = () => resume();
+      onLockHandler = () => handleSystemPause('system-lock');
+      onSuspendHandler = () => handleSystemPause('system-suspend');
+      onUnlockHandler = handleSystemWake;
+      onResumeHandler = handleSystemWake;
 
       powerMonitor.on('lock-screen', onLockHandler);
       powerMonitor.on('suspend', onSuspendHandler);
