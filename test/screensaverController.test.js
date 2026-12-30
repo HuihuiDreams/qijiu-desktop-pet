@@ -836,3 +836,48 @@ test('ScreensaverController - does not start a session before the renderer repor
   assert.equal(mainWindow.sentEvents.at(-1).channel, 'screensaver-start');
   controller.dispose();
 });
+
+test('ScreensaverController - detachListeners falls back to powerMonitor.off preserving this binding', () => {
+  const clock = createFakeClock();
+  const listeners = new Map();
+  let offCalls = 0;
+  const offOnlyPowerMonitor = {
+    getSystemIdleTime: () => 0,
+    on(event, fn) {
+      if (!listeners.has(event)) listeners.set(event, []);
+      listeners.get(event).push(fn);
+    },
+    off(event, fn) {
+      assert.equal(this, offOnlyPowerMonitor, 'powerMonitor.off must preserve receiver binding');
+      offCalls += 1;
+      const list = listeners.get(event);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+  };
+  const listenerCount = () => Array.from(listeners.values()).reduce((sum, list) => sum + list.length, 0);
+
+  const controller = createScreensaverController({
+    powerMonitor: offOnlyPowerMonitor,
+    interruptionCoordinator: createInterruptionCoordinator(),
+    eligibilityGuard: createScreensaverEligibilityGuard({
+      platform: 'win32',
+      getActiveWindowInfo: () => ({ active: true, window: { isFullScreen: false }, timestamp: clock.now() }),
+      now: clock.now,
+    }),
+    getMainWindow: () => createFakeMainWindow(),
+    ipcMain: createFakeIpcMain(),
+    now: clock.now,
+    setInterval: clock.setInterval,
+    clearInterval: clock.clearInterval,
+    settings: { enabled: true, idleThresholdMinutes: 5 },
+  });
+
+  controller.start();
+  assert.equal(listenerCount(), 4);
+
+  controller.dispose();
+  assert.equal(offCalls, 4);
+  assert.equal(listenerCount(), 0);
+});

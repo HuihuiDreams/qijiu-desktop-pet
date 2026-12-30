@@ -441,6 +441,7 @@
       pets.forEach((pet) => pet.applyScale(scale, getVisualScaleForPet(pet)));
       pets.forEach(keepPetReachable);
       if (interactionOverlayActive) renderer.updateOverlay(yueqi, shenjiu);
+      // Keep typeof guard: test/petScaleRendererSubscription.test.js slices applyPetScale without weatherParticleLayer.
       if (typeof weatherParticleLayer !== 'undefined' && weatherParticleLayer?.layer) {
         const normalizedPets = weatherParticleLayer.normalizePets(pets);
         const scaleRatio = typeof getWeatherEffectScale === 'function'
