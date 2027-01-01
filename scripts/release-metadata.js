@@ -286,6 +286,10 @@ function parseCliArgs(argv) {
     throw new Error('Missing required argument: --version <version> (or --write-sha256 <outPath> <files...>).');
   }
 
+  if (options.writeNotesPath !== undefined && !options.requireChangelog) {
+    throw new Error('Cannot combine --write-notes with --no-changelog.');
+  }
+
   return options;
 }
 
