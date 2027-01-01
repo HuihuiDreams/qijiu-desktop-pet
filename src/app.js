@@ -483,7 +483,12 @@
   }
 
   await skinSwitchController.refreshAvailableSkins();
-  const savedState = await timeSystem.load();
+  let savedState = null;
+  try {
+    savedState = await timeSystem.load();
+  } catch (err) {
+    console.error('Failed to load pet state:', err);
+  }
   offlineReturnSystem.applyLoadedState(savedState);
   if (savedState) {
     pets.forEach(keepPetReachable);
