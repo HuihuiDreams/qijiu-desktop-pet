@@ -144,7 +144,7 @@ Remove-Item Env:DESKTOP_PET_USER_DATA_DIR
 
 ### 4.2 素材脚本与测试同步
 
-- [`tools/run_trim.py`](../tools/run_trim.py) 默认处理 `src/assets/default`，若转换其他皮肤目录可通过 CLI 参数传入（`python tools/run_trim.py src/assets/<skin_id>`）。增删默认皮肤目录时，同步更新脚本无参数默认路径与 [`tools/trim_sprites.py`](../tools/trim_sprites.py) 的 `INPUT_GLOB`。
+- [`tools/run_trim.py`](../tools/run_trim.py) 默认处理 `src/assets/default`，若转换其他皮肤目录可通过 CLI 参数传入（`python tools/run_trim.py src/assets/<skin_id>`）。增删默认皮肤目录时，同步更新脚本无参数默认路径。
 - [`scripts/convert_images.js`](../scripts/convert_images.js) 默认 `skinDirs` 为 `src/assets/default`。转换其他皮肤目录可通过 CLI 参数传入（`node scripts/convert_images.js src/assets/<skin_id>`）。脚本优先用 `ffmpeg`，失败后尝试 `python3` + Pillow；确认本机命令可用，并检查每张输出，不能只看脚本是否退出。
 - [`test/assetDimensions.test.js`](../test/assetDimensions.test.js) 有固定皮肤列表和目录断言。增删皮肤目录时同步更新 `skinDirs`，并移除已下线皮肤的源码目录检查。
 
