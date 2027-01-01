@@ -172,7 +172,7 @@ test('package content verifier ignores app.asar directories and verifies nested 
     fs.mkdirSync(path.dirname(nestedAsar), { recursive: true });
     await asar.createPackage(srcDir, nestedAsar);
 
-    assert.deepEqual(verifyPackageContents(validDist), [nestedAsar]);
+    assert.deepEqual(verifyPackageContents(validDist), [path.resolve(nestedAsar)]);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
