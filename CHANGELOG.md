@@ -8,6 +8,7 @@
 ### Fixed
 
 - **渲染层启动容错捕获 `timeSystem.load()` 异常 (`Catch timeSystem.load Failure During Renderer Startup`)**：在 `src/app.js` 的 `main()` 启动加载段以 `try/catch` 包裹 `await timeSystem.load()`（失败时记录 `console.error('Failed to load pet state:', err)` 并保留 `savedState = null`），确保 `offlineReturnSystem.applyLoadedState(null)`、`skinSwitchController.applySkinById('default', { persist: false })`、主循环启动与 `onSaveBeforeQuit` 注册不受中断，同时保持 `timeSystem.loadFailed = true` 阻断后续 `save()` 覆写磁盘存档；新增源码切片行为测试 `test/appStartupLoadFallback.test.js`。
+- **语言与体型缩放持久化补齐空 store 守卫 (`Guard Unavailable Store in LocaleService & PetScaleService`)**：`LocaleService.changeLocale()` 在 `storeManager.initStore()` 后若 `getStore()` 为空或缺少 `set` 方法，则记录 `console.error` 并返回 `{ success: false }`，不修改 `currentLocale` 或触发托盘/窗口/回调副作用；`PetScaleService.createPetScaleService()` 初始化改用局部 `initialStore`，在 `confirm()` 中每次动态读取 `StoreManager.getStore()` / `store`，对已配置持久化但 store 不可用/不可写时回滚预览并抛出 `Error('Store is unavailable')`（`flushPreview()` 安全吞错回滚，保留无 store 最小单测兼容）；补充 `test/localeService.test.js` 与 `test/petScaleService.behavior.test.js` 行为测试。
 
 ## [0.12.3] - 2026-12-31
 

@@ -242,3 +242,58 @@ test('PetScaleService.flushPreview swallows store.set failure and reverts live p
     console.error = origError;
   }
 });
+
+test('PetScaleService rejects unavailable or non-writable store, rolls back preview, and recovers dynamically', () => {
+  const { createPetScaleService } = require('../src/main/services/PetScaleService');
+  const origError = console.error;
+  console.error = () => {};
+
+  try {
+    for (const badStore of [null, {}]) {
+      let currentStore = badStore;
+      const fakeWindow = createFakeWindow();
+      const scaleChanges = [];
+      const service = createPetScaleService({
+        windowManager: createWindowManager(fakeWindow),
+        StoreManager: { getStore: () => currentStore },
+        onScaleChanged: (p) => scaleChanges.push(p),
+      }, { registerIpc: false });
+
+      service.preview(125);
+      assert.throws(() => service.confirm(), /Store is unavailable/);
+      assert.equal(service.getCommittedPercent(), 100);
+      assert.equal(service.getPreviewPercent(), 100);
+      assert.deepEqual(fakeWindow.sentMessages, [
+        { channel: 'pet-scale-changed', args: [125] },
+        { channel: 'pet-scale-changed', args: [100] },
+      ]);
+      assert.deepEqual(scaleChanges, []);
+
+      fakeWindow.sentMessages.length = 0;
+      service.preview(120);
+      assert.equal(service.flushPreview(), 100);
+      assert.equal(service.getCommittedPercent(), 100);
+      assert.equal(service.getPreviewPercent(), 100);
+      assert.deepEqual(fakeWindow.sentMessages, [
+        { channel: 'pet-scale-changed', args: [120] },
+        { channel: 'pet-scale-changed', args: [100] },
+      ]);
+      assert.deepEqual(scaleChanges, []);
+
+      // Dynamic recovery once StoreManager.getStore() returns a writable store
+      const recoveredStore = createFakeStore({ petScalePercent: 100 });
+      currentStore = recoveredStore;
+      assert.equal(service.confirm(130), 130);
+      assert.equal(service.getCommittedPercent(), 130);
+      assert.equal(recoveredStore.get('petScalePercent'), 130);
+      assert.deepEqual(scaleChanges, [130]);
+    }
+
+    // Minimal unit-test mode without StoreManager/store remains in-memory compatible
+    const minimalService = createPetScaleService({}, { registerIpc: false });
+    assert.equal(minimalService.confirm(115), 115);
+    assert.equal(minimalService.getCommittedPercent(), 115);
+  } finally {
+    console.error = origError;
+  }
+});

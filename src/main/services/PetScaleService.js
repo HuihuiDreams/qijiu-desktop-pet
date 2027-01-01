@@ -12,9 +12,9 @@ function createPetScaleService(dependencies = {}, options = {}) {
   let localCommitted = PET_SCALE_DEFAULT_PERCENT;
   let localPreview = null;
 
-  const store = serviceDeps.StoreManager?.getStore?.() || serviceDeps.store;
-  if (store && typeof store.get === 'function') {
-    localCommitted = normalizePetScalePercent(store.get(PET_SCALE_STORE_KEY));
+  const initialStore = serviceDeps.StoreManager?.getStore?.() || serviceDeps.store;
+  if (initialStore && typeof initialStore.get === 'function') {
+    localCommitted = normalizePetScalePercent(initialStore.get(PET_SCALE_STORE_KEY));
   }
 
   const broadcast = (percent) => {
@@ -38,7 +38,16 @@ function createPetScaleService(dependencies = {}, options = {}) {
       ? normalizePetScalePercent(percent)
       : (localPreview ?? localCommitted);
     const hadPreview = localPreview !== null;
-    if (store && typeof store.set === 'function') {
+    const hasPersistence = Boolean(serviceDeps.StoreManager || serviceDeps.store);
+    const store = serviceDeps.StoreManager?.getStore?.() || serviceDeps.store;
+    if (hasPersistence) {
+      if (!store || typeof store.set !== 'function') {
+        if (hadPreview) {
+          localPreview = null;
+          broadcast(localCommitted);
+        }
+        throw new Error('Store is unavailable');
+      }
       try {
         store.set(PET_SCALE_STORE_KEY, target);
       } catch (error) {

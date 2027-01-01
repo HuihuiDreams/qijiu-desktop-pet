@@ -35,7 +35,11 @@ async function changeLocale(lang) {
   try {
     await storeManager.initStore();
     const store = storeManager.getStore();
-    if (store) store.set(LOCALE_KEY, lang);
+    if (!store || typeof store.set !== 'function') {
+      console.error('Failed to persist locale: store is unavailable');
+      return { success: false };
+    }
+    store.set(LOCALE_KEY, lang);
   } catch (error) {
     console.error('Failed to persist locale:', error);
     return { success: false };
