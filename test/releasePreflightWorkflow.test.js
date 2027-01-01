@@ -119,7 +119,23 @@ test('preflight delegates release metadata and macOS executable validation to sh
   assert.match(metaScript, /if \(\$LASTEXITCODE -ne 0\)/);
   assert.match(metaScript, /\[string\]::IsNullOrWhiteSpace\(\$existingTag\)/);
   assert.equal(metaScript.includes('git ls-remote'), false, 'preflight must check fetched local tags after persist-credentials: false');
-  assert.equal(metaScript.includes('git rev-parse'), false, 'git rev-parse leaves LASTEXITCODE=1 when a new tag does not exist yet');
+  const existingBranchMarker = 'if (-not [string]::IsNullOrWhiteSpace($existingTag)) {';
+  const elseMarker = '} else {';
+  const branchStart = metaScript.indexOf(existingBranchMarker);
+  const branchEnd = metaScript.indexOf(elseMarker, branchStart);
+  assert.ok(branchStart >= 0 && branchEnd > branchStart, 'existingTag branch boundaries must exist');
+  const existingBranch = metaScript.slice(branchStart + existingBranchMarker.length, branchEnd);
+  const outsideBranch = metaScript.slice(0, branchStart) + metaScript.slice(branchEnd);
+  assert.equal(outsideBranch.includes('git rev-parse'), false, 'git rev-parse must only run inside the non-empty $existingTag branch');
+  assert.match(existingBranch, /\$tagCommit = git rev-parse "\$tag\^\{commit\}"/);
+  const tagExitCheckIdx = existingBranch.indexOf('if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($tagCommit))');
+  const tagTrimIdx = existingBranch.indexOf('$tagCommit = $tagCommit.Trim()');
+  assert.ok(tagExitCheckIdx >= 0 && tagTrimIdx > tagExitCheckIdx, 'must verify $LASTEXITCODE before trimming $tagCommit');
+  assert.match(existingBranch, /\$headCommit = git rev-parse HEAD/);
+  const headExitCheckIdx = existingBranch.indexOf('if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($headCommit))');
+  const headTrimIdx = existingBranch.indexOf('$headCommit = $headCommit.Trim()');
+  assert.ok(headExitCheckIdx >= 0 && headTrimIdx > headExitCheckIdx, 'must verify $LASTEXITCODE before trimming $headCommit');
+  assert.match(existingBranch, /if \(\$tagCommit -ne \$headCommit\)/);
   assert.match(jobs['preflight-mac'], /run: node scripts\/verify-macos-executable\.js/);
 });
 
@@ -141,7 +157,7 @@ function findPowerShellExecutable() {
   return null;
 }
 
-test('Validate release metadata tag-check snippet exits 0 for both missing and existing tags under Actions pwsh semantics', (t) => {
+test('Validate release metadata tag-check snippet handles missing, HEAD, annotated, and stale tags under Actions pwsh semantics', (t) => {
   const psExe = findPowerShellExecutable();
   if (!psExe) {
     t.skip('PowerShell (pwsh / powershell.exe) is not available on this host');
@@ -162,15 +178,22 @@ test('Validate release metadata tag-check snippet exits 0 for both missing and e
   runGit(['init']);
   runGit(['config', 'user.email', 'test@example.com']);
   runGit(['config', 'user.name', 'Test User']);
-  fs.writeFileSync(path.join(repoDir, 'README.md'), 'test\n', 'utf8');
+  fs.writeFileSync(path.join(repoDir, 'README.md'), 'first\n', 'utf8');
   runGit(['add', 'README.md']);
   runGit(['commit', '-m', 'init']);
+  runGit(['tag', 'v0.9.0']);
+
+  fs.writeFileSync(path.join(repoDir, 'README.md'), 'second\n', 'utf8');
+  runGit(['add', 'README.md']);
+  runGit(['commit', '-m', 'second']);
   runGit(['tag', 'v1.0.0']);
+  runGit(['tag', '-a', 'v1.0.1', '-m', 'Release v1.0.1']);
 
   const actionsTrailer = 'if ((Test-Path -LiteralPath variable:\\LASTEXITCODE)) { exit $LASTEXITCODE }';
   for (const [version, expectedPattern] of [
     ['9.9.9', /does not exist yet/],
-    ['1.0.0', /already exists locally/],
+    ['1.0.0', /already exists locally at HEAD/],
+    ['1.0.1', /already exists locally at HEAD/],
   ]) {
     const fullScript = `$ErrorActionPreference = 'Stop'\n$version = '${version}'\n${snippet}\n${actionsTrailer}`;
     const res = spawnSync(psExe, ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodePowerShellCommand(fullScript)], {
@@ -180,6 +203,14 @@ test('Validate release metadata tag-check snippet exits 0 for both missing and e
     assert.equal(res.status, 0, `Expected exit 0 for version ${version}, got ${res.status}: ${res.stderr}`);
     assert.match(res.stdout, expectedPattern);
   }
+
+  const staleScript = `$ErrorActionPreference = 'Stop'\n$version = '0.9.0'\n${snippet}\n${actionsTrailer}`;
+  const staleRes = spawnSync(psExe, ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodePowerShellCommand(staleScript)], {
+    cwd: repoDir,
+    encoding: 'utf8',
+  });
+  assert.notEqual(staleRes.status, 0, 'Expected non-zero exit when existing tag points to an older commit');
+  assert.match(`${staleRes.stdout}\n${staleRes.stderr}`, /already exists locally at .* but HEAD is/);
 });
 
 test('pull_request path filters cover all root-level JavaScript modules', () => {

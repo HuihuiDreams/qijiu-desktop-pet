@@ -135,7 +135,22 @@ jobs:
             throw "Failed to inspect local git tags for $tag."
           }
           if (-not [string]::IsNullOrWhiteSpace($existingTag)) {
-            Write-Host "Tag $tag already exists locally and can be reused by the release workflow."
+            $tagCommit = git rev-parse "$tag^{commit}"
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($tagCommit)) {
+              throw "Failed to resolve local tag $tag to a commit."
+            }
+            $tagCommit = $tagCommit.Trim()
+
+            $headCommit = git rev-parse HEAD
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($headCommit)) {
+              throw "Failed to resolve HEAD commit."
+            }
+            $headCommit = $headCommit.Trim()
+
+            if ($tagCommit -ne $headCommit) {
+              throw "Tag $tag already exists locally at $tagCommit, but HEAD is $headCommit."
+            }
+            Write-Host "Tag $tag already exists locally at HEAD ($headCommit) and can be reused by the release workflow."
           } else {
             Write-Host "Tag $tag does not exist yet. Build Installers will create it."
           }
