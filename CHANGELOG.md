@@ -15,6 +15,10 @@
 - **CI 预检 `git rev-parse` 显式限定 `refs/tags/` 命名空间 (`Qualify refs/tags Namespace in Preflight Tag Check`)**：在 `.github/workflows/release-preflight.yml` 中将 `git rev-parse "$tag^{commit}"` 改为 `git rev-parse --verify "refs/tags/$tag^{commit}"`，避免存在同名分支时产生 refname 歧义（与 `build-installer.yml` 保持一致）；并在 `test/releasePreflightWorkflow.test.js` 的 `pwsh` 行为测试中补增旧提交同名分支 `v1.0.0` 验证无歧义解析。
 - **`release-metadata.js` 拒绝空串或纯空白 `--write-notes` 参数 (`Reject Empty or Whitespace --write-notes Value`)**：在 `scripts/release-metadata.js` 的 `parseCliArgs()` 中（互斥检查之后）补充 `options.writeNotesPath !== undefined && options.writeNotesPath.trim() === ''` 校验，避免默认模式下 `if (parsed.writeNotesPath)` 对空串静默跳过写入；补充 `test/releaseHelpers.test.js` CLI 行为测试。
 
+### Security
+
+- **升级 `package-lock.json` 中的 `js-yaml` 修复高危漏洞以通过 CI 安全审计 (`Bump js-yaml to 4.3.3 to Resolve GHSA-2xrw-5p2q-h55j`)**：保持 `package.json` 及其他依赖锁定不变，仅将 `package-lock.json` 中 `node_modules/js-yaml` 从 `4.3.2` 升至 `4.3.3`，修复 `Uncontrolled Resource Consumption`（`GHSA-2xrw-5p2q-h55j`），使 CI `npm audit --omit=dev --audit-level=high` 恢复通过。
+
 ## [0.12.3] - 2026-12-31
 
 ### Added
