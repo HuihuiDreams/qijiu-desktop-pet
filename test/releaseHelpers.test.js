@@ -233,6 +233,27 @@ test('release-metadata CLI validates metadata and writes notes file without BOM'
   assert.match(emptyVersion.stderr, /SemVer/);
 });
 
+test('release-metadata CLI rejects combining --write-notes with --no-changelog without creating the file', (t) => {
+  const dir = createTempDir(t, 'release-meta-conflict-');
+  writeReleaseFixtures(dir, {
+    pkgVersion: '1.2.3',
+    lockVersion: '1.2.3',
+    lockRootVersion: '1.2.3',
+  });
+  const notesPath = path.join(dir, 'should-not-exist.md');
+
+  for (const writeNotesArg of [notesPath, '']) {
+    const res = spawnSync(
+      process.execPath,
+      [RELEASE_METADATA_CLI, '--version', '1.2.3', '--root', dir, '--no-changelog', '--write-notes', writeNotesArg],
+      { encoding: 'utf8' },
+    );
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, /Cannot combine --write-notes with --no-changelog\./);
+  }
+  assert.equal(fs.existsSync(notesPath), false);
+});
+
 test('writeSha256Sums emits sorted standard LF output without BOM and rejects bad inputs', (t) => {
   const dir = createTempDir(t, 'release-sha256-');
   const fileB = path.join(dir, 'z-asset.exe');
