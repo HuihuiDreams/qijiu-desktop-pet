@@ -113,8 +113,11 @@ function init(dependencies) {
           return createIpcFailure('STALE_REQUEST', 'Skin preview changed');
         }
 
-        const store = deps.StoreManager?.getStore?.();
-        if (store) {
+        if (deps.StoreManager) {
+          const store = deps.StoreManager.getStore?.();
+          if (!store || typeof store.get !== 'function' || typeof store.set !== 'function') {
+            throw new Error('Store is unavailable');
+          }
           const petState = store.get('petState');
           if (petState && typeof petState === 'object') {
             store.set('petState', { ...petState, skinId: targetSkinId });
