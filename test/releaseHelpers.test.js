@@ -254,6 +254,25 @@ test('release-metadata CLI rejects combining --write-notes with --no-changelog w
   assert.equal(fs.existsSync(notesPath), false);
 });
 
+test('release-metadata CLI rejects empty or whitespace --write-notes value in default mode', (t) => {
+  const dir = createTempDir(t, 'release-meta-empty-notes-');
+  writeReleaseFixtures(dir, {
+    pkgVersion: '1.2.3',
+    lockVersion: '1.2.3',
+    lockRootVersion: '1.2.3',
+  });
+
+  for (const emptyArg of ['', '   ']) {
+    const res = spawnSync(
+      process.execPath,
+      [RELEASE_METADATA_CLI, '--version', '1.2.3', '--root', dir, '--write-notes', emptyArg],
+      { encoding: 'utf8' },
+    );
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, /Missing value for --write-notes\./);
+  }
+});
+
 test('writeSha256Sums emits sorted standard LF output without BOM and rejects bad inputs', (t) => {
   const dir = createTempDir(t, 'release-sha256-');
   const fileB = path.join(dir, 'z-asset.exe');

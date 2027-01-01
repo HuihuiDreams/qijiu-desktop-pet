@@ -290,6 +290,10 @@ function parseCliArgs(argv) {
     throw new Error('Cannot combine --write-notes with --no-changelog.');
   }
 
+  if (options.writeNotesPath !== undefined && options.writeNotesPath.trim() === '') {
+    throw new Error('Missing value for --write-notes.');
+  }
+
   return options;
 }
 
