@@ -167,8 +167,20 @@ function updateBreakReminderSettings(patch = {}) {
     intervalMinutes: nextInterval,
   };
 
-  const store = deps.StoreManager?.getStore?.();
-  if (store && typeof store.set === 'function') {
+  if (deps.StoreManager) {
+    const store = deps.StoreManager.getStore?.();
+    if (!store || typeof store.set !== 'function') {
+      console.error('Failed to persist break reminder settings: store is unavailable');
+      return {
+        success: false,
+        errorCode: 'INTERNAL_ERROR',
+        settings: {
+          ...currentSettings,
+          enabled: breakReminderEnabled,
+          intervalMinutes: breakReminderIntervalMinutes,
+        },
+      };
+    }
     try {
       store.set(BREAK_REMINDER_STORE_KEY, nextSettings);
     } catch (error) {

@@ -596,6 +596,70 @@ test('BreakReminderController.updateBreakReminderSettings rolls back cleanly whe
   }
 });
 
+test('BreakReminderController.updateBreakReminderSettings rejects unavailable or non-writable store when StoreManager is injected', () => {
+  const initialSettings = { enabled: true, intervalMinutes: 60, idleResetMinutes: 14 };
+  const validStore = createFakeStore({ breakReminderSettings: initialSettings });
+  const controllerPath = BREAK_REMINDER_CONTROLLER_PATH;
+  const originalLoad = Module._load;
+  const originalConsoleError = console.error;
+  console.error = () => {};
+
+  for (const badStore of [null, {}]) {
+    let currentStore = validStore;
+    let trayRefreshes = 0;
+    let settingsChangedCount = 0;
+    let releasedCount = 0;
+    let controller;
+    delete require.cache[controllerPath];
+    Module._load = function mockLoader(request, parent, isMain) {
+      if (parent?.filename === controllerPath && request === 'electron') {
+        return {
+          ipcMain: { on: () => {} },
+          powerMonitor: { on: () => {}, getSystemIdleTime: () => 0, getSystemIdleState: () => 'active' },
+          screen: { getAllDisplays: () => [] },
+        };
+      }
+      return originalLoad.call(this, request, parent, isMain);
+    };
+
+    try {
+      controller = require(controllerPath);
+      controller.init({
+        StoreManager: { getStore: () => currentStore },
+        PetVisibilityService: { isPetCurrentlyHidden: () => false },
+        WindowAwarenessService: { getLastPayload: () => null },
+        windowManager: { mainWindow: createFakeWindow(1) },
+        trayManager: { refreshTrayMenu: () => { trayRefreshes += 1; } },
+        onSettingsChanged: () => { settingsChangedCount += 1; },
+        interruptionCoordinator: {
+          tryAcquire: () => true,
+          release: () => { releasedCount += 1; },
+        },
+      });
+
+      currentStore = badStore;
+      const result = controller.updateBreakReminderSettings({ enabled: false, intervalMinutes: 90 });
+      assert.deepEqual(result, {
+        success: false,
+        errorCode: 'INTERNAL_ERROR',
+        settings: initialSettings,
+      });
+      assert.equal(controller.getBreakReminderEnabled(), true);
+      assert.equal(controller.getBreakReminderIntervalMinutes(), 60);
+      assert.deepEqual(controller.getBreakReminderService().getSettings(), initialSettings);
+      assert.equal(trayRefreshes, 0);
+      assert.equal(settingsChangedCount, 0);
+      assert.equal(releasedCount, 0);
+    } finally {
+      controller?.getBreakReminderService()?.stop?.();
+      Module._load = originalLoad;
+      delete require.cache[controllerPath];
+    }
+  }
+
+  console.error = originalConsoleError;
+});
+
 test('SettingsService settings-set-break-reminder propagates INTERNAL_ERROR with unchanged snapshot', async () => {
   const fixture = createSettingsServiceFixture({
     breakReminderState: { enabled: true, intervalMinutes: 60 },
