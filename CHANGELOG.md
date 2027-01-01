@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **渲染层启动容错捕获 `timeSystem.load()` 异常 (`Catch timeSystem.load Failure During Renderer Startup`)**：在 `src/app.js` 的 `main()` 启动加载段以 `try/catch` 包裹 `await timeSystem.load()`（失败时记录 `console.error('Failed to load pet state:', err)` 并保留 `savedState = null`），确保 `offlineReturnSystem.applyLoadedState(null)`、`skinSwitchController.applySkinById('default', { persist: false })`、主循环启动与 `onSaveBeforeQuit` 注册不受中断，同时保持 `timeSystem.loadFailed = true` 阻断后续 `save()` 覆写磁盘存档；新增源码切片行为测试 `test/appStartupLoadFallback.test.js`。
+
 ## [0.12.3] - 2026-12-31
 
 ### Added
