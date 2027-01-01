@@ -127,7 +127,7 @@ test('preflight delegates release metadata and macOS executable validation to sh
   const existingBranch = metaScript.slice(branchStart + existingBranchMarker.length, branchEnd);
   const outsideBranch = metaScript.slice(0, branchStart) + metaScript.slice(branchEnd);
   assert.equal(outsideBranch.includes('git rev-parse'), false, 'git rev-parse must only run inside the non-empty $existingTag branch');
-  assert.match(existingBranch, /\$tagCommit = git rev-parse "\$tag\^\{commit\}"/);
+  assert.match(existingBranch, /\$tagCommit = git rev-parse --verify "refs\/tags\/\$tag\^\{commit\}"/);
   const tagExitCheckIdx = existingBranch.indexOf('if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($tagCommit))');
   const tagTrimIdx = existingBranch.indexOf('$tagCommit = $tagCommit.Trim()');
   assert.ok(tagExitCheckIdx >= 0 && tagTrimIdx > tagExitCheckIdx, 'must verify $LASTEXITCODE before trimming $tagCommit');
@@ -182,6 +182,7 @@ test('Validate release metadata tag-check snippet handles missing, HEAD, annotat
   runGit(['add', 'README.md']);
   runGit(['commit', '-m', 'init']);
   runGit(['tag', 'v0.9.0']);
+  runGit(['branch', 'v1.0.0']);
 
   fs.writeFileSync(path.join(repoDir, 'README.md'), 'second\n', 'utf8');
   runGit(['add', 'README.md']);
