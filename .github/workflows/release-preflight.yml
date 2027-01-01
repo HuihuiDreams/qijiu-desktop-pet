@@ -139,7 +139,7 @@ jobs:
             throw "Failed to inspect local git tags for $tag."
           }
           if (-not [string]::IsNullOrWhiteSpace($existingTag)) {
-            $tagCommit = git rev-parse "$tag^{commit}"
+            $tagCommit = git rev-parse --verify "refs/tags/$tag^{commit}"
             if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($tagCommit)) {
               throw "Failed to resolve local tag $tag to a commit."
             }
