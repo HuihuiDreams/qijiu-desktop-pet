@@ -2,12 +2,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
-const glob = require('glob');
 
 const ROOT = path.join(__dirname, '..');
 
 test('HTML files include font-src in Content-Security-Policy for local WebFont support', () => {
-  const htmlFiles = glob.sync('src/*.html', { cwd: ROOT });
+  const htmlFiles = fs.globSync('src/*.html', { cwd: ROOT });
   assert.ok(htmlFiles.length > 0, 'Should find HTML files in src/');
 
   for (const relativePath of htmlFiles) {

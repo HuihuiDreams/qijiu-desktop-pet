@@ -1,6 +1,6 @@
+const fs = require('node:fs');
 const path = require('node:path');
 const asar = require('@electron/asar');
-const { globSync } = require('glob');
 
 const FORBIDDEN_TOP_LEVEL_PATHS = [
   '.codex',
@@ -59,11 +59,12 @@ function findMissingRequiredEntries(entries) {
 }
 
 function verifyPackageContents(distRoot = path.join(__dirname, '..', 'dist')) {
-  const asarFiles = globSync('**/app.asar', {
-    absolute: true,
-    cwd: distRoot,
-    nodir: true,
-  });
+  const resolvedDistRoot = path.resolve(distRoot);
+  const asarFiles = fs.existsSync(resolvedDistRoot)
+    ? fs.globSync('**/app.asar', { cwd: resolvedDistRoot, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.resolve(entry.parentPath, entry.name))
+    : [];
 
   if (asarFiles.length === 0) {
     throw new Error(`No app.asar files found under ${distRoot}`);
