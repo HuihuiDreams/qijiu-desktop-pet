@@ -295,42 +295,44 @@ test('LocaleService.changeLocale rejects unavailable or non-writable store with 
   const loggedErrors = [];
   console.error = (...args) => loggedErrors.push(args);
 
-  for (const badStore of [null, {}]) {
-    const fixture = loadLocaleServiceFixture({ initialStore: { [LOCALE_KEY]: 'zh' } });
-    try {
-      fixture.LocaleService.loadInitialLocale();
-      const { ipcMain, windowManager, windows, LocaleService } = fixture;
-      let trayRefreshes = 0;
-      const selectorCalls = [];
-      const localeCallbacks = [];
+  try {
+    for (const badStore of [null, {}]) {
+      const fixture = loadLocaleServiceFixture({ initialStore: { [LOCALE_KEY]: 'zh' } });
+      try {
+        fixture.LocaleService.loadInitialLocale();
+        const { ipcMain, windowManager, windows, LocaleService } = fixture;
+        let trayRefreshes = 0;
+        const selectorCalls = [];
+        const localeCallbacks = [];
 
-      LocaleService.init({
-        ipcMain,
-        app: { getLocale: () => 'zh-CN' },
-        StoreManager: {
-          initStore: async () => {},
-          getStore: () => badStore,
-        },
-        windowManager,
-        trayManager: { refreshTrayMenu: () => { trayRefreshes += 1; } },
-        skinSelectorWindowModule: { sendSkinSelectorData: (opts) => selectorCalls.push(opts) },
-        onLocaleChanged: (lang) => localeCallbacks.push(lang),
-      });
+        LocaleService.init({
+          ipcMain,
+          app: { getLocale: () => 'zh-CN' },
+          StoreManager: {
+            initStore: async () => {},
+            getStore: () => badStore,
+          },
+          windowManager,
+          trayManager: { refreshTrayMenu: () => { trayRefreshes += 1; } },
+          skinSelectorWindowModule: { sendSkinSelectorData: (opts) => selectorCalls.push(opts) },
+          onLocaleChanged: (lang) => localeCallbacks.push(lang),
+        });
 
-      const res = await LocaleService.changeLocale('en');
-      assert.deepEqual(res, { success: false });
-      assert.equal(LocaleService.getCurrentLocale(), 'zh');
-      assert.equal(trayRefreshes, 0);
-      assert.deepEqual(selectorCalls, []);
-      assert.deepEqual(localeCallbacks, []);
-      for (const win of [windows.mainWindow, windows.statusWindow, windows.pomodoroWindow, windows.skinSelectorWindow, windows.settingsWindow]) {
-        assert.equal(win.sentMessages.length, 0);
+        const res = await LocaleService.changeLocale('en');
+        assert.deepEqual(res, { success: false });
+        assert.equal(LocaleService.getCurrentLocale(), 'zh');
+        assert.equal(trayRefreshes, 0);
+        assert.deepEqual(selectorCalls, []);
+        assert.deepEqual(localeCallbacks, []);
+        for (const win of [windows.mainWindow, windows.statusWindow, windows.pomodoroWindow, windows.skinSelectorWindow, windows.settingsWindow]) {
+          assert.equal(win.sentMessages.length, 0);
+        }
+      } finally {
+        fixture.cleanup();
       }
-    } finally {
-      fixture.cleanup();
     }
+  } finally {
+    console.error = origError;
   }
-
-  console.error = origError;
   assert.equal(loggedErrors.length, 2);
 });
